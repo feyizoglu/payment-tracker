@@ -15,6 +15,12 @@ export function buildCalendarWeeks(year: number, month: number): Date[][] {
   return weeks;
 }
 
+// The day the calendar shows as chosen: the tapped one, else today, or the 1st of another month.
+export function shownCalendarDay(selected: Date | null, year: number, month: number, today: Date): Date {
+  if (selected) return selected;
+  return today.getFullYear() === year && today.getMonth() === month ? today : new Date(year, month, 1);
+}
+
 // Month and day labels follow the selected language. date-fns owns the names, rather
 // than hand-rolled arrays, so the two languages cannot drift apart or miss a case.
 function localeOf(lang: Lang) {

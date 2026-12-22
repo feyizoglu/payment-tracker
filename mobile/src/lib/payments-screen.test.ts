@@ -6,7 +6,7 @@ import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/typ
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
   params: {} as { month?: string; tap?: string },
-  header: null as null | { year: number; month: number; onNext: () => void },
+  header: null as null | { year: number; month: number; onNext: () => void; onAdd: () => void },
   toggleView: (_v: string) => undefined as void,
   pills: null as null | { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void },
   toast: null as null | { text: string; onUndo: () => void },
@@ -580,6 +580,21 @@ describe("Payments team filter and detail sheet", () => {
     expect(router.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/occurrence-edit" }));
     state.sheet!.onEditSeries(line);
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment/[id]", params: { id: "p-1" } });
+  });
+});
+
+describe("Payments add", () => {
+  it("starts on the day the calendar shows, even before one is tapped", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: {} });
+    await act(async () => state.toggleView("calendar"));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { date: "2026-03-01" } });
+    await act(async () => calendar().onSelectDay(new Date(2026, 2, 9)));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { date: "2026-03-09" } });
   });
 });
 

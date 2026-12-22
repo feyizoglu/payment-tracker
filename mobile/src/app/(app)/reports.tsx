@@ -92,8 +92,9 @@ export default function Reports() {
           onChange={(next) => setRange(presetRanges(new Date())[next as PresetId])}
         />
 
-        <View className="flex-row gap-2.5">
-          <View className="flex-1">
+        {/* On iOS the calendar opens under its field and needs the full width. */}
+        <View className="gap-2.5 android:flex-row">
+          <View className="android:flex-1">
             <DateField
               label={t.startDate}
               value={range.start}
@@ -101,7 +102,7 @@ export default function Reports() {
               formatValue={(value) => formatDayMedium(fromIsoDate(value), lang)}
             />
           </View>
-          <View className="flex-1">
+          <View className="android:flex-1">
             <DateField
               label={t.endDate}
               value={range.end}
@@ -124,8 +125,9 @@ export default function Reports() {
                 {formatMoneyTotals(sumByCurrency(group.items), t.numberLocale)}
               </Text>
             </View>
-            {group.items.map((occurrence) => (
-              <ReportRow key={occurrenceKey(occurrence)} occurrence={occurrence} />
+            {group.items.map((occurrence, index) => (
+              // Two amount lines in one currency share an occurrence key.
+              <ReportRow key={`${occurrenceKey(occurrence)}-${index}`} occurrence={occurrence} />
             ))}
           </View>
         ))}

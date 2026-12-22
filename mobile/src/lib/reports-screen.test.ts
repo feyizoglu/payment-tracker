@@ -147,7 +147,7 @@ describe("Reports month groups", () => {
   it("hands the range's summary to PaidSummary with the missing count on", async () => {
     await render();
     await act(async () => state.pills!.onChange("quarter"));
-    const expected: Summary = { currency: "TRY", left: 2501, paid: 0, due: 2501, ratio: 0, otherLeft: { USD: 10 }, missing: 0 };
+    const expected: Summary = { currency: "TRY", left: 2501, paid: 0, due: 2501, ratio: 0, otherLeft: { USD: 10 }, otherPaid: {}, otherDue: { USD: 10 }, missing: 0 };
     expect(state.summary).toEqual({ label: "Left in this range", summary: expected, showMissing: true });
   });
 });

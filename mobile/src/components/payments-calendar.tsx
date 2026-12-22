@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { OccurrenceRow } from "@/components/occurrence-row";
-import { buildCalendarWeeks, formatDayMonth, weekdayLabels } from "@/lib/calendar";
+import { buildCalendarWeeks, formatDayMonth, shownCalendarDay, weekdayLabels } from "@/lib/calendar";
 import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 
@@ -50,9 +50,7 @@ export function PaymentsCalendar({
 
   const today = new Date();
   const todayKey = dayKey(today);
-  const todayShown = today.getFullYear() === year && today.getMonth() === month;
-  // Before a day is tapped, the card below shows today, or the 1st of another month.
-  const shownDay = selectedDay ?? (todayShown ? today : new Date(year, month, 1));
+  const shownDay = shownCalendarDay(selectedDay, year, month, today);
   const shownKey = dayKey(shownDay);
   const shownItems = byDay.get(shownKey) ?? [];
 

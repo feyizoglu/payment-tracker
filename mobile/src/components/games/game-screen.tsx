@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLang } from "@ptracker/shared/i18n";
 import { GAME_THEME } from "@ptracker/shared/imposter";
 import { useAppLock } from "@/lib/app-lock-context";
+import { DarkIcons } from "@/lib/dark-icons";
 import { askToLeave, leaveGameScreen } from "@/lib/leave-game";
 import { gameDarkVars } from "@/lib/game-theme";
 
@@ -100,9 +101,11 @@ export function GameScreen({
       style={[{ paddingTop: top }, game ? { backgroundColor: GAME_THEME.bg } : null]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {game ? (
-        <View className="flex-1" style={gameDarkVars}>
-          {content}
-        </View>
+        <DarkIcons.Provider value>
+          <View className="flex-1" style={gameDarkVars}>
+            {content}
+          </View>
+        </DarkIcons.Provider>
       ) : (
         content
       )}

@@ -1,5 +1,8 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { useContext } from "react";
 import { useColorScheme } from "react-native";
+
+import { DarkIcons } from "@/lib/dark-icons";
 
 const NAMES = {
   add: { ios: "plus", android: "add", web: "add" },
@@ -26,6 +29,7 @@ const TINTS = {
 };
 
 export function Icon({ name, size = 22, tone = "muted" }: { name: IconName; size?: number; tone?: keyof typeof TINTS }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const system = useColorScheme();
+  const scheme = useContext(DarkIcons) || system === "dark" ? "dark" : "light";
   return <SymbolView name={NAMES[name]} size={size} tintColor={TINTS[tone][scheme]} />;
 }

@@ -70,8 +70,9 @@ describe("summarizePaid", () => {
       occ(22, { amount: 100 }),
       occ(24, { amount: null }),
       occ(25, { currency: "USD", amount: 9.99 }),
+      occ(26, { currency: "USD", amount: 5, isPaid: true }),
     ]);
-    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.75, otherLeft: { USD: 9.99 }, missing: 1 });
+    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.75, otherLeft: { USD: 9.99 }, otherPaid: { USD: 5 }, otherDue: { USD: 14.99 }, missing: 1 });
   });
 
   it("uses the other currency when there is no lira", () => {
@@ -80,7 +81,7 @@ describe("summarizePaid", () => {
   });
 
   it("is zero, not NaN, for an empty month", () => {
-    expect(summarizePaid([])).toEqual({ currency: "TRY", left: 0, paid: 0, due: 0, ratio: 0, otherLeft: {}, missing: 0 });
+    expect(summarizePaid([])).toEqual({ currency: "TRY", left: 0, paid: 0, due: 0, ratio: 0, otherLeft: {}, otherPaid: {}, otherDue: {}, missing: 0 });
   });
 });
 

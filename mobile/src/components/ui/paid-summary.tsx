@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoney, formatMoneyTotals } from "@ptracker/shared/money";
 import type { PaidSummary as Summary } from "@ptracker/shared/month-view";
+import type { CurrencyTotals } from "@ptracker/shared/reports";
 import { fillTemplate } from "@ptracker/shared/word-game";
 
 export function ProgressBar({ ratio, tone = "bg-green-700" }: { ratio: number; tone?: string }) {
@@ -16,7 +17,9 @@ export function ProgressBar({ ratio, tone = "bg-green-700" }: { ratio: number; t
 // The headline of the Payments and Reports screens: what is left, and how much is already paid.
 export function PaidSummary({ label, summary, showMissing = false }: { label: string; summary: Summary; showMissing?: boolean }) {
   const { t } = useLang();
-  const { currency, left, paid, due, ratio, otherLeft, missing } = summary;
+  const { currency, left, paid, due, ratio, otherLeft, otherPaid, otherDue, missing } = summary;
+  const withOther = (amount: number, others: CurrencyTotals) =>
+    [formatMoney(amount, currency, t.numberLocale), formatMoneyTotals(others, t.numberLocale)].filter(Boolean).join(" + ");
   const other = formatMoneyTotals(otherLeft, t.numberLocale);
   return (
     <View className="gap-2.5">
@@ -30,12 +33,12 @@ export function PaidSummary({ label, summary, showMissing = false }: { label: st
         </View>
       </View>
       <ProgressBar ratio={ratio} />
-      <View className="flex-row justify-between gap-3">
+      <View className="flex-row flex-wrap justify-between gap-x-3">
         <Text className="text-[13px] text-gray-600">
-          {fillTemplate(t.paidAmount, { amount: formatMoney(paid, currency, t.numberLocale) })}
+          {fillTemplate(t.paidAmount, { amount: withOther(paid, otherPaid) })}
         </Text>
         <Text className="text-[13px] text-gray-600">
-          {fillTemplate(t.totalOf, { amount: formatMoney(due, currency, t.numberLocale) })}
+          {fillTemplate(t.totalOf, { amount: withOther(due, otherDue) })}
         </Text>
       </View>
       {showMissing && missing > 0 ? (

@@ -1,3 +1,4 @@
+import { useLang } from "@ptracker/shared/i18n";
 import { getCurrencySymbol } from "@ptracker/shared/payments";
 import { Pressable, Text, TextInput, View } from "react-native";
 
@@ -22,6 +23,8 @@ export function AmountLines({
   onChange: (next: AmountLine[]) => void;
   addLabel: string;
 }) {
+  const { t } = useLang();
+
   function update(index: number, patch: Partial<AmountLine>) {
     onChange(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)));
   }
@@ -48,7 +51,9 @@ export function AmountLines({
             />
             {lines.length > 1 ? (
               <Pressable
-                accessibilityRole="button" className="h-12 w-11 items-center justify-center"
+                accessibilityRole="button"
+                accessibilityLabel={t.delete}
+                className="h-12 w-11 items-center justify-center"
                 onPress={() => onChange(lines.filter((_, i) => i !== index))}>
                 <Icon name="close" size={18} />
               </Pressable>

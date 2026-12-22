@@ -48,7 +48,7 @@ module.exports = {
     plugin(({ addComponents, theme }) => {
       const sizes = Object.keys(theme("fontSize")).map((size) => `.text-${size}`);
       const grays = Object.keys(theme("colors.gray")).map((shade) => `.text-gray-${shade}`);
-      const tones = ["brand", "red-600", "red-700", "green-700", "amber-700", "emerald-700"].map((tone) => `.text-${tone}`);
+      const tones = ["brand", "blue-700", "red-600", "red-700", "green-700", "amber-700", "amber-800", "emerald-700"].map((tone) => `.text-${tone}`);
       for (const selector of [...sizes, ...grays, ...tones]) addComponents({ [selector]: { fontFamily: "Geist-Regular" } });
     }),
   ],

@@ -74,13 +74,15 @@ function PlanProgress({ occurrence, payment }: { occurrence: Occurrence; payment
 function SheetBody({
   target,
   subtitle,
+  busy,
+  setBusy,
   leave,
   onClose,
   onTogglePaid,
   onChanged,
   onEditSeries,
   onMoreOptions,
-}: SheetActions & { target: SheetTarget; subtitle: string; leave: (action: () => void) => void }) {
+}: SheetActions & { target: SheetTarget; subtitle: string; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
   const { t, lang } = useLang();
   const { api } = useAuth();
   const { occurrence: o, lines, payment } = target;
@@ -92,7 +94,6 @@ function SheetBody({
   const [amount, setAmount] = useState(o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 }));
   const [date, setDate] = useState(initialDate);
   const [scope, setScope] = useState<"one" | "forward">("one");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function send(request: () => Promise<unknown>) {
@@ -100,6 +101,7 @@ function SheetBody({
     setError(null);
     try {
       await request();
+      setBusy(false);
       onClose();
       onChanged();
     } catch (e) {
@@ -136,7 +138,7 @@ function SheetBody({
           <Text className="text-sm text-gray-600">{`${formatDayLong(o.dueDate, lang)}, ${subtitle}`}</Text>
         </View>
         <View className="-mr-2.5 -mt-2">
-          <IconButton icon="close" label={t.close} onPress={onClose} />
+          <IconButton icon="close" label={t.close} onPress={() => !busy && onClose()} />
         </View>
       </View>
 
@@ -230,8 +232,10 @@ export function PaymentSheet({ target, subtitle, ...actions }: SheetActions & { 
   if (target && target !== shown?.target) setShown({ target, subtitle, opened: (shown?.opened ?? 0) + 1 });
 
   // iOS cannot present the next screen while this one is still leaving, so there the action waits.
+  const [busy, setBusy] = useState(false);
   const pending = useRef<(() => void) | null>(null);
   function leave(action: () => void) {
+    if (busy) return;
     if (Platform.OS === "ios") pending.current = action;
     actions.onClose();
     if (Platform.OS !== "ios") action();
@@ -240,6 +244,7 @@ export function PaymentSheet({ target, subtitle, ...actions }: SheetActions & { 
   return (
     <BottomSheet
       visible={target !== null}
+      locked={busy}
       closeLabel={t.close}
       onClose={actions.onClose}
       onDismissed={() => {
@@ -247,7 +252,7 @@ export function PaymentSheet({ target, subtitle, ...actions }: SheetActions & { 
         pending.current = null;
         action?.();
       }}>
-      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} leave={leave} {...actions} /> : null}
+      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
     </BottomSheet>
   );
 }

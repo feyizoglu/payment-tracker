@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   date: null as null | { value: string; onChange: (v: string) => void },
   scope: null as null | { onChange: (v: string) => void },
   dismissed: () => undefined as void,
+  locked: false,
   api: {
     put: async (_url: string, _body: unknown) => undefined as unknown,
     del: async (_url: string) => undefined as unknown,
@@ -49,8 +50,9 @@ vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ api: state.api }) }));
 vi.mock("@/components/ui/bottom-sheet", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
-    BottomSheet: ({ children, visible, onDismissed }: { children?: unknown; visible: boolean; onDismissed: () => void }) => {
+    BottomSheet: ({ children, visible, locked, onDismissed }: { children?: unknown; visible: boolean; locked: boolean; onDismissed: () => void }) => {
       state.dismissed = onDismissed;
+      state.locked = locked;
       return visible ? h(Fragment, null, children as never) : null;
     },
   };
@@ -230,6 +232,21 @@ describe("PaymentSheet", () => {
     expect(state.texts).toContain("Forbidden");
     expect(calls.onClose).not.toHaveBeenCalled();
     expect(calls.onChanged).not.toHaveBeenCalled();
+  });
+
+  it("cannot be left while a save is running, and can again once it has failed", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    state.api.put = vi.fn(() => new Promise((_, reject) => (fail = reject)));
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    await press("Edit this installment");
+    await press("Save");
+    expect(state.locked).toBe(true);
+    await press("Add another currency or reset");
+    expect(calls.onMoreOptions).not.toHaveBeenCalled();
+    expect(calls.onClose).not.toHaveBeenCalled();
+    await act(async () => fail(new Error("offline")));
+    expect(state.locked).toBe(false);
+    expect(state.texts).toContain("offline");
   });
 
   it("starts over when the same payment is opened again", async () => {

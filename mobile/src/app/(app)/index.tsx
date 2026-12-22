@@ -6,6 +6,7 @@ import { useLang } from "@ptracker/shared/i18n";
 import { getOccurrencesForMonth } from "@ptracker/shared/payments";
 import { TabScreen } from "@/components/tab-screen";
 import { useAuth } from "@/lib/auth-context";
+import { shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
 import { occurrenceKey } from "@/lib/occurrences";
@@ -192,13 +193,11 @@ export default function Payments() {
     return owner ? `${place}, ${owner}` : place;
   }, [sheet, teams, people, user?.id, t.personal, t.you]);
 
-  // A new payment defaults to the day the user has selected in the calendar.
+  // A new payment defaults to the day the calendar shows as chosen, tapped or not.
   const onAdd = useCallback(() => {
-    router.push({
-      pathname: "/payment-form",
-      params: selectedDay ? { date: toIsoDate(selectedDay) } : {},
-    });
-  }, [selectedDay]);
+    const day = view === "calendar" ? shownCalendarDay(selectedDay, year, month, new Date()) : selectedDay;
+    router.push({ pathname: "/payment-form", params: day ? { date: toIsoDate(day) } : {} });
+  }, [selectedDay, view, year, month]);
 
   if (!ready) {
     return (

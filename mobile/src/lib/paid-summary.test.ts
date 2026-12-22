@@ -21,7 +21,7 @@ function nodes(node: unknown): Node[] {
   return [el, ...nodes(el.props.children)];
 }
 
-const base: Summary = { currency: "TRY", left: 1250, paid: 0, due: 1250, ratio: 0, otherLeft: {}, missing: 0 };
+const base: Summary = { currency: "TRY", left: 1250, paid: 0, due: 1250, ratio: 0, otherLeft: {}, otherPaid: {}, otherDue: {}, missing: 0 };
 const texts = (summary: Summary, showMissing?: boolean) =>
   nodes(PaidSummary({ label: "Left", summary, showMissing }) as Node)
     .filter((n) => n.type === Text)
@@ -32,6 +32,12 @@ describe("PaidSummary other currencies", () => {
     const shown = texts({ ...base, otherLeft: { USD: 9.99 } });
     expect(shown[1]).toBe("₺1,250.00");
     expect(shown[2]).toEqual(["+ ", "$9.99"]);
+  });
+
+  it("counts what was paid and due in other currencies", () => {
+    const shown = texts({ ...base, paid: 100, otherPaid: { USD: 500 }, otherDue: { USD: 500 } });
+    expect(shown).toContain("₺100.00 + $500.00 paid");
+    expect(shown).toContain("Total ₺1,250.00 + $500.00");
   });
 
   it("appends nothing when every amount is in the headline currency", () => {
