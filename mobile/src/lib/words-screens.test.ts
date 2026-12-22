@@ -79,6 +79,7 @@ vi.mock("@/components/tab-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { TabScreen: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/primary-button", () => ({
   PrimaryButton: (props: Button) => {
     state.buttons.push(props);

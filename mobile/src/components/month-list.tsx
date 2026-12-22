@@ -1,54 +1,95 @@
 import { useLang } from "@ptracker/shared/i18n";
-import { Fragment } from "react";
-import { Text, View } from "react-native";
+import { formatMoneyTotals } from "@ptracker/shared/money";
+import { groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
+import { sumByCurrency } from "@ptracker/shared/reports";
 import type { Occurrence } from "@ptracker/shared/types";
-import { groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
-import { formatDayShort } from "@/lib/calendar";
+import { fillTemplate } from "@ptracker/shared/word-game";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+
 import { OccurrenceRow } from "@/components/occurrence-row";
+import { Icon } from "@/components/ui/icon";
+import { occurrenceKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 
+const TITLE_KEYS = {
+  late: "groupLate",
+  week: "groupWeek",
+  later: "groupLater",
+  unpaid: "groupUnpaid",
+  due: "groupDue",
+} as const satisfies Record<UrgencyGroupId, string>;
+
+const LATE: UrgencyGroupId[] = ["late", "unpaid"];
+
 export function MonthList({
+  year,
+  month,
   occurrences,
   people,
+  meId,
   busyKey,
   onTogglePaid,
-  onEdit,
-  onEditSeries,
+  onOpen,
 }: {
+  year: number;
+  month: number; // 0-indexed
   occurrences: Occurrence[];
   people: People;
+  meId?: string;
   busyKey: string | null;
   onTogglePaid: (o: Occurrence) => void;
-  onEdit: (o: Occurrence) => void;
-  onEditSeries: (o: Occurrence) => void;
+  onOpen: (o: Occurrence) => void;
 }) {
-  const { t, lang } = useLang();
-  const groups = groupOccurrencesByDay(occurrences);
-  if (groups.length === 0) {
-    return <Text className="p-6 text-center text-gray-500">{t.noPaymentsMonth}</Text>;
+  const { t } = useLang();
+  const [paidOpen, setPaidOpen] = useState(false);
+  const { groups, paid } = groupByUrgency(occurrences, year, month, new Date());
+  const sum = (items: Occurrence[]) => formatMoneyTotals(sumByCurrency(items), t.numberLocale);
+  const rows = (items: Occurrence[]) =>
+    items.map((o) => (
+      <OccurrenceRow
+        key={occurrenceKey(o)}
+        occurrence={o}
+        people={people}
+        meId={meId}
+        busy={busyKey === occurrenceKey(o)}
+        onTogglePaid={onTogglePaid}
+        onOpen={onOpen}
+      />
+    ));
+
+  if (occurrences.length === 0) {
+    return <Text className="py-6 text-center text-[15px] text-gray-600">{t.noPaymentsMonth}</Text>;
   }
   return (
-    <View className="gap-4 p-4">
+    <View className="gap-4">
       {groups.map((g) => (
-        <Fragment key={g.key}>
-          <Text className="text-xs font-semibold text-gray-400">
-            {formatDayShort(g.date, lang)}
-          </Text>
-          <View className="gap-2">
-            {g.items.map((o) => (
-              <OccurrenceRow
-                key={occurrenceKey(o)}
-                occurrence={o}
-                people={people}
-                busy={busyKey === occurrenceKey(o)}
-                onTogglePaid={onTogglePaid}
-                onEdit={onEdit}
-                onEditSeries={onEditSeries}
-              />
-            ))}
+        <View key={g.id} className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">
+          <View className="flex-row items-baseline justify-between gap-3 px-4 pb-2.5 pt-3">
+            <Text className={`text-[15px] font-semibold ${LATE.includes(g.id) ? "text-red-700" : "text-gray-900"}`}>
+              {t[TITLE_KEYS[g.id]]}
+            </Text>
+            <Text className="shrink text-right text-[13px] text-gray-600">{sum(g.items)}</Text>
           </View>
-        </Fragment>
+          {rows(g.items)}
+        </View>
       ))}
+      {paid.length > 0 ? (
+        <View className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: paidOpen }}
+            onPress={() => setPaidOpen((open) => !open)}
+            className="min-h-[52px] flex-row items-center gap-2.5 px-4 active:opacity-60">
+            <Text className="flex-1 text-[15px] font-semibold text-green-700">
+              {fillTemplate(t.groupPaid, { n: String(paid.length) })}
+            </Text>
+            <Text className="shrink text-right text-[13px] text-gray-600">{sum(paid)}</Text>
+            <Icon name={paidOpen ? "up" : "down"} size={20} />
+          </Pressable>
+          {paidOpen ? rows(paid) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

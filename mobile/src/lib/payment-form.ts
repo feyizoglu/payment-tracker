@@ -1,3 +1,4 @@
+import { parseAmount } from "@ptracker/shared/money";
 import type { Team } from "@ptracker/shared/types";
 
 // Pure form logic for the "add payment" screen: state shape, validation, and the
@@ -53,14 +54,36 @@ export function installmentCount(state: PaymentFormState): number {
 // The amount the user did not type, shown as a hint (mirrors the web form).
 export function computedTotal(state: PaymentFormState): number {
   return state.inputMode === "installment"
-    ? (parseFloat(state.installmentAmount) || 0) * installmentCount(state)
-    : parseFloat(state.totalAmount) || 0;
+    ? (parseAmount(state.installmentAmount) || 0) * installmentCount(state)
+    : parseAmount(state.totalAmount) || 0;
 }
 
 export function computedInstallment(state: PaymentFormState): number {
   const count = installmentCount(state);
-  if (state.inputMode === "installment") return parseFloat(state.installmentAmount) || 0;
-  return count > 0 ? (parseFloat(state.totalAmount) || 0) / count : 0;
+  if (state.inputMode === "installment") return parseAmount(state.installmentAmount) || 0;
+  return count > 0 ? (parseAmount(state.totalAmount) || 0) / count : 0;
+}
+
+// What the form still waits for, as the label of its disabled button; null when it can be sent.
+export function missingStep(
+  state: PaymentFormState,
+  messages: { needName: string; needAmount: string; installmentsRange: string }
+): string | null {
+  if (!state.name.trim()) return messages.needName;
+  if (state.entryKind === "recurring") return null;
+  if (!(parseAmount(state.inputMode === "total" ? state.totalAmount : state.installmentAmount) > 0)) return messages.needAmount;
+  const count = installmentCount(state);
+  return count >= 1 && count <= 120 ? null : messages.installmentsRange;
+}
+
+// The month of the last installment, or null when there is only one or the count is not usable.
+export function lastInstallmentMonth(state: PaymentFormState): { year: number; month: number } | null {
+  const count = installmentCount(state);
+  if (state.entryKind === "recurring" || count < 2 || count > 120) return null;
+  const [year, month] = state.startDate.split("-").map(Number);
+  if (!year || !month) return null;
+  const last = new Date(year, month - 2 + count, 1);
+  return { year: last.getFullYear(), month: last.getMonth() };
 }
 
 // Returns the first problem, or null when the form can be submitted. The native
@@ -73,7 +96,7 @@ export function validatePaymentForm(state: PaymentFormState, messages: FormMessa
   const count = installmentCount(state);
   if (count < 1 || count > 120) return messages.installmentsRange;
 
-  const amount = state.inputMode === "total" ? parseFloat(state.totalAmount) : parseFloat(state.installmentAmount);
+  const amount = parseAmount(state.inputMode === "total" ? state.totalAmount : state.installmentAmount);
   if (!Number.isFinite(amount) || amount <= 0) return messages.amountPositive;
 
   return null;
@@ -105,8 +128,8 @@ export function paymentFormToRequest(state: PaymentFormState): {
   const count = installmentCount(state);
   const amount =
     state.inputMode === "total"
-      ? parseFloat(state.totalAmount)
-      : parseFloat(state.installmentAmount) * count;
+      ? parseAmount(state.totalAmount)
+      : parseAmount(state.installmentAmount) * count;
 
   return {
     url: "/api/payments",

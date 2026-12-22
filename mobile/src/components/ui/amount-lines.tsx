@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 
 import { Field, inputBoxClass } from "@/components/ui/field";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
+import { Icon } from "@/components/ui/icon";
 import type { AmountLine } from "@/lib/occurrence-edit";
 
 // Repeatable "currency + amount" rows for a per-occurrence amount override. One row is
@@ -32,32 +33,31 @@ export function AmountLines({
           <View key={index} className="flex-row items-end gap-2">
             <View className="w-32">
               <SelectField
-                label=" "
                 value={line.currency}
                 options={currencyOptions}
                 onChange={(currency) => update(index, { currency })}
               />
             </View>
             <TextInput
-              className={`${inputBoxClass} flex-1`}
+              className={`${inputBoxClass} flex-1 text-base`}
               value={line.amount}
               onChangeText={(amount) => update(index, { amount })}
               placeholder={`${getCurrencySymbol(line.currency)} 0.00`}
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor="#6b7280"
               keyboardType="decimal-pad"
             />
             {lines.length > 1 ? (
               <Pressable
-                className="px-2 py-3"
+                accessibilityRole="button" className="h-12 w-11 items-center justify-center"
                 onPress={() => onChange(lines.filter((_, i) => i !== index))}>
-                <Text className="text-gray-400">✕</Text>
+                <Icon name="close" size={18} />
               </Pressable>
             ) : null}
           </View>
         ))}
 
-        <Pressable className="py-1" onPress={() => onChange([...lines, { currency: "TRY", amount: "" }])}>
-          <Text className="text-sm text-brand">+ {addLabel}</Text>
+        <Pressable accessibilityRole="button" className="min-h-11 justify-center self-start" onPress={() => onChange([...lines, { currency: "TRY", amount: "" }])}>
+          <Text className="text-sm font-semibold text-blue-700">+ {addLabel}</Text>
         </Pressable>
       </View>
     </Field>

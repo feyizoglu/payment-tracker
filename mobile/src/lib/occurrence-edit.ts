@@ -1,3 +1,4 @@
+import { parseAmount } from "@ptracker/shared/money";
 import { isPureDayChange } from "@ptracker/shared/payments";
 import type { CurrencyAmount, Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
 
@@ -139,7 +140,7 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
   const amounts: CurrencyAmount[] = [];
   for (const line of lines) {
     if (line.amount.trim() === "") continue;
-    const value = Number(line.amount);
+    const value = parseAmount(line.amount);
     if (!Number.isFinite(value) || value <= 0) return null;
     amounts.push({ currency: line.currency, amount: value });
   }

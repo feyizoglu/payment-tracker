@@ -1,34 +1,43 @@
 import { useLang } from "@ptracker/shared/i18n";
+import { dueStatus } from "@ptracker/shared/month-view";
+import type { Occurrence } from "@ptracker/shared/types";
+import { fillTemplate } from "@ptracker/shared/word-game";
 import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { Occurrence } from "@ptracker/shared/types";
-import { buildCalendarWeeks, weekdayLabels } from "@/lib/calendar";
-import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
+
 import { OccurrenceRow } from "@/components/occurrence-row";
-import { personColor, type People } from "@/lib/people";
+import { buildCalendarWeeks, formatDayMonth, weekdayLabels } from "@/lib/calendar";
+import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
+import type { People } from "@/lib/people";
+
+// Paid is an outline, so the states also differ without colour.
+function dotClass(o: Occurrence, today: Date): string {
+  if (o.isPaid) return "border-[1.5px] border-green-700";
+  return dueStatus(o, today).kind === "late" ? "bg-red-700" : "bg-blue-600";
+}
 
 export function PaymentsCalendar({
   year,
   month,
   occurrences,
   people,
+  meId,
   selectedDay,
   onSelectDay,
   busyKey,
   onTogglePaid,
-  onEdit,
-  onEditSeries,
+  onOpen,
 }: {
   year: number;
   month: number; // 0-indexed
   occurrences: Occurrence[];
   people: People;
+  meId?: string;
   selectedDay: Date | null;
   onSelectDay: (d: Date) => void;
   busyKey: string | null;
   onTogglePaid: (o: Occurrence) => void;
-  onEdit: (o: Occurrence) => void;
-  onEditSeries: (o: Occurrence) => void;
+  onOpen: (o: Occurrence) => void;
 }) {
   const { t, lang } = useLang();
   const weekdays = useMemo(() => weekdayLabels(lang), [lang]);
@@ -39,74 +48,82 @@ export function PaymentsCalendar({
     return map;
   }, [occurrences]);
 
-  const todayKey = dayKey(new Date());
-  const selectedKey = selectedDay ? dayKey(selectedDay) : null;
-  const selectedItems = selectedKey ? (byDay.get(selectedKey) ?? []) : [];
+  const today = new Date();
+  const todayKey = dayKey(today);
+  const todayShown = today.getFullYear() === year && today.getMonth() === month;
+  // Before a day is tapped, the card below shows today, or the 1st of another month.
+  const shownDay = selectedDay ?? (todayShown ? today : new Date(year, month, 1));
+  const shownKey = dayKey(shownDay);
+  const shownItems = byDay.get(shownKey) ?? [];
 
   return (
-    <View className="p-4">
-      <View className="flex-row">
-        {weekdays.map((d) => (
-          <Text key={d} className="flex-1 text-center text-xs text-gray-400">{d}</Text>
+    <View className="gap-4">
+      <View className="rounded-[14px] border border-gray-200 bg-surface px-2 pb-2.5 pt-1.5">
+        <View className="flex-row">
+          {weekdays.map((d) => (
+            <Text key={d} className="flex-1 py-2 text-center text-xs font-medium text-gray-600">{d}</Text>
+          ))}
+        </View>
+        {weeks.map((week, wi) => (
+          <View key={wi} className="flex-row">
+            {week.map((day) => {
+              const key = dayKey(day);
+              const inMonth = day.getMonth() === month;
+              const items = inMonth ? (byDay.get(key) ?? []) : [];
+              const selected = inMonth && shownKey === key;
+              const isToday = inMonth && todayKey === key;
+              const name = formatDayMonth(day, lang);
+              return (
+                <Pressable
+                  key={key}
+                  disabled={!inMonth}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected, disabled: !inMonth }}
+                  accessibilityLabel={
+                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(items.length) }) : name
+                  }
+                  onPress={() => onSelectDay(day)}
+                  className={`h-[50px] flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${
+                    selected ? "border-blue-600 bg-blue-50" : "border-transparent"
+                  }`}>
+                  <View className={`h-[26px] w-[26px] items-center justify-center rounded-full ${isToday ? "bg-brand" : ""}`}>
+                    <Text
+                      className={`text-sm ${isToday || selected ? "font-bold" : "font-medium"} ${
+                        isToday ? "text-brand-fg" : inMonth ? "text-gray-900" : "text-gray-500"
+                      }`}>
+                      {day.getDate()}
+                    </Text>
+                  </View>
+                  <View className="h-[7px] flex-row gap-[3px]">
+                    {items.slice(0, 4).map((o) => (
+                      <View key={occurrenceKey(o)} testID="dot" className={`h-[7px] w-[7px] rounded-full ${dotClass(o, today)}`} />
+                    ))}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         ))}
       </View>
-      {weeks.map((week, wi) => (
-        <View key={wi} className="flex-row">
-          {week.map((day) => {
-            const inMonth = day.getMonth() === month;
-            const items = byDay.get(dayKey(day)) ?? [];
-            const selected = selectedKey === dayKey(day);
-            const isToday = inMonth && todayKey === dayKey(day);
-            return (
-              <Pressable
-                key={dayKey(day)}
-                disabled={!inMonth}
-                onPress={() => onSelectDay(day)}
-                className={`h-12 flex-1 items-center justify-center ${selected ? "rounded-lg bg-blue-50" : ""}`}>
-                <View className={`h-6 w-6 items-center justify-center rounded-full ${isToday ? "bg-brand" : ""}`}>
-                  <Text
-                    className={`text-sm ${
-                      isToday
-                        ? "font-semibold text-brand-fg"
-                        : `${inMonth ? "text-gray-800" : "text-gray-300"} ${selected ? "font-semibold text-blue-600" : ""}`
-                    }`}>
-                    {day.getDate()}
-                  </Text>
-                </View>
-                <View className="mt-0.5 h-1.5 flex-row gap-0.5">
-                  {items.slice(0, 4).map((o) => (
-                    <View
-                      key={occurrenceKey(o)}
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: o.isPaid ? "#86EFAC" : personColor(people, o.user_id) }}
-                    />
-                  ))}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
 
-      {selectedDay ? (
-        <View className="mt-4 gap-2">
-          {selectedItems.length === 0 ? (
-            <Text className="text-center text-sm text-gray-400">{t.noPaymentsThisDay}</Text>
-          ) : (
-            selectedItems.map((o) => (
-              <OccurrenceRow
-                key={occurrenceKey(o)}
-                occurrence={o}
-                people={people}
-                busy={busyKey === occurrenceKey(o)}
-                onTogglePaid={onTogglePaid}
-                onEdit={onEdit}
-                onEditSeries={onEditSeries}
-              />
-            ))
-          )}
-        </View>
-      ) : null}
+      <View className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">
+        <Text className="px-4 pb-2.5 pt-3 text-[15px] font-semibold text-gray-900">{formatDayMonth(shownDay, lang)}</Text>
+        {shownItems.length === 0 ? (
+          <Text className="px-4 pb-[18px] pt-1 text-[15px] text-gray-600">{t.noPaymentsThisDay}</Text>
+        ) : (
+          shownItems.map((o) => (
+            <OccurrenceRow
+              key={occurrenceKey(o)}
+              occurrence={o}
+              people={people}
+              meId={meId}
+              busy={busyKey === occurrenceKey(o)}
+              onTogglePaid={onTogglePaid}
+              onOpen={onOpen}
+            />
+          ))
+        )}
+      </View>
     </View>
   );
 }

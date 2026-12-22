@@ -22,7 +22,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
-  useLang: () => ({ t: { noPaymentsThisDay: "none" }, lang: "en" }),
+  useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments" }, lang: "en" }),
 }));
 vi.mock("@/components/occurrence-row", () => ({ OccurrenceRow: () => null }));
 
@@ -67,8 +67,7 @@ async function renderCalendar(year: number, month: number, occurrences: Occurren
         onSelectDay,
         busyKey: null,
         onTogglePaid: () => undefined,
-        onEdit: () => undefined,
-        onEditSeries: () => undefined,
+        onOpen: () => undefined,
       })
     )
   );
@@ -101,10 +100,8 @@ function circleClass(cell: Cell): string {
   return String(cell.views[0].className);
 }
 
-function dotColors(cell: Cell): string[] {
-  return cell.views
-    .map((v) => (v.style as { backgroundColor?: string } | undefined)?.backgroundColor)
-    .filter((c): c is string => typeof c === "string");
+function dots(cell: Cell): string[] {
+  return cell.views.filter((v) => v.testID === "dot").map((v) => String(v.className));
 }
 
 function occ(sourceId: string, day: Date, userId: string, isPaid: boolean): Occurrence {
@@ -155,17 +152,37 @@ describe("PaymentsCalendar today highlight", () => {
   });
 });
 
-describe("PaymentsCalendar dot colour", () => {
-  const people: People = { u2: { name: "B", color: "#123456" } };
+describe("PaymentsCalendar dots", () => {
+  const dotOf = async (day: Date, isPaid: boolean) => {
+    const all = await renderCalendar(2026, 6, [occ("s1", day, "u2", isPaid)]);
+    const [dot] = dots(cellFor(all, 2026, 6, day.getDate()));
+    return dot;
+  };
 
-  it("paints a paid occurrence green even when its person has a colour", async () => {
-    const all = await renderCalendar(2026, 6, [occ("s1", new Date(2026, 6, 10), "u2", true)], people);
-    expect(dotColors(cellFor(all, 2026, 6, 10))).toEqual(["#86EFAC"]);
+  it("fills an overdue payment red and one still to come blue", async () => {
+    expect(await dotOf(new Date(2026, 6, 1), false)).toContain("bg-red-700");
+    await act(async () => root?.unmount());
+    expect(await dotOf(new Date(2026, 6, 10), false)).toContain("bg-blue-600");
   });
 
-  it("paints an unpaid occurrence in its person's colour", async () => {
-    const all = await renderCalendar(2026, 6, [occ("s1", new Date(2026, 6, 10), "u2", false)], people);
-    expect(dotColors(cellFor(all, 2026, 6, 10))).toEqual(["#123456"]);
+  it("outlines a paid payment, even one whose day has passed", async () => {
+    const dot = await dotOf(new Date(2026, 6, 1), true);
+    expect(dot).toContain("border-green-700");
+    expect(dot).not.toContain("bg-");
+  });
+});
+
+describe("PaymentsCalendar shown day", () => {
+  const shown = () => rendered.records.filter((r) => r.type === "Text").map((r) => r.props.children);
+
+  it("shows today's payments before a day is tapped", async () => {
+    await renderCalendar(2026, 6, []);
+    expect(shown()).toContain("2 July");
+  });
+
+  it("shows the 1st of a month that is not the current one", async () => {
+    await renderCalendar(2026, 8, []);
+    expect(shown()).toContain("1 September");
   });
 });
 
@@ -174,13 +191,13 @@ describe("PaymentsCalendar dot cap", () => {
     const day = new Date(2026, 6, 20);
     const five = ["a", "b", "c", "d", "e"].map((id) => occ(id, day, "u1", false));
     const all = await renderCalendar(2026, 6, five);
-    expect(dotColors(cellFor(all, 2026, 6, 20))).toHaveLength(4);
+    expect(dots(cellFor(all, 2026, 6, 20))).toHaveLength(4);
   });
 
   it("draws one dot per occurrence below the cap", async () => {
     const day = new Date(2026, 6, 20);
     const three = ["a", "b", "c"].map((id) => occ(id, day, "u1", false));
     const all = await renderCalendar(2026, 6, three);
-    expect(dotColors(cellFor(all, 2026, 6, 20))).toHaveLength(3);
+    expect(dots(cellFor(all, 2026, 6, 20))).toHaveLength(3);
   });
 });

@@ -43,7 +43,7 @@ export function MonthField({
   }));
 
   return (
-    <View className="gap-1">
+    <View className="gap-1.5">
       <View className="flex-row gap-2">
         <View className="flex-1">
           <SelectField
@@ -64,8 +64,8 @@ export function MonthField({
         </View>
       </View>
       {parsed ? (
-        <Pressable onPress={() => onChange("")}>
-          <Text className="text-xs text-brand">{clearLabel}</Text>
+        <Pressable accessibilityRole="button" className="min-h-11 justify-center self-start" onPress={() => onChange("")}>
+          <Text className="text-sm font-semibold text-blue-700">{clearLabel}</Text>
         </Pressable>
       ) : null}
     </View>

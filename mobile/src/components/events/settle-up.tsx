@@ -102,14 +102,14 @@ export function SettleUp({
   );
 
   return (
-    <View className="gap-4 rounded-xl border border-gray-100 bg-surface p-3">
+    <View className="gap-4 rounded-[14px] border border-gray-200 bg-surface p-4">
       <View className="gap-1">
-        <Text className="font-semibold text-gray-900">{t.balancesTitle}</Text>
-        {balanceRows.length === 0 ? <Text className="text-sm text-gray-400">—</Text> : null}
+        <Text className="text-[15px] font-semibold text-gray-900">{t.balancesTitle}</Text>
+        {balanceRows.length === 0 ? <Text className="text-sm text-gray-600">—</Text> : null}
         {balanceRows.map((r) => (
           <View key={r.key} className="flex-row justify-between">
             <Text className="text-sm text-gray-700">{name(r.pid)}</Text>
-            <Text className={`text-sm ${r.v > 0 ? "text-green-600" : "text-red-600"}`}>
+            <Text className={`text-sm ${r.v > 0 ? "text-green-700" : "text-red-700"}`}>
               {formatMinor(r.v, r.currency, locale)}
             </Text>
           </View>
@@ -117,8 +117,8 @@ export function SettleUp({
       </View>
 
       <View className="gap-2">
-        <Text className="font-semibold text-gray-900">{t.settleUp}</Text>
-        {transfers.length === 0 ? <Text className="text-sm text-gray-400">{t.allSettled}</Text> : null}
+        <Text className="text-[15px] font-semibold text-gray-900">{t.settleUp}</Text>
+        {transfers.length === 0 ? <Text className="text-sm text-gray-600">{t.allSettled}</Text> : null}
         {transfers.map((tr) => {
           const k = transferKey(tr);
           return (
@@ -130,7 +130,7 @@ export function SettleUp({
               {isOpen ? (
                 <View className="flex-row items-center gap-2">
                   <TextInput
-                    className={`${inputBoxClass} flex-1`}
+                    className={`${inputBoxClass} flex-1 text-base`}
                     value={partial[k] ?? ""}
                     onChangeText={(text) => setPartial((prev) => ({ ...prev, [k]: text }))}
                     placeholder={(tr.amount_minor / 100).toFixed(2)}
@@ -140,7 +140,7 @@ export function SettleUp({
                   <Pressable
                     disabled={busy !== null}
                     onPress={() => record(tr)}
-                    className={`rounded-lg bg-green-600 px-4 py-3 ${busy !== null ? "opacity-50" : ""}`}>
+                    className={`min-h-12 justify-center rounded-xl bg-[#15803D] px-4 ${busy !== null ? "opacity-50" : ""}`}>
                     <Text className="font-semibold text-white">{t.markPaid}</Text>
                   </Pressable>
                 </View>
@@ -152,7 +152,7 @@ export function SettleUp({
 
       {event.settlements.length > 0 ? (
         <View className="gap-1">
-          <Text className="font-semibold text-gray-900">{t.payments}</Text>
+          <Text className="text-[15px] font-semibold text-gray-900">{t.payments}</Text>
           {event.settlements.map((s) => (
             <View key={s.id} className="flex-row items-center justify-between gap-2 py-1">
               <Text className="flex-1 text-sm text-gray-700">
@@ -161,7 +161,7 @@ export function SettleUp({
               </Text>
               {isOpen ? (
                 <Pressable disabled={busy !== null} onPress={() => confirmUndo(s.id)}>
-                  <Text className={`text-sm text-gray-400 ${busy !== null ? "opacity-50" : ""}`}>{t.undo}</Text>
+                  <Text className={`text-sm text-gray-600 ${busy !== null ? "opacity-50" : ""}`}>{t.undo}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -169,7 +169,7 @@ export function SettleUp({
         </View>
       ) : null}
 
-      {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+      {error ? <Text className="text-sm text-red-700">{error}</Text> : null}
     </View>
   );
 }

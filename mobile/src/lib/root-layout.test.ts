@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   gameMode: false,
   canDismiss: false,
   lockReady: true,
+  fonts: [true, null] as [boolean, Error | null],
   guards: [] as { guard: boolean; names: string[] }[],
 }));
 
@@ -37,6 +38,8 @@ vi.mock("expo-router", async () => {
     DefaultTheme: {},
   };
 });
+vi.mock("expo-font", () => ({ useFonts: () => state.fonts }));
+vi.mock("@/lib/fonts", () => ({ APP_FONTS: {} }));
 vi.mock("expo-notifications", () => ({ useLastNotificationResponse: () => state.response }));
 vi.mock("expo-splash-screen", () => ({ preventAutoHideAsync: vi.fn(async () => undefined) }));
 vi.mock("react-native", async () => {

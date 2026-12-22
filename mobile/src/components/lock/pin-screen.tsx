@@ -93,7 +93,7 @@ export function PinScreen({
       <View className="items-center gap-1">
         <Text className="text-4xl">🔒</Text>
         <Text className="text-center text-xl font-bold text-gray-900">{title}</Text>
-        {description ? <Text className="text-center text-sm text-gray-500">{description}</Text> : null}
+        {description ? <Text className="text-center text-sm text-gray-600">{description}</Text> : null}
       </View>
       <TextInput
         className={`${inputBoxClass} text-center text-lg tracking-widest`}
@@ -110,11 +110,11 @@ export function PinScreen({
       {wait > 0 ? (
         <Text className="text-center text-sm text-amber-700">{lockoutMessage(remaining, t)}</Text>
       ) : error ? (
-        <Text className="text-center text-sm text-red-600">{error}</Text>
+        <Text className="text-center text-sm text-red-700">{error}</Text>
       ) : null}
       <PrimaryButton label={t.pinUnlock} onPress={submit} disabled={wait > 0 || pin.length < 4 || checking} />
       {lock.resetAt > 0 ? (
-        <View className="gap-2 rounded-lg bg-amber-50 p-3">
+        <View className="gap-2 rounded-xl bg-amber-50 p-3">
           <Text className="text-center text-sm text-amber-700">
             {t.pinResetPending.replace("{time}", () => resetTime)}
           </Text>
@@ -124,7 +124,7 @@ export function PinScreen({
         </View>
       ) : showForgot ? (
         <Pressable onPress={() => void update(requestReset(lock, Date.now()))} className="py-2">
-          <Text className="text-center text-sm text-gray-500 underline">{t.pinForgot}</Text>
+          <Text className="text-center text-sm text-gray-600 underline">{t.pinForgot}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -37,6 +37,7 @@ vi.mock("@/components/ui/field", async () => {
     inputBoxClass: "",
   };
 });
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@react-native-community/datetimepicker", () => ({
   default: (props: PickerProps) => {
     state.picker = props;

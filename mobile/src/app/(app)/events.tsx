@@ -5,7 +5,9 @@ import type { EventSummary, SplitEvent } from "@ptracker/shared/types";
 import { localeFor, useLang } from "@ptracker/shared/i18n";
 import { formatMinor } from "@ptracker/shared/split";
 import { TabScreen } from "@/components/tab-screen";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { TextField } from "@/components/ui/text-field";
 import { useAuth } from "@/lib/auth-context";
 import { fromIsoDate } from "@/lib/dates";
@@ -71,49 +73,44 @@ export default function Events() {
 
   return (
     <TabScreen>
+      <ScreenHeader title={t.events} />
       <ScrollView
-        contentContainerClassName="gap-3 p-4 pb-24"
+        className="flex-1 bg-gray-50"
+        contentContainerClassName="gap-4 p-4"
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        <Text className="text-xl font-bold text-gray-900">{t.events}</Text>
-
-        <View className="gap-2 rounded-xl border border-gray-100 bg-surface p-3">
+        <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
           <TextField label={t.eventName} value={name} onChangeText={setName} />
           <PrimaryButton label={t.newEvent} onPress={create} busy={creating} disabled={!name.trim()} />
-          {createError ? <Text className="text-sm text-red-600">{createError}</Text> : null}
+          {createError ? <Text className="text-sm text-red-700">{createError}</Text> : null}
         </View>
 
         {error ? (
-          <View className="rounded-lg bg-red-50 p-4">
-            <Text className="text-red-700">{error}</Text>
-            <Pressable onPress={load} className="mt-2">
-              <Text className="text-brand">{t.tryAgain}</Text>
-            </Pressable>
-          </View>
+          <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} />
         ) : null}
 
         {!error && events.length === 0 ? (
-          <Text className="py-8 text-center text-sm text-gray-400">{t.noEvents}</Text>
+          <Text className="py-6 text-center text-[15px] text-gray-600">{t.noEvents}</Text>
         ) : null}
 
         {events.map((ev) => (
           <Pressable
             key={ev.id}
             onPress={() => router.push({ pathname: "/event/[id]", params: { id: ev.id } })}
-            className="rounded-xl border border-gray-100 bg-surface p-3">
+            className="rounded-[14px] border border-gray-200 bg-surface p-4 active:opacity-60">
             <View className="flex-row items-start justify-between gap-2">
               <View className="flex-1">
-                <Text className="font-semibold text-gray-900" numberOfLines={1}>
+                <Text className="text-base font-semibold text-gray-900" numberOfLines={1}>
                   {ev.name}
                 </Text>
                 {ev.event_date ? (
-                  <Text className="mt-0.5 text-xs text-gray-400">
+                  <Text className="mt-0.5 text-[13px] text-gray-600">
                     {fromIsoDate(ev.event_date).toLocaleDateString(locale)}
                   </Text>
                 ) : null}
               </View>
               {ev.status === "closed" ? (
-                <Text className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
+                <Text className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
                   {t.closed}
                 </Text>
               ) : null}
@@ -122,7 +119,7 @@ export default function Events() {
               v === 0 ? null : (
                 <Text
                   key={currency}
-                  className={`mt-1 text-sm font-medium ${v > 0 ? "text-green-600" : "text-red-600"}`}>
+                  className={`mt-1 text-sm font-medium ${v > 0 ? "text-green-700" : "text-red-700"}`}>
                   {v > 0 ? t.youAreOwed : t.youOwe} {formatMinor(Math.abs(v), currency, locale)}
                 </Text>
               )

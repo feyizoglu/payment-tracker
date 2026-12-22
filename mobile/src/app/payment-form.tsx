@@ -1,24 +1,30 @@
 import { useLang } from "@ptracker/shared/i18n";
+import { formatMoney } from "@ptracker/shared/money";
 import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments";
 import type { Team } from "@ptracker/shared/types";
+import { fillTemplate } from "@ptracker/shared/word-game";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Text } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 
 import { DateField } from "@/components/ui/date-field";
+import { Field, inputBoxClass } from "@/components/ui/field";
 import { FormScreen } from "@/components/ui/form-screen";
 import { MonthField } from "@/components/ui/month-field";
+import { Pills } from "@/components/ui/pills";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { useAuth } from "@/lib/auth-context";
-import { formatDayLong } from "@/lib/calendar";
-import { fromIsoDate, toIsoDate } from "@/lib/dates";
+import { formatDayLong, formatMonthYear } from "@/lib/calendar";
+import { dayOfIsoDate, fromIsoDate, parseIsoMonth, toIsoDate } from "@/lib/dates";
 import {
   assignableMembers,
   computedInstallment,
-  computedTotal,
   emptyPaymentForm,
+  installmentCount,
+  lastInstallmentMonth,
+  missingStep,
   paymentFormToRequest,
   validatePaymentForm,
   type PaymentFormState,
@@ -29,10 +35,7 @@ const currencyOptions: SelectOption[] = ALLOWED_CURRENCIES.map((c) => ({
   label: `${getCurrencySymbol(c)} ${c}`,
 }));
 
-function formatAmount(value: number, locale: string): string {
-  if (!value || !Number.isFinite(value)) return "";
-  return value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const QUICK_COUNTS = ["1", "3", "6", "9", "12"];
 
 export default function PaymentFormScreen() {
   const { t, lang } = useLang();
@@ -97,16 +100,51 @@ export default function PaymentFormScreen() {
     }
   }
 
+  const byTotal = form.inputMode === "total";
+  const amountField = byTotal ? "totalAmount" : "installmentAmount";
+  const missing = missingStep(form, {
+    needName: t.needName,
+    needAmount: t.needAmount,
+    installmentsRange: t.installmentsRange,
+  });
+
+  // The plan in words, updated while typing, so a wrong count or amount shows before saving.
+  const count = installmentCount(form);
+  const each = computedInstallment(form);
+  const amount = formatMoney(each, form.currency, t.numberLocale);
+  const lastMonth = lastInstallmentMonth(form);
+  const endMonth = parseIsoMonth(form.endMonth);
+  const planMain = isRecurring
+    ? fillTemplate(t.planDay, { day: String(dayOfIsoDate(form.startDate)) })
+    : !(each > 0)
+      ? t.planNoAmount
+      : count === 1
+        ? fillTemplate(t.planSingle, { amount })
+        : fillTemplate(t.planInstallments, { n: String(count), amount });
+  const planEnd = isRecurring
+    ? endMonth
+      ? fillTemplate(t.planEnds, { month: formatMonthYear(endMonth.year, endMonth.month - 1, lang) })
+      : t.planNoEnd
+    : lastMonth
+      ? fillTemplate(t.planLast, { month: formatMonthYear(lastMonth.year, lastMonth.month, lang) })
+      : "";
+
   return (
     <FormScreen
       title={t.addPaymentTitle}
-      submitLabel={busy ? t.adding : t.addPayment}
+      submitLabel={busy ? t.adding : (missing ?? t.addPayment)}
       cancelLabel={t.cancel}
       onSubmit={submit}
       busy={busy}
-      error={error}>
+      disabled={missing !== null}
+      error={error}
+      footer={
+        <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
+          <Text className="text-[17px] font-semibold text-gray-900">{planMain}</Text>
+          {planEnd ? <Text className="text-sm text-gray-600">{planEnd}</Text> : null}
+        </View>
+      }>
       <SegmentedToggle
-        label={t.paymentTypeLabel}
         value={form.entryKind}
         options={[
           { value: "installment", label: t.installmentType },
@@ -140,44 +178,66 @@ export default function PaymentFormScreen() {
         </>
       ) : (
         <>
-          <SegmentedToggle
-            label={t.amountMode}
-            value={form.inputMode}
-            options={[
-              { value: "total", label: t.totalMode },
-              { value: "installment", label: t.perInstallmentMode },
-            ]}
-            onChange={(next) => set("inputMode", next as PaymentFormState["inputMode"])}
-          />
+          <View className="gap-1.5">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-sm font-medium text-gray-700">{byTotal ? t.totalAmount : t.perInstallmentAmount}</Text>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => set("inputMode", byTotal ? "installment" : "total")}>
+                <Text className="text-sm font-semibold text-blue-700">
+                  {byTotal ? t.enterInstallmentInstead : t.enterTotalInstead}
+                </Text>
+              </Pressable>
+            </View>
+            <View className="flex-row items-center gap-2">
+              <View className="flex-1">
+                <TextField
+                  value={form[amountField]}
+                  onChangeText={(next) => set(amountField, next)}
+                  placeholder="0,00"
+                  numeric
+                  large
+                />
+              </View>
+              <View className="w-28">
+                <SelectField
+                  value={form.currency}
+                  options={currencyOptions}
+                  onChange={(next) => set("currency", next)}
+                  large
+                />
+              </View>
+            </View>
+          </View>
 
-          <TextField
-            label={form.inputMode === "total" ? t.totalAmount : t.perInstallmentAmount}
-            value={form.inputMode === "total" ? form.totalAmount : form.installmentAmount}
-            onChangeText={(next) => set(form.inputMode === "total" ? "totalAmount" : "installmentAmount", next)}
-            placeholder="0.00"
-            numeric
-          />
-
-          <SelectField
-            label={t.currency}
-            value={form.currency}
-            options={currencyOptions}
-            onChange={(next) => set("currency", next)}
-          />
-
-          <TextField
-            label={t.numberOfInstallments}
-            value={form.totalInstallments}
-            onChangeText={(next) => set("totalInstallments", next)}
-            numeric
-          />
-
-          {/* Shows whichever amount the user did not type, like the web form. */}
-          <Text className="text-xs text-gray-400">
-            {form.inputMode === "total"
-              ? `${t.monthlyPayment}: ${getCurrencySymbol(form.currency)}${formatAmount(computedInstallment(form), t.numberLocale)}`
-              : `${t.totalAmount}: ${getCurrencySymbol(form.currency)}${formatAmount(computedTotal(form), t.numberLocale)}`}
-          </Text>
+          <Field label={t.numberOfInstallments}>
+            <View className="flex-row gap-1.5">
+              {QUICK_COUNTS.map((n) => {
+                const active = form.totalInstallments === n;
+                return (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => set("totalInstallments", n)}
+                    className={`h-12 flex-1 items-center justify-center rounded-[10px] border ${
+                      active ? "border-brand bg-brand" : "border-gray-300 bg-surface"
+                    }`}>
+                    <Text className={`text-base font-semibold ${active ? "text-white" : "text-gray-700"}`}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+              <TextInput
+                className={`${inputBoxClass} w-[76px] text-center text-base`}
+                accessibilityLabel={t.numberOfInstallments}
+                value={form.totalInstallments}
+                onChangeText={(next) => set("totalInstallments", next)}
+                keyboardType="number-pad"
+                maxLength={3}
+              />
+            </View>
+          </Field>
         </>
       )}
 
@@ -185,26 +245,27 @@ export default function PaymentFormScreen() {
         label={t.firstPaymentDate}
         value={form.startDate}
         onChange={(next) => set("startDate", next)}
-        hint={t.firstPaymentDateHint}
         formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
       />
 
       {teams.length > 0 ? (
-        <SelectField
-          label={t.addToTeam}
-          value={form.teamId}
-          options={[{ value: "", label: t.personalOption }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
-          onChange={(next) => set("teamId", next)}
-        />
+        <Field label={t.addWhere}>
+          <Pills
+            value={form.teamId}
+            options={[{ value: "", label: t.personalOption }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+            onChange={(next) => set("teamId", next)}
+          />
+        </Field>
       ) : null}
 
       {members.length > 0 ? (
-        <SelectField
-          label={t.addFor}
-          value={form.targetUserId}
-          options={[{ value: "", label: t.myself }, ...members.map((m) => ({ value: m.userId, label: m.name }))]}
-          onChange={(next) => set("targetUserId", next)}
-        />
+        <Field label={t.addForWhom}>
+          <Pills
+            value={form.targetUserId}
+            options={[{ value: "", label: t.myself }, ...members.map((m) => ({ value: m.userId, label: m.name }))]}
+            onChange={(next) => set("targetUserId", next)}
+          />
+        </Field>
       ) : null}
     </FormScreen>
   );

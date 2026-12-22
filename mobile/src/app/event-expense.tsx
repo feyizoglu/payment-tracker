@@ -119,7 +119,7 @@ export default function EventExpenseScreen() {
   const remaining = form ? remainingMinor(form) : null;
 
   const errorText = (field: FieldError, message: string) =>
-    fieldError === field ? <Text className="text-xs text-red-600">{message}</Text> : null;
+    fieldError === field ? <Text className="text-xs text-red-700">{message}</Text> : null;
 
   return (
     <FormScreen
@@ -173,8 +173,10 @@ export default function EventExpenseScreen() {
               {event.participants.map((p) => {
                 const checked = form.selected.includes(p.id);
                 return (
-                  <Pressable key={p.id} className="flex-row items-center gap-2 py-1.5" onPress={() => toggle(p.id)}>
-                    <Text className={checked ? "text-brand" : "text-gray-300"}>{checked ? "☑" : "☐"}</Text>
+                  <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked }} className="min-h-11 flex-row items-center gap-3" onPress={() => toggle(p.id)}>
+                    <View className={`h-5 w-5 items-center justify-center rounded-md border-2 ${checked ? "border-brand bg-brand" : "border-gray-500"}`}>
+                      {checked ? <Text className="text-xs font-bold leading-4 text-white">✓</Text> : null}
+                    </View>
                     <Text className="flex-1 text-sm text-gray-900">{participantLabel(p)}</Text>
                   </Pressable>
                 );
@@ -187,7 +189,7 @@ export default function EventExpenseScreen() {
                   <View key={p.id} className="flex-row items-center gap-2">
                     <Text className="flex-1 text-sm text-gray-900">{participantLabel(p)}</Text>
                     <TextInput
-                      className={`${inputBoxClass} w-32`}
+                      className={`${inputBoxClass} w-32 text-base`}
                       value={form.exact[p.id] ?? ""}
                       onChangeText={(v) =>
                         setForm((prev) => (prev ? { ...prev, exact: { ...prev.exact, [p.id]: v } } : prev))
@@ -198,7 +200,7 @@ export default function EventExpenseScreen() {
                     />
                   </View>
                 ))}
-                <Text className={`text-sm font-medium ${remaining === 0 ? "text-green-600" : "text-red-600"}`}>
+                <Text className={`text-sm font-medium ${remaining === 0 ? "text-green-700" : "text-red-700"}`}>
                   {t.remaining}: {remaining === null ? "—" : formatMinor(remaining, form.currency, locale)}
                 </Text>
               </View>

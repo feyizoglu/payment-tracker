@@ -8,20 +8,20 @@ export function Field({
   hint,
   children,
 }: {
-  label: string;
+  label?: string;
   hint?: string;
   children: ReactNode;
 }) {
   return (
-    <View className="gap-1">
-      <Text className="text-xs font-medium text-gray-500">{label}</Text>
+    <View className="gap-1.5">
+      {label ? <Text className="text-sm font-medium text-gray-700">{label}</Text> : null}
       {children}
-      {hint ? <Text className="text-xs text-gray-400">{hint}</Text> : null}
+      {hint ? <Text className="text-[13px] text-gray-600">{hint}</Text> : null}
     </View>
   );
 }
 
 // Shared border/padding for anything that looks like an input box (TextInput, and the
-// Pressables that open the select and date pickers).
+// Pressables that open the select and date pickers). A TextInput adds its own text size.
 export const inputBoxClass =
-  "rounded-lg border border-gray-200 bg-surface px-3 py-2.5 text-base text-gray-900";
+  "min-h-12 rounded-xl border border-gray-400 bg-surface px-3.5 text-gray-900";

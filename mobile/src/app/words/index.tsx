@@ -8,7 +8,9 @@ import { lookupWord } from "@ptracker/shared/word-lookup";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { canRace } from "@ptracker/shared/word-race";
 import { TabScreen } from "@/components/tab-screen";
+import { Pills } from "@/components/ui/pills";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { TextField } from "@/components/ui/text-field";
 import { StreakDots } from "@/components/words/word-parts";
 import { ApiError } from "@/lib/api";
@@ -81,13 +83,9 @@ export default function WordsScreen() {
 
   return (
     <TabScreen>
-      <View className="flex-row items-center gap-2 border-b border-gray-100 px-4 py-3">
-        <Pressable onPress={() => router.back()} className="pr-2" accessibilityLabel={t.wordsBack}>
-          <Text className="text-xl text-gray-600">‹</Text>
-        </Pressable>
-        <Text className="text-lg font-semibold text-gray-900">{t.wordsTitle}</Text>
-      </View>
+      <ScreenHeader title={t.wordsTitle} onBack={() => router.back()} backLabel={t.back} />
       <ScrollView
+        className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4"
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
@@ -97,37 +95,31 @@ export default function WordsScreen() {
           </Pressable>
         ) : null}
         {words === null && !loadFailed ? <ActivityIndicator /> : null}
-        <View className="gap-2 rounded-xl bg-surface p-4">
+        <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
           <Text className="text-sm text-gray-700">{fillTemplate(t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</Text>
-          <View className="h-2 overflow-hidden rounded-full bg-gray-100">
+          <View className="h-1.5 overflow-hidden rounded-full bg-gray-200">
             <View className="h-full bg-emerald-700" style={{ width: `${progress.total ? (progress.learned / progress.total) * 100 : 0}%` }} />
           </View>
           <PrimaryButton label={fillTemplate(t.wordsReview, { n: String(unlearned) })} onPress={() => router.push("/words/review")} disabled={unlearned === 0} />
           <PrimaryButton label={t.wordRaceStart} onPress={() => router.push("/words/race")} disabled={!raceReady} />
-          {words && !raceReady ? <Text className="text-xs text-gray-500">{t.wordRaceNeedWords}</Text> : null}
+          {words && !raceReady ? <Text className="text-[13px] text-gray-600">{t.wordRaceNeedWords}</Text> : null}
         </View>
-        <View className="gap-2 rounded-xl bg-surface p-4">
-          <Text className="text-sm font-semibold text-gray-900">{t.wordsAdd}</Text>
+        <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
+          <Text className="text-[15px] font-semibold text-gray-900">{t.wordsAdd}</Text>
           <TextField value={word} onChangeText={setWord} label={t.wordsWordLabel} autoCapitalize="none" autoCorrect={false} maxLength={60} />
           <TextField value={meaning} onChangeText={setMeaning} label={t.wordsMeaningLabel} maxLength={200} />
-          {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+          {error ? <Text className="text-sm text-red-700">{error}</Text> : null}
           <PrimaryButton label={saving ? t.wordsSaving : t.wordsSave} onPress={() => void save()} disabled={saving || !word.trim()} />
         </View>
         <TextField value={query} onChangeText={setQuery} label={t.wordsSearch} />
-        <View className="flex-row gap-2">
-          {filters.map(([f, label]) => (
-            <Pressable key={f} onPress={() => setFilter(f)} className={`rounded-lg px-3 py-1.5 ${filter === f ? "bg-emerald-50" : ""}`}>
-              <Text className={filter === f ? "font-semibold text-emerald-700" : "text-gray-500"}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Pills value={filter} options={filters.map(([value, label]) => ({ value, label }))} onChange={(next) => setFilter(next as VocabFilter)} />
         {words && words.length === 0 ? <Text className="text-sm text-gray-500">{t.wordsEmpty}</Text> : null}
         {words && words.length > 0 && shown.length === 0 ? <Text className="text-sm text-gray-500">{t.wordsNoMatch}</Text> : null}
-        <View className="rounded-xl bg-surface">
+        <View className={shown.length > 0 ? "overflow-hidden rounded-[14px] border border-gray-200 bg-surface" : ""}>
           {shown.map((w) => (
-            <Pressable key={w.id} onPress={() => router.push({ pathname: "/words/[id]", params: { id: w.id } })} className="flex-row items-center justify-between border-b border-gray-100 px-4 py-3">
+            <Pressable key={w.id} onPress={() => router.push({ pathname: "/words/[id]", params: { id: w.id } })} className="flex-row items-center justify-between border-t border-gray-100 px-4 py-3 active:opacity-60">
               <View className="flex-1 pr-3">
-                <Text className="font-semibold text-gray-900">{w.word}{w.ipa ? <Text className="text-sm font-normal text-gray-500">  {w.ipa}</Text> : null}</Text>
+                <Text className="text-base font-semibold text-gray-900">{w.word}{w.ipa ? <Text className="text-sm font-normal text-gray-500">  {w.ipa}</Text> : null}</Text>
                 {w.meaning_tr ? <Text className="text-sm text-gray-700">{w.meaning_tr}</Text> : null}
               </View>
               <StreakDots word={w} />

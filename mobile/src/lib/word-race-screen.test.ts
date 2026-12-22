@@ -53,6 +53,7 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@ptracker/shared/i18n")>();
   return { ...actual, useLang: () => ({ lang: "en", t: actual.translationsFor("en") }) };
 });
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/lib/auth-context", () => {
   // The real provider hands out the same client on every render.
   const api = { get: (p: string) => state.get(p) };

@@ -44,3 +44,23 @@ export function groupOccurrencesByDay(occurrences: Occurrence[]): DayGroup[] {
   }
   return [...map.values()].sort((a, b) => a.date.getTime() - b.date.getTime());
 }
+
+export interface MonthGroup {
+  key: string;
+  year: number;
+  month: number; // 0-indexed
+  items: Occurrence[];
+}
+
+// Splits a date-ascending list at the month boundaries.
+export function groupOccurrencesByMonth(occurrences: Occurrence[]): MonthGroup[] {
+  const groups: MonthGroup[] = [];
+  for (const o of occurrences) {
+    const year = o.dueDate.getFullYear();
+    const month = o.dueDate.getMonth();
+    const last = groups.at(-1);
+    if (last?.year === year && last.month === month) last.items.push(o);
+    else groups.push({ key: `${year}-${month}`, year, month, items: [o] });
+  }
+  return groups;
+}

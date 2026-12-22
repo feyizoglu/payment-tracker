@@ -1,6 +1,7 @@
 import '../../tailwind.css';
 
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { useFonts } from 'expo-font';
 import { useLastNotificationResponse } from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { LanguageProvider, type Lang } from '@ptracker/shared/i18n';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppLockProvider, useAppLock } from '@/lib/app-lock-context';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { APP_FONTS } from '@/lib/fonts';
 import { getStoredLanguage, setStoredLanguage } from '@/lib/language-storage';
 import { applyTheme, getStoredTheme } from '@/lib/theme-storage';
 import { monthFromNotificationData, opensWordsReview } from '@/lib/push';
@@ -116,6 +118,8 @@ function RootNavigator() {
 // language first. Turkish is the fallback — the app shipped Turkish-only until now.
 function LanguageGate({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang | null>(null);
+  // A font that fails to load leaves the system font, which is no reason to block the app.
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
 
   useEffect(() => {
     // The saved theme is applied in the same wait, so a dark choice never flashes light.
@@ -125,7 +129,7 @@ function LanguageGate({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  if (!lang) return <View className="flex-1 bg-surface" />;
+  if (!lang || (!fontsLoaded && !fontError)) return <View className="flex-1 bg-surface" />;
 
   return (
     <LanguageProvider initialLang={lang} onLangChange={setStoredLanguage}>
