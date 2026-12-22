@@ -114,6 +114,12 @@ describe("request bodies", () => {
     });
   });
 
+  it("reads a Turkish-formatted installment amount", () => {
+    const edited = { ...installmentSeriesState(payment), amount: "12.480,50" };
+    expect(validateInstallmentSeries(edited, payment.paid_installments, messages)).toBeNull();
+    expect(installmentSeriesToBody(edited).amount).toBe(12480.5);
+  });
+
   it("clears the end month with null so the server unsets it", () => {
     expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "" }).end_month).toBeNull();
     expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03" }).end_month).toBe(

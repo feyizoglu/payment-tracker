@@ -124,6 +124,7 @@ beforeEach(() => {
   state.gameMode = false;
   state.canDismiss = false;
   state.lockReady = true;
+  state.fonts = [true, null];
   state.guards = [];
 });
 
@@ -261,6 +262,23 @@ describe("RootNavigator game mode exit", () => {
     await render();
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.dismissAll).not.toHaveBeenCalled();
+  });
+});
+
+describe("RootLayout fonts", () => {
+  it("renders the app when a font fails to load", async () => {
+    state.fonts = [false, new Error("font")];
+    await render();
+    expect(state.guards.length).toBeGreaterThan(0);
+  });
+
+  it("renders only the blank surface while the fonts load, then mounts the navigator", async () => {
+    state.fonts = [false, null];
+    await render();
+    expect(state.guards).toEqual([]);
+    state.fonts = [true, null];
+    await render();
+    expect(state.guards.length).toBeGreaterThan(0);
   });
 });
 

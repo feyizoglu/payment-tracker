@@ -436,6 +436,71 @@ describe("Payments undo", () => {
   });
 });
 
+describe("Payments undo toast timeout", () => {
+  const loan: Payment = {
+    id: "p-1", team_id: null, user_id: "u1", name: "Loan", amount: 1200, currency: "TRY",
+    start_date: "2026-01-15", day_of_month: 15, total_installments: 12, paid_installments: 0, created_at: "",
+  };
+  const rent: RecurringPayment = {
+    id: "r-1", team_id: null, user_id: "u1", name: "Rent", currency: "TRY", day_of_month: 1,
+    start_month: "2026-01-01", end_month: null, created_at: "", entries: [],
+  };
+  const original = { ...state.auth.api };
+  const put = vi.fn(async () => null);
+  const find = (id: string) => state.list!.occurrences.find((o) => o.sourceId === id)!;
+
+  async function toastShown() {
+    state.toast = null;
+    await act(async () => root?.render(createElement(Payments)));
+    return state.toast as null | { text: string };
+  }
+
+  beforeEach(() => {
+    put.mockClear();
+    Object.assign(state.auth.api, {
+      get: async (url: string) =>
+        url.startsWith("/api/payments") ? [loan] : url.startsWith("/api/recurring") ? [rent] : [],
+      patch: async (_url: string, body: { paid_installments: number }) => ({ ...loan, ...body }),
+      put,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.assign(state.auth.api, original);
+  });
+
+  it("hides the toast 6 seconds after a tick", async () => {
+    await render();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => {
+      await state.list!.onTogglePaid(find("p-1"));
+    });
+    expect(state.toast?.text).toBe("Loan paid");
+    act(() => vi.advanceTimersByTime(5999));
+    expect((await toastShown())?.text).toBe("Loan paid");
+    act(() => vi.advanceTimersByTime(1));
+    expect(await toastShown()).toBeNull();
+  });
+
+  it("replaces the toast on a second tick and restarts its timer", async () => {
+    await render();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => {
+      await state.list!.onTogglePaid(find("p-1"));
+    });
+    act(() => vi.advanceTimersByTime(3000));
+    await act(async () => {
+      await state.list!.onTogglePaid(find("r-1"));
+    });
+    expect(state.toast?.text).toBe("Rent paid");
+    act(() => vi.advanceTimersByTime(3000));
+    expect((await toastShown())?.text).toBe("Rent paid");
+    await act(async () => state.toast!.onUndo());
+    expect(put).toHaveBeenLastCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", is_paid: false });
+  });
+});
+
 describe("Payments team filter and detail sheet", () => {
   const base = {
     user_id: "u1", amount: 1200, currency: "TRY", start_date: "2026-01-15", day_of_month: 15,
@@ -471,6 +536,29 @@ describe("Payments team filter and detail sheet", () => {
     expect(names()).toEqual(["Mine"]);
     await act(async () => state.pills!.onChange("t-1"));
     expect(names()).toEqual(["Home"]);
+  });
+
+  it("falls back to every payment when the chosen team is gone after a reload", async () => {
+    await render();
+    await act(async () => state.pills!.onChange("t-1"));
+    expect(names()).toEqual(["Home"]);
+    Object.assign(state.auth.api, { get: async (url: string) => (url === "/api/payments?filter=all" ? [mine, home] : []) });
+    await act(async () => (state.sheet as unknown as { onChanged: () => Promise<void> }).onChanged());
+    await flush();
+    expect(names()).toEqual(["Mine", "Home"]);
+  });
+
+  it("shows the all pill when the chosen team is no longer listed", async () => {
+    await render();
+    await act(async () => state.pills!.onChange("t-1"));
+    const other = { ...team, id: "t-2", name: "Is" };
+    Object.assign(state.auth.api, {
+      get: async (url: string) => (url === "/api/teams" ? [other] : url === "/api/payments?filter=all" ? [mine, home] : []),
+    });
+    await act(async () => (state.sheet as unknown as { onChanged: () => Promise<void> }).onChanged());
+    await flush();
+    expect(state.pills!.value).toBe("all");
+    expect(names()).toEqual(["Mine", "Home"]);
   });
 
   it("opens a payment with every currency line it is paid in, its plan, team and owner", async () => {

@@ -275,4 +275,8 @@ describe("parseAmountLines", () => {
     expect(parseAmountLines([{ currency: "TRY", amount: "-5" }])).toBeNull();
     expect(parseAmountLines([{ currency: "TRY", amount: "abc" }])).toBeNull();
   });
+
+  it("reads a Turkish-formatted amount with thousands and decimal separators", () => {
+    expect(parseAmountLines([{ currency: "TRY", amount: "1.250,50" }])).toEqual([{ currency: "TRY", amount: 1250.5 }]);
+  });
 });
