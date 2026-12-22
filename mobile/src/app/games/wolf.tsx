@@ -58,7 +58,6 @@ export default function WolfScreen() {
   // header. Before the deal, back on This game goes back to the setup, as its own back does.
   const inProgress = state.phase !== "setup" && state.phase !== "rules" && state.phase !== "end";
   const preDeal = state.phase === "rules";
-  useConfirmLeave(inProgress && !rulesOpen, rulesOpen || preDeal);
 
   // Back closes the rules over the game, as their own Close does; before the deal, both backs
   // go to the setup, as This game's own back does.
@@ -67,15 +66,19 @@ export default function WolfScreen() {
     setDraft(state.setup);
     dispatch({ type: "newGame", at: Date.now() });
   };
+  const backOver = () => {
+    if (rulesOpen) setRulesOpen(false);
+    else backToSetup();
+  };
+  useConfirmLeave(inProgress && !rulesOpen, rulesOpen || preDeal, backOver);
   useEffect(() => {
     if ((!rulesOpen && !preDeal) || !focused) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (rulesOpen) setRulesOpen(false);
-      else backToSetup();
+      backOver();
       return true;
     });
     return () => sub.remove();
-    // backToSetup reads only state.setup, which is in the list.
+    // backOver reads only rulesOpen and state.setup, which are in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rulesOpen, preDeal, focused, state.setup]);
 

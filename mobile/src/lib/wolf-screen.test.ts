@@ -85,11 +85,12 @@ vi.mock("@/components/games/wolf/wolf-setup", () => ({ WolfSetupWizard: () => nu
 vi.mock("@/components/games/wolf/wolf-this-game", () => ({ WolfThisGame: () => null }));
 vi.mock("@/lib/wolf-game-storage", () => storage);
 
-const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined }));
+const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined, onBlocked: undefined as (() => void) | undefined }));
 vi.mock("@/lib/leave-game", () => ({
-  useConfirmLeave: (active: boolean, blocked?: boolean) => {
+  useConfirmLeave: (active: boolean, blocked?: boolean, onBlocked?: () => void) => {
     leave.active = active;
     leave.blocked = blocked;
+    leave.onBlocked = onBlocked;
   },
 }));
 import { ActivityIndicator } from "react-native";
@@ -490,6 +491,24 @@ describe("Wolf Night screen: back over the rules", () => {
     expect(has(WolfDay)).toBe(true);
     expect(leave.active).toBe(true);
     expect(leave.blocked).toBe(false);
+  });
+
+  it("goes back to the setup on an iPhone swipe before the deal", async () => {
+    await start();
+    leave.onBlocked!();
+    expect(has(WolfSetupWizard)).toBe(true);
+  });
+
+  it("closes the rules on an iPhone swipe over the game", async () => {
+    await start();
+    call(WolfThisGame, "onDeal");
+    dealAll(5);
+    passNight();
+    call(WolfRemoval, "onContinue");
+    call(WolfDay, "onRules");
+    expect(has(WolfDay)).toBe(false);
+    leave.onBlocked!();
+    expect(has(WolfDay)).toBe(true);
   });
 });
 

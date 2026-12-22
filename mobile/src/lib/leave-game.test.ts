@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const s = vi.hoisted(() => ({
   effects: [] as (() => void | (() => void))[],
-  deps: [] as (readonly unknown[] | undefined)[],
   focused: true,
   gameMode: true,
   canGoBack: true,
@@ -17,13 +16,7 @@ const s = vi.hoisted(() => ({
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
-  return {
-    ...actual,
-    useEffect: (effect: () => void | (() => void), deps?: readonly unknown[]) => {
-      s.effects.push(effect);
-      s.deps.push(deps);
-    },
-  };
+  return { ...actual, useEffect: (effect: () => void | (() => void)) => s.effects.push(effect) };
 });
 vi.mock("expo-router", () => ({
   useIsFocused: () => s.focused,
@@ -61,10 +54,9 @@ import { askToLeave, leaveGameScreen, useConfirmLeave } from "@/lib/leave-game";
 
 type Button = { text: string; style?: string; onPress?: () => void };
 
-function mount(active: boolean, blocked = false) {
+function mount(active: boolean, blocked = false, onBlocked?: () => void) {
   s.effects = [];
-  s.deps = [];
-  useConfirmLeave(active, blocked);
+  useConfirmLeave(active, blocked, onBlocked);
   for (const effect of s.effects) effect();
 }
 
@@ -118,7 +110,7 @@ describe("useConfirmLeave", () => {
 });
 
 describe("useConfirmLeave on iOS", () => {
-  const action = { type: "POP" };
+  const action = { type: "POP", source: "clue-1", target: "stack-1" };
   const swipe = () => s.onPrevented!({ data: { action } });
   beforeEach(() => {
     s.os = "ios";
@@ -141,30 +133,27 @@ describe("useConfirmLeave on iOS", () => {
     expect(s.dispatch).not.toHaveBeenCalled();
   });
 
-  it("does not ask again when the header's back has already been confirmed", () => {
-    mount(true);
-    leaveGameScreen(false);
+  it("tells the screen about a swipe it blocks", () => {
+    const onBlocked = vi.fn();
+    mount(false, true, onBlocked);
     swipe();
-    expect(s.alert).not.toHaveBeenCalled();
-    expect(s.dispatch).toHaveBeenCalledWith(action);
-    mount(true);
-    swipe();
-    expect(s.alert).toHaveBeenCalledTimes(1);
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(s.dispatch).not.toHaveBeenCalled();
   });
 
-  it("asks again once the game is back on top after leaving the PIN screen over it", () => {
-    mount(true);
-    s.focused = false;
-    mount(true);
-    leaveGameScreen(true);
-    s.focused = true;
-    mount(true);
-    swipe();
-    expect(s.alert).toHaveBeenCalledTimes(1);
-    expect(s.dispatch).not.toHaveBeenCalled();
-    // The game never remounts there, so the reset has to follow the focus.
-    expect(s.deps).toContainEqual([true]);
-  });
+  it.each([{ type: "GO_BACK" }, { type: "POP_TO_TOP" }, { type: "REPLACE" }, { type: "NAVIGATE" }, { type: "POP" }])(
+    "lets the app's own $type through without asking, in play and while blocked",
+    (own) => {
+      const onBlocked = vi.fn();
+      mount(true);
+      s.onPrevented!({ data: { action: own } });
+      mount(false, true, onBlocked);
+      s.onPrevented!({ data: { action: own } });
+      expect(s.dispatch.mock.calls).toEqual([[own], [own]]);
+      expect(s.alert).not.toHaveBeenCalled();
+      expect(onBlocked).not.toHaveBeenCalled();
+    }
+  );
 
   it("lets the swipe through outside a game, under another screen and on Android", () => {
     mount(false);
