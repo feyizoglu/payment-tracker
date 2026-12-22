@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const s = vi.hoisted(() => ({
   effects: [] as (() => void | (() => void))[],
+  deps: [] as (readonly unknown[] | undefined)[],
   focused: true,
   gameMode: true,
   canGoBack: true,
@@ -16,7 +17,13 @@ const s = vi.hoisted(() => ({
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
-  return { ...actual, useEffect: (effect: () => void | (() => void)) => s.effects.push(effect) };
+  return {
+    ...actual,
+    useEffect: (effect: () => void | (() => void), deps?: readonly unknown[]) => {
+      s.effects.push(effect);
+      s.deps.push(deps);
+    },
+  };
 });
 vi.mock("expo-router", () => ({
   useIsFocused: () => s.focused,
@@ -56,6 +63,7 @@ type Button = { text: string; style?: string; onPress?: () => void };
 
 function mount(active: boolean, blocked = false) {
   s.effects = [];
+  s.deps = [];
   useConfirmLeave(active, blocked);
   for (const effect of s.effects) effect();
 }
@@ -142,6 +150,20 @@ describe("useConfirmLeave on iOS", () => {
     mount(true);
     swipe();
     expect(s.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again once the game is back on top after leaving the PIN screen over it", () => {
+    mount(true);
+    s.focused = false;
+    mount(true);
+    leaveGameScreen(true);
+    s.focused = true;
+    mount(true);
+    swipe();
+    expect(s.alert).toHaveBeenCalledTimes(1);
+    expect(s.dispatch).not.toHaveBeenCalled();
+    // The game never remounts there, so the reset has to follow the focus.
+    expect(s.deps).toContainEqual([true]);
   });
 
   it("lets the swipe through outside a game, under another screen and on Android", () => {

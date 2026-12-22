@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 type PickerProps = {
   value: Date;
   display: string;
+  locale: string;
   onChange: (event: { type: string }, picked?: Date) => void;
 };
 
@@ -25,6 +26,7 @@ vi.mock("react-native", async () => {
     Text: () => null,
   };
 });
+vi.mock("@ptracker/shared/i18n", () => ({ localeFor: (lang: string) => `locale-${lang}`, useLang: () => ({ lang: "tr" }) }));
 vi.mock("@/components/ui/field", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
@@ -94,6 +96,8 @@ describe("DateField on iOS", () => {
     const onChange = await render("ios");
     await press();
     expect(state.picker?.display).toBe("inline");
+    // The app language, not the phone's.
+    expect(state.picker?.locale).toBe("locale-tr");
     await pick("set", new Date(2026, 2, 5));
     expect(onChange).toHaveBeenCalledWith("2026-03-05");
     expect(state.picker).not.toBeNull();

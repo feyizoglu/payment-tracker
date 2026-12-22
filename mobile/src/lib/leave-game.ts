@@ -59,9 +59,10 @@ export function useConfirmLeave(active: boolean, blocked = false) {
   const gameMode = lock.gameMode;
   const navigation = useNavigation();
 
+  // The PIN screen's own back sets it too, while the game stays mounted underneath.
   useEffect(() => {
-    leaving = false;
-  }, []);
+    if (focused) leaving = false;
+  }, [focused]);
 
   usePreventRemove(Platform.OS === "ios" && focused && (active || blocked), ({ data }) => {
     if (leaving) navigation.dispatch(data.action);

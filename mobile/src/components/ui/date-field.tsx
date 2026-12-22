@@ -2,6 +2,8 @@ import DateTimePicker, { type DateTimePickerEvent } from "@react-native-communit
 import { useState } from "react";
 import { Platform, Pressable, Text } from "react-native";
 
+import { localeFor, useLang } from "@ptracker/shared/i18n";
+
 import { Field, inputBoxClass } from "@/components/ui/field";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
@@ -24,6 +26,7 @@ export function DateField({
   hint?: string;
   formatValue?: (value: string) => string;
 }) {
+  const { lang } = useLang();
   const [open, setOpen] = useState(false);
 
   function handleChange(event: DateTimePickerEvent, picked?: Date) {
@@ -44,6 +47,7 @@ export function DateField({
           value={fromIsoDate(value)}
           mode="date"
           display={IOS ? "inline" : "default"}
+          locale={localeFor(lang)}
           onChange={handleChange}
         />
       ) : null}
