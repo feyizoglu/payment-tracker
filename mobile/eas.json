@@ -20,6 +20,12 @@
       "environment": "preview",
       "channel": "preview"
     },
+    "testflight": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "preview",
+      "channel": "preview"
+    },
     "production": {
       "autoIncrement": true,
       "environment": "production",
@@ -27,6 +33,7 @@
     }
   },
   "submit": {
+    "testflight": {},
     "production": {}
   }
 }

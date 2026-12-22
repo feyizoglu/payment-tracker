@@ -7,6 +7,14 @@
     "icon": "./assets/images/icon.png",
     "scheme": "paymenttracker",
     "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.tolgahan.paymenttracker",
+      "icon": "./assets/images/ios-icon.png",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "com.tolgahan.paymenttracker",
       "adaptiveIcon": {

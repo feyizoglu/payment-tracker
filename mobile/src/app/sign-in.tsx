@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import {
   GoogleSignin,
   isErrorWithCode,
@@ -9,20 +9,23 @@ import {
 import { useLang } from '@ptracker/shared/i18n';
 
 import { useAuth } from '@/lib/auth-context';
-import { getGoogleClientId } from '@/lib/config';
+import { getGoogleClientId, getGoogleIosClientId } from '@/lib/config';
 
 // `webClientId` must be the WEB OAuth client — the id_token it mints carries
 // that client as its audience, which is exactly what the backend allowlists
 // (AUTH_GOOGLE_ID, see src/lib/mobile-auth.ts). The Android OAuth client only
 // has to exist in the same Google project (package + signing SHA-1); its id is
-// never referenced here.
+// never referenced here. iOS does need its own client id to open the sign-in.
 //
 // Configured lazily rather than at module load so a missing env var surfaces as
 // an error banner on the button instead of crashing the route on import.
 let configured = false;
 function configureOnce() {
   if (configured) return;
-  GoogleSignin.configure({ webClientId: getGoogleClientId() });
+  GoogleSignin.configure({
+    webClientId: getGoogleClientId(),
+    ...(Platform.OS === 'ios' ? { iosClientId: getGoogleIosClientId() } : null),
+  });
   configured = true;
 }
 

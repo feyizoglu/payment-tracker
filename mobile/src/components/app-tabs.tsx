@@ -16,27 +16,27 @@ export default function AppTabs() {
       labelStyle={{ selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t.tabPayments}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="event" />
+        <NativeTabs.Trigger.Icon sf="calendar" md="event" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="economy">
         <NativeTabs.Trigger.Label>{t.economy}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="account_balance_wallet" />
+        <NativeTabs.Trigger.Icon sf="creditcard" md="account_balance_wallet" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="reports">
         <NativeTabs.Trigger.Label>{t.tabReports}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="bar_chart" />
+        <NativeTabs.Trigger.Icon sf="chart.bar" md="bar_chart" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="events">
         <NativeTabs.Trigger.Label>{t.events}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="groups" />
+        <NativeTabs.Trigger.Icon sf="person.2" md="groups" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>{t.tabSettings}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="settings" />
+        <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

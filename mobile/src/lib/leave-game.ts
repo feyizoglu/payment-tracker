@@ -1,6 +1,7 @@
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, useNavigation } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import { useEffect } from "react";
-import { Alert, BackHandler } from "react-native";
+import { Alert, BackHandler, Platform } from "react-native";
 
 import { useLang, type Translations } from "@ptracker/shared/i18n";
 import { useAppLock } from "@/lib/app-lock-context";
@@ -42,14 +43,28 @@ export function askToLeave(t: Translations, onLeave: () => void) {
   );
 }
 
+// The iOS guard holds every removal of the screen, the app's own ones too: a tapped reminder, the
+// end of game mode, a back that has already asked. Only the swipe is a pop that names its screen.
+const isSwipe = (action: { type: string; source?: string }) => action.type === "POP" && action.source !== undefined;
+
 // While `active`, Android's back button and back gesture ask before leaving the game. Only while
 // this screen is on top: the game-mode PIN screen over it keeps its back. A screen that blocks
 // back outright in a phase passes `active` false there, so the two never compete.
-export function useConfirmLeave(active: boolean) {
+// iOS has no back button, and its edge swipe goes past BackHandler: there the swipe asks while
+// `active`, and while `blocked` it only calls `onBlocked`.
+export function useConfirmLeave(active: boolean, blocked = false, onBlocked?: () => void) {
   const { t } = useLang();
   const { lock } = useAppLock();
   const focused = useIsFocused();
   const gameMode = lock.gameMode;
+  const navigation = useNavigation();
+
+  usePreventRemove(Platform.OS === "ios" && focused && (active || blocked), ({ data }) => {
+    const leave = () => navigation.dispatch(data.action);
+    if (!isSwipe(data.action)) leave();
+    else if (active) askToLeave(t, leave);
+    else onBlocked?.();
+  });
 
   // A question left open when the game screen goes away would keep every game clock still.
   useEffect(() => () => setGameDialogOpen(false), []);

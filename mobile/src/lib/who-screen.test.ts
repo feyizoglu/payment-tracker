@@ -93,10 +93,11 @@ vi.mock("@/components/games/who/who-summary", () => ({ WhoSummary: () => null })
 vi.mock("@/components/games/who/who-end", () => ({ WhoEnd: () => null }));
 vi.mock("@/lib/who-game-storage", () => storage);
 
-const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined }));
+const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined }));
 vi.mock("@/lib/leave-game", () => ({
-  useConfirmLeave: (active: boolean) => {
+  useConfirmLeave: (active: boolean, blocked?: boolean) => {
     leave.active = active;
+    leave.blocked = blocked;
   },
 }));
 import { ActivityIndicator } from "react-native";
@@ -449,11 +450,26 @@ describe("Who Am I? screen: the end", () => {
 describe("Who Am I? screen: leaving the game", () => {
   it("asks before leaving once the game starts, and not during the shielded turn", async () => {
     await load(valid);
-    expect([screen().confirmBack, leave.active]).toEqual([false, false]);
+    expect([screen().confirmBack, leave.active, leave.blocked]).toEqual([false, false, false]);
     await start();
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, true, true]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, true, true, false]);
     call(WhoHandoff, "onStart");
-    expect([screen().nav, leave.active]).toEqual([false, false]);
+    expect([screen().nav, leave.active, leave.blocked]).toEqual([false, false, true]);
+  });
+
+  it("blocks leaving while the summary is locked, and stops blocking once the lock is over", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await load(valid);
+    call(WhoSetupWizard, "onStart");
+    call(WhoHandoff, "onStart");
+    call(WhoTurn, "onTick", undefined, 30_000);
+    expect(has(WhoSummary)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([false, true]);
+    runEffects();
+    vi.advanceTimersByTime(WHO_SUMMARY_LOCK_MS - 1);
+    expect([screen().nav, leave.active, leave.blocked]).toEqual([false, false, true]);
+    vi.advanceTimersByTime(1);
+    expect([screen().nav, leave.active, leave.blocked]).toEqual([true, true, false]);
   });
 });
 

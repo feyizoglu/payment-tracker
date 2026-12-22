@@ -12,6 +12,7 @@ import {
 function deps(over: Partial<PushDeps> = {}): PushDeps {
   return {
     isDevice: true,
+    platform: "android",
     ensureChannel: vi.fn().mockResolvedValue(undefined),
     getPermission: vi.fn().mockResolvedValue({ granted: true, canAskAgain: true }),
     requestPermission: vi.fn().mockResolvedValue({ granted: true }),
@@ -30,6 +31,12 @@ describe("registerForPush", () => {
       expo_push_token: "ExponentPushToken[abc]",
       platform: "android",
     });
+  });
+
+  it("registers an iPhone as ios", async () => {
+    const d = deps({ platform: "ios" });
+    await registerForPush(d);
+    expect(d.post).toHaveBeenCalledWith(DEVICES_PATH, expect.objectContaining({ platform: "ios" }));
   });
 
   it("creates the channel before reading the permission", async () => {

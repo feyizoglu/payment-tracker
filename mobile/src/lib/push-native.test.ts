@@ -8,6 +8,8 @@ vi.mock("expo-notifications", () => ({
   getExpoPushTokenAsync: vi.fn(),
   AndroidImportance: { HIGH: 4 },
 }));
+const platform = vi.hoisted(() => ({ OS: "android" }));
+vi.mock("react-native", () => ({ Platform: platform }));
 vi.mock("expo-device", () => ({ isDevice: true }));
 vi.mock("expo-constants", () => ({
   default: { expoConfig: { extra: { eas: { projectId: "proj-1" } } } },
@@ -44,6 +46,13 @@ describe("nativePushDeps", () => {
       "default",
       expect.objectContaining({ importance: Notifications.AndroidImportance.HIGH })
     );
+  });
+
+  it("names the platform the app runs on", () => {
+    expect(nativePushDeps(vi.fn()).platform).toBe("android");
+    platform.OS = "ios";
+    expect(nativePushDeps(vi.fn()).platform).toBe("ios");
+    platform.OS = "android";
   });
 
   it("passes post through unchanged", () => {

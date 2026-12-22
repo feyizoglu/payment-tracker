@@ -26,4 +26,12 @@ describe("config", () => {
     const { getGoogleClientId } = await import("./config");
     expect(getGoogleClientId()).toBe("web-client-id");
   });
+
+  it("exposes the iOS Google client id and names the variable when it is missing", async () => {
+    const { getGoogleIosClientId } = await import("./config");
+    delete process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+    expect(() => getGoogleIosClientId()).toThrow("EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID");
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = "ios-client-id";
+    expect(getGoogleIosClientId()).toBe("ios-client-id");
+  });
 });

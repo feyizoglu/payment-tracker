@@ -49,5 +49,5 @@ jobs:
       - run: npm test
         working-directory: mobile
       # tsc misses code Metro cannot bundle (JSX or imports under shared/).
-      - run: npx expo export --platform android --output-dir "$RUNNER_TEMP/expo-export"
+      - run: npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/expo-export"
         working-directory: mobile

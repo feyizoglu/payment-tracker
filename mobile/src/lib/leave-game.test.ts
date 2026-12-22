@@ -5,6 +5,10 @@ const s = vi.hoisted(() => ({
   focused: true,
   gameMode: true,
   canGoBack: true,
+  os: "android",
+  prevent: false,
+  onPrevented: undefined as undefined | ((e: { data: { action: unknown } }) => void),
+  dispatch: vi.fn(),
   back: undefined as undefined | (() => boolean),
   remove: vi.fn(),
   alert: vi.fn(),
@@ -16,9 +20,21 @@ vi.mock("react", async (importOriginal) => {
 });
 vi.mock("expo-router", () => ({
   useIsFocused: () => s.focused,
+  useNavigation: () => ({ dispatch: s.dispatch }),
   router: { canGoBack: () => s.canGoBack, back: vi.fn(), replace: vi.fn() },
 }));
+vi.mock("expo-router/react-navigation", () => ({
+  usePreventRemove: (prevent: boolean, callback: (e: { data: { action: unknown } }) => void) => {
+    s.prevent = prevent;
+    s.onPrevented = callback;
+  },
+}));
 vi.mock("react-native", () => ({
+  Platform: {
+    get OS() {
+      return s.os;
+    },
+  },
   Alert: { alert: s.alert },
   BackHandler: {
     addEventListener: (_: string, fn: () => boolean) => {
@@ -38,9 +54,9 @@ import { askToLeave, leaveGameScreen, useConfirmLeave } from "@/lib/leave-game";
 
 type Button = { text: string; style?: string; onPress?: () => void };
 
-function mount(active: boolean) {
+function mount(active: boolean, blocked = false, onBlocked?: () => void) {
   s.effects = [];
-  useConfirmLeave(active);
+  useConfirmLeave(active, blocked, onBlocked);
   for (const effect of s.effects) effect();
 }
 
@@ -51,6 +67,7 @@ beforeEach(() => {
   s.focused = true;
   s.gameMode = true;
   s.canGoBack = true;
+  s.os = "android";
   s.back = undefined;
   setGameDialogOpen(false);
 });
@@ -89,6 +106,65 @@ describe("useConfirmLeave", () => {
     expect(s.remove).not.toHaveBeenCalled();
     for (const cleanup of cleanups) cleanup();
     expect(s.remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useConfirmLeave on iOS", () => {
+  const action = { type: "POP", source: "clue-1", target: "stack-1" };
+  const swipe = () => s.onPrevented!({ data: { action } });
+  beforeEach(() => {
+    s.os = "ios";
+  });
+
+  it("holds the edge swipe and leaves only when Leave is chosen", () => {
+    mount(true);
+    expect(s.prevent).toBe(true);
+    swipe();
+    expect(s.dispatch).not.toHaveBeenCalled();
+    buttons()[1].onPress!();
+    expect(s.dispatch).toHaveBeenCalledWith(action);
+  });
+
+  it("ignores the swipe without asking while the phase blocks back", () => {
+    mount(false, true);
+    expect(s.prevent).toBe(true);
+    swipe();
+    expect(s.alert).not.toHaveBeenCalled();
+    expect(s.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("tells the screen about a swipe it blocks", () => {
+    const onBlocked = vi.fn();
+    mount(false, true, onBlocked);
+    swipe();
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(s.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each([{ type: "GO_BACK" }, { type: "POP_TO_TOP" }, { type: "REPLACE" }, { type: "NAVIGATE" }, { type: "POP" }])(
+    "lets the app's own $type through without asking, in play and while blocked",
+    (own) => {
+      const onBlocked = vi.fn();
+      mount(true);
+      s.onPrevented!({ data: { action: own } });
+      mount(false, true, onBlocked);
+      s.onPrevented!({ data: { action: own } });
+      expect(s.dispatch.mock.calls).toEqual([[own], [own]]);
+      expect(s.alert).not.toHaveBeenCalled();
+      expect(onBlocked).not.toHaveBeenCalled();
+    }
+  );
+
+  it("lets the swipe through outside a game, under another screen and on Android", () => {
+    mount(false);
+    expect(s.prevent).toBe(false);
+    s.focused = false;
+    mount(true, true);
+    expect(s.prevent).toBe(false);
+    s.focused = true;
+    s.os = "android";
+    mount(true, true);
+    expect(s.prevent).toBe(false);
   });
 });
 
