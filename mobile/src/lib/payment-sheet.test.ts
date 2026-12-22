@@ -57,7 +57,12 @@ vi.mock("@/components/ui/bottom-sheet", async () => {
     },
   };
 });
-vi.mock("@/components/ui/icon-button", () => ({ IconButton: () => null }));
+vi.mock("@/components/ui/icon-button", () => ({
+  IconButton: (props: Press) => {
+    state.presses.push(props);
+    return null;
+  },
+}));
 vi.mock("@/components/ui/paid-summary", () => ({ ProgressBar: () => null }));
 vi.mock("@/components/ui/error-banner", () => ({
   ErrorBanner: ({ message }: { message: string }) => {
@@ -247,6 +252,30 @@ describe("PaymentSheet", () => {
     await act(async () => fail(new Error("offline")));
     expect(state.locked).toBe(false);
     expect(state.texts).toContain("offline");
+  });
+
+  it("keeps the close button from closing while a save is running, and lets it close once the save has failed", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    state.api.put = vi.fn(() => new Promise((_, reject) => (fail = reject)));
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    await press("Edit this installment");
+    await press("Save");
+    await press("Close");
+    expect(calls.onClose).not.toHaveBeenCalled();
+    await act(async () => fail(new Error("offline")));
+    await press("Close");
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the next payment unlocked after a save has succeeded", async () => {
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    await press("Edit this installment");
+    await press("Save");
+    expect(calls.onChanged).toHaveBeenCalledTimes(1);
+    await show({ occurrence: { ...installment, installmentIndex: 3 }, lines: [installment], payment: loan });
+    expect(state.locked).toBe(false);
+    await press("Edit the whole series");
+    expect(calls.onEditSeries).toHaveBeenCalledTimes(1);
   });
 
   it("starts over when the same payment is opened again", async () => {

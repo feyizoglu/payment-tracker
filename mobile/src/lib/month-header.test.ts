@@ -59,4 +59,13 @@ describe("MonthHeader", () => {
     press(tree, "WORDS");
     expect(onOpenWords).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the games and words buttons each without the other", () => {
+    const words = render({ onOpenWords: vi.fn() }).tree;
+    expect(button(words, "WORDS")).toBeDefined();
+    expect(button(words, "GAMES")).toBeUndefined();
+    const games = render({ onOpenGames: vi.fn() }).tree;
+    expect(button(games, "GAMES")).toBeDefined();
+    expect(button(games, "WORDS")).toBeUndefined();
+  });
 });

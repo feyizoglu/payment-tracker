@@ -4,7 +4,8 @@ import { act, createElement } from "react";
 import type { Asset, Team } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
-  pressables: [] as { accessibilityHint?: string; onPress: () => void }[],
+  pressables: [] as { accessibilityHint?: string; onPress: () => void; children?: unknown }[],
+  texts: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -15,7 +16,10 @@ vi.mock("react-native", async () => {
       state.pressables.push(props);
       return h(Fragment, null, props.children as never);
     },
-    Text: () => null,
+    Text: ({ children }: { children?: unknown }) => {
+      state.texts.push(children);
+      return null;
+    },
     View: pass,
   };
 });
@@ -57,25 +61,37 @@ const team: Team = {
   ],
 };
 const onEdit = vi.fn();
+const onAdd = vi.fn();
 
 async function render(assets: Asset[]) {
   state.pressables = [];
+  state.texts = [];
   root = createRoot(container());
   await act(async () =>
     root?.render(
       createElement(BankGroup, {
         bankName: "Garanti", assets, rates: null, preferredCurrency: "TRY", currentUserId: "u1", teams: [team],
-        onEdit, onAdd: vi.fn(),
+        onEdit, onAdd,
       })
     )
   );
 }
+
+const textOf = (node: unknown): string => {
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "string") return node;
+  if (!node || typeof node !== "object" || !("props" in node)) return "";
+  return textOf((node as { props: { children?: unknown } }).props.children);
+};
+
+const texts = () => state.texts.map(textOf);
 
 const editRows = () => state.pressables.filter((p) => p.accessibilityHint === translationsFor("en").editAsset);
 
 beforeEach(() => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   onEdit.mockClear();
+  onAdd.mockClear();
 });
 
 afterEach(async () => {
@@ -96,5 +112,36 @@ describe("BankGroup onEdit gate", () => {
     expect(editRows()).toHaveLength(1);
     editRows()[0].onPress();
     expect(onEdit).toHaveBeenCalledWith(mine);
+  });
+});
+
+describe("BankGroup add to bank", () => {
+  it("adds an asset to the expanded bank", async () => {
+    await render([asset({})]);
+    const add = state.pressables.find((p) => textOf(p.children) === `+ ${translationsFor("en").addAsset}`);
+    if (!add) throw new Error("no add button");
+    add.onPress();
+    expect(onAdd).toHaveBeenCalledWith("Garanti");
+  });
+});
+
+describe("AssetRow labels", () => {
+  it("names a fiat asset by its currency and the user's own one as theirs", async () => {
+    await render([asset({ user: { id: "u1", email: "me@example.com", name: "Tolga", avatar_url: null, created_at: "" } })]);
+    expect(texts()).toContain("Turkish Lira");
+    expect(texts()).toContain("You");
+    expect(texts()).not.toContain("Tolga");
+  });
+
+  it("names a gold asset by its gold type and someone else's one by the owner", async () => {
+    await render([
+      asset({
+        id: "a-2", user_id: "u2", team_id: "t-1", currency: "GRAM_ALTIN", amount: 5,
+        user: { id: "u2", email: "ayse@example.com", name: "Ayse", avatar_url: null, created_at: "" },
+      }),
+    ]);
+    expect(texts()).toContain("Gram Gold");
+    expect(texts()).toContain("Ayse");
+    expect(texts()).not.toContain("You");
   });
 });
