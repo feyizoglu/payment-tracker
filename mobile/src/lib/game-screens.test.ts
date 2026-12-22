@@ -14,6 +14,7 @@ vi.mock("expo-router", () => ({
   usePathname: () => s.path,
   router: { canGoBack: () => s.canGoBack, back: vi.fn(), replace: vi.fn(), push: vi.fn() },
 }));
+vi.mock("expo-router/react-navigation", () => ({ usePreventRemove: vi.fn() }));
 vi.mock("react-native", () => ({
   Alert: { alert: s.alert },
   KeyboardAvoidingView: () => null,

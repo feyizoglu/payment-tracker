@@ -30,7 +30,7 @@ const state = vi.hoisted(() => ({
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
-  return { Pressable: pass, Text: () => null, TextInput: () => null, View: pass };
+  return { Platform: { OS: "android" }, Pressable: pass, Text: () => null, TextInput: () => null, View: pass };
 });
 vi.mock("expo-router", () => ({
   router: { back: vi.fn() },

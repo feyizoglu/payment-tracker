@@ -57,12 +57,12 @@ export default function WolfScreen() {
   // Back asks first once cards are dealt, and from then on there is no back or exit in the
   // header. Before the deal, back on This game goes back to the setup, as its own back does.
   const inProgress = state.phase !== "setup" && state.phase !== "rules" && state.phase !== "end";
-  useConfirmLeave(inProgress && !rulesOpen);
+  const preDeal = state.phase === "rules";
+  useConfirmLeave(inProgress && !rulesOpen, rulesOpen || preDeal);
 
   // Back closes the rules over the game, as their own Close does; before the deal, both backs
   // go to the setup, as This game's own back does.
   const focused = useIsFocused();
-  const preDeal = state.phase === "rules";
   const backToSetup = () => {
     setDraft(state.setup);
     dispatch({ type: "newGame", at: Date.now() });

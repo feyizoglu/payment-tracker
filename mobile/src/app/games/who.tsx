@@ -116,7 +116,7 @@ export default function WhoScreen() {
 
   // Outside the shielded turn, back asks first once the game has started.
   const inProgress = phase !== "setup" && phase !== "end";
-  useConfirmLeave(inProgress && !shield);
+  useConfirmLeave(inProgress && !shield, shield);
 
   if (!pinReady) return <GamesPinSetup title={t.whoTitle} />;
 

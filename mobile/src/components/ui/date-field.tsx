@@ -1,12 +1,16 @@
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Platform, Pressable, Text } from "react-native";
 
 import { Field, inputBoxClass } from "@/components/ui/field";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
 // Date input speaking 'yyyy-MM-dd' in and out. The native picker is mounted only while
 // open: on Android it *is* the dialog, so leaving it mounted would reopen it.
+// On iOS it is a calendar under the field, which stays until the field is tapped again: changing
+// its month or year reports a date too.
+const IOS = Platform.OS === "ios";
+
 export function DateField({
   label,
   value,
@@ -23,7 +27,7 @@ export function DateField({
   const [open, setOpen] = useState(false);
 
   function handleChange(event: DateTimePickerEvent, picked?: Date) {
-    setOpen(false);
+    if (!IOS) setOpen(false);
     // Android reports a cancelled dialog as "dismissed" and still passes the old date.
     if (event.type === "dismissed" || !picked) return;
     onChange(toIsoDate(picked));
@@ -31,12 +35,17 @@ export function DateField({
 
   return (
     <Field label={label} hint={hint}>
-      <Pressable className={`${inputBoxClass} flex-row items-center justify-between`} onPress={() => setOpen(true)}>
+      <Pressable className={`${inputBoxClass} flex-row items-center justify-between`} onPress={() => setOpen((was) => !(IOS && was))}>
         <Text className="text-base text-gray-900">{formatValue ? formatValue(value) : value}</Text>
         <Text className="text-xs text-gray-400">📅</Text>
       </Pressable>
       {open ? (
-        <DateTimePicker value={fromIsoDate(value)} mode="date" display="default" onChange={handleChange} />
+        <DateTimePicker
+          value={fromIsoDate(value)}
+          mode="date"
+          display={IOS ? "inline" : "default"}
+          onChange={handleChange}
+        />
       ) : null}
     </Field>
   );

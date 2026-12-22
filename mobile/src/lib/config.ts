@@ -19,3 +19,11 @@ export function getGoogleClientId(): string {
   }
   return id;
 }
+
+export function getGoogleIosClientId(): string {
+  const id = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+  if (!id) {
+    throw new Error("EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID is not set");
+  }
+  return id;
+}

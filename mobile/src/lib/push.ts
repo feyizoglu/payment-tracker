@@ -4,6 +4,7 @@ export const DEVICES_PATH = "/api/devices";
 // push-native.ts supplies the real ones.
 export interface PushDeps {
   isDevice: boolean;
+  platform: "ios" | "android";
   ensureChannel: () => Promise<void>;
   getPermission: () => Promise<{ granted: boolean; canAskAgain: boolean }>;
   requestPermission: () => Promise<{ granted: boolean }>;
@@ -31,7 +32,7 @@ export async function registerForPush(deps: PushDeps): Promise<PushOutcome> {
   }
 
   const token = await deps.getPushToken();
-  await deps.post(DEVICES_PATH, { expo_push_token: token, platform: "android" });
+  await deps.post(DEVICES_PATH, { expo_push_token: token, platform: deps.platform });
   return { kind: "registered", token };
 }
 

@@ -95,7 +95,7 @@ export default function ClueScreen() {
 
   // Outside the blocked round, back asks first once the game has started.
   const inProgress = phase !== "setup" && phase !== "end";
-  useConfirmLeave(inProgress && !midRound);
+  useConfirmLeave(inProgress && !midRound, midRound);
 
   if (!pinReady) return <GamesPinSetup title={t.clueTitle} />;
 

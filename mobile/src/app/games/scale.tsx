@@ -92,7 +92,7 @@ export default function ScaleScreen() {
 
   // Outside the blocked turn, back asks first once the game has started.
   const inProgress = phase !== "setup" && phase !== "end";
-  useConfirmLeave(inProgress && !midTurn);
+  useConfirmLeave(inProgress && !midTurn, midTurn);
 
   if (!pinReady) return <GamesPinSetup title={t.scaleTitle} />;
 
