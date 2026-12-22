@@ -85,10 +85,11 @@ vi.mock("@/components/games/wolf/wolf-setup", () => ({ WolfSetupWizard: () => nu
 vi.mock("@/components/games/wolf/wolf-this-game", () => ({ WolfThisGame: () => null }));
 vi.mock("@/lib/wolf-game-storage", () => storage);
 
-const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined }));
+const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined }));
 vi.mock("@/lib/leave-game", () => ({
-  useConfirmLeave: (active: boolean) => {
+  useConfirmLeave: (active: boolean, blocked?: boolean) => {
     leave.active = active;
+    leave.blocked = blocked;
   },
 }));
 import { ActivityIndicator } from "react-native";
@@ -214,6 +215,7 @@ describe("Wolf Night screen: day timer", () => {
     expect(find(WolfDay)).toBeUndefined();
     // The rules over the day hold back for themselves: the leave question waits until they close.
     expect(leave.active).toBe(false);
+    expect(leave.blocked).toBe(true);
     onScreen.appState!("background");
     effects();
     expect((hooks.states.find((s) => (s as GameState)?.phase === "day") as GameState).dayPausedAt).not.toBeNull();
@@ -446,12 +448,12 @@ describe("Wolf Night screen: turns", () => {
 describe("Wolf Night screen: leaving the game", () => {
   it("asks before leaving once cards are dealt, and hides back and exit from the deal on", async () => {
     await load(valid);
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([false, true, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([false, true, false, false]);
     await start();
     // This game, before the deal: nothing to lose yet.
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([false, true, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([false, true, false, true]);
     call(WolfThisGame, "onDeal");
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, false, true]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, false, true, false]);
   });
 
   it("takes the header back on This game to the setup too", async () => {
@@ -487,6 +489,7 @@ describe("Wolf Night screen: back over the rules", () => {
     expect(onScreen.back.at(-1)!()).toBe(true);
     expect(has(WolfDay)).toBe(true);
     expect(leave.active).toBe(true);
+    expect(leave.blocked).toBe(false);
   });
 });
 

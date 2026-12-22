@@ -105,10 +105,11 @@ vi.mock("@/components/games/clue/clue-result", () => ({ ClueResult: () => null }
 vi.mock("@/components/games/clue/clue-end", () => ({ ClueEnd: () => null }));
 vi.mock("@/lib/clue-game-storage", () => storage);
 
-const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined }));
+const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined }));
 vi.mock("@/lib/leave-game", () => ({
-  useConfirmLeave: (active: boolean) => {
+  useConfirmLeave: (active: boolean, blocked?: boolean) => {
     leave.active = active;
+    leave.blocked = blocked;
   },
 }));
 import { ActivityIndicator } from "react-native";
@@ -449,12 +450,31 @@ describe("One Clue screen: Android back", () => {
 describe("One Clue screen: leaving the game", () => {
   it("asks before leaving once the game starts, and hides back and exit while the round is on screen", async () => {
     await load(valid);
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([false, true, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([false, true, false, false]);
     await start();
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, true, true]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, true, true, false]);
     call(ClueHandoff, "onBegin");
     // The round blocks back outright, so it does not ask.
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, false, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, false, false, true]);
+  });
+
+  it("blocks leaving through the clues, the check and the guess, and stops blocking on the result", async () => {
+    await start();
+    call(ClueHandoff, "onBegin");
+    for (const clue of ["Night", "Sky"]) {
+      call(ClueWrite, "onReveal");
+      call(ClueWrite, "onSubmit", clue);
+    }
+    call(ClueGate, "onReveal");
+    expect(has(ClueCheck)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([false, true]);
+    call(ClueCheck, "onDone");
+    call(ClueGate, "onReveal");
+    expect(has(ClueGuess)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([false, true]);
+    call(ClueGuess, "onAnswer", "got");
+    expect(has(ClueResult)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([true, false]);
   });
 });
 
@@ -467,6 +487,6 @@ describe("One Clue screen: leaving a finished game", () => {
       await settle();
     }
     expect(has(ClueEnd)).toBe(true);
-    expect([screen().confirmBack, leave.active]).toEqual([false, false]);
+    expect([screen().confirmBack, leave.active, leave.blocked]).toEqual([false, false, false]);
   });
 });

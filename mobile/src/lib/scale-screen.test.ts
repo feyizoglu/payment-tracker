@@ -85,10 +85,11 @@ vi.mock("@/components/games/scale/scale-reveal", () => ({ ScaleReveal: () => nul
 vi.mock("@/components/games/scale/scale-end", () => ({ ScaleEnd: () => null }));
 vi.mock("@/lib/scale-game-storage", () => storage);
 
-const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined }));
+const leave = vi.hoisted(() => ({ active: undefined as boolean | undefined, blocked: undefined as boolean | undefined }));
 vi.mock("@/lib/leave-game", () => ({
-  useConfirmLeave: (active: boolean) => {
+  useConfirmLeave: (active: boolean, blocked?: boolean) => {
     leave.active = active;
+    leave.blocked = blocked;
   },
 }));
 import { ActivityIndicator } from "react-native";
@@ -459,12 +460,27 @@ describe("Scale screen: end", () => {
 describe("Scale screen: leaving the game", () => {
   it("asks before leaving once the game starts, and hides back and exit while the turn is on screen", async () => {
     await load(valid);
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([false, true, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([false, true, false, false]);
     await start();
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, true, true]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, true, true, false]);
     call(ScaleHandoff, "onShow");
     // The turn blocks back outright, so it does not ask.
-    expect([screen().confirmBack, screen().nav, leave.active]).toEqual([true, false, false]);
+    expect([screen().confirmBack, screen().nav, leave.active, leave.blocked]).toEqual([true, false, false, true]);
+  });
+
+  it("blocks leaving through the secret and the guess, and stops blocking on the reveal", async () => {
+    await start();
+    call(ScaleHandoff, "onShow");
+    expect(has(ScaleSecret)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([false, true]);
+    call(ScaleSecret, "onHide");
+    expect(has(ScaleGuess)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([false, true]);
+    call(ScaleGuess, "onMove", 50);
+    call(ScaleGuess, "onLock");
+    call(ScaleGuess, "onLock");
+    expect(has(ScaleReveal)).toBe(true);
+    expect([leave.active, leave.blocked]).toEqual([true, false]);
   });
 });
 
@@ -473,6 +489,6 @@ describe("Scale screen: leaving a finished game", () => {
     await start();
     playAll();
     expect(has(ScaleEnd)).toBe(true);
-    expect([screen().confirmBack, leave.active]).toEqual([false, false]);
+    expect([screen().confirmBack, leave.active, leave.blocked]).toEqual([false, false, false]);
   });
 });
