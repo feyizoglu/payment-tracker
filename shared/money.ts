@@ -25,6 +25,12 @@ export function parseQuantity(text: string): number {
   return /^\d*[.,]\d+$/.test(value) ? Number(value.replace(",", ".")) : parseAmount(value);
 }
 
+// Seeds an amount field. A stored amount with exactly three decimals would read back as thousands
+// ("12.345"), so that case gets a trailing zero.
+export function amountInput(amount: number): string {
+  return String(amount).replace(/^\d+\.\d{3}$/, "$&0");
+}
+
 export function formatMoney(amount: number, currency: string, locale: string): string {
   const text = amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${getCurrencySymbol(currency)}${text}`;

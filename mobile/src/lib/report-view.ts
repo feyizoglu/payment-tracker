@@ -18,7 +18,7 @@ export function presetRanges(today: Date): Record<PresetId, ReportRange> {
   const quarterCap = new Date(year, month + 4, 0);
   return {
     month: { start: toIsoDate(new Date(year, month, 1)), end: toIsoDate(new Date(year, month + 1, 0)) },
-    days: { start, end: toIsoDate(new Date(year, month, today.getDate() + 30)) },
+    days: { start, end: toIsoDate(new Date(year, month, today.getDate() + 29)) },
     quarter: { start, end: toIsoDate(quarterEnd < quarterCap ? quarterEnd : quarterCap) },
   };
 }

@@ -1,5 +1,5 @@
 import { isGoldType } from "@ptracker/shared/economy";
-import { parseAmount, parseQuantity } from "@ptracker/shared/money";
+import { amountInput, parseAmount, parseQuantity } from "@ptracker/shared/money";
 import type { Asset, Currency } from "@ptracker/shared/types";
 
 // Pure form logic for the asset create/edit screens, kept out of the .tsx so the node
@@ -35,11 +35,8 @@ export function emptyAssetForm(overrides: Partial<AssetFormState> = {}): AssetFo
   };
 }
 
-// Stored amounts keep four decimals. Three of them would read back as thousands ("12.345"), so
-// that case gets a trailing zero.
 export function assetEditState(asset: Asset): AssetEditState {
-  const amount = String(asset.amount).replace(/^\d+\.\d{3}$/, "$&0");
-  return { bankName: asset.bank_name, amount, currency: asset.currency };
+  return { bankName: asset.bank_name, amount: amountInput(asset.amount), currency: asset.currency };
 }
 
 function readAmount(state: { amount: string; currency: Currency }): number {

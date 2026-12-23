@@ -2,10 +2,10 @@ import { describe, it, expect } from "vitest";
 import { presetOf, presetRanges } from "@/lib/report-view";
 
 describe("presetRanges", () => {
-  it("covers the whole month, 30 days from today, and three months from today", () => {
+  it("covers the whole month, 30 days counting today, and three months from today", () => {
     expect(presetRanges(new Date(2026, 11, 22))).toEqual({
       month: { start: "2026-12-01", end: "2026-12-31" },
-      days: { start: "2026-12-22", end: "2027-01-21" },
+      days: { start: "2026-12-22", end: "2027-01-20" },
       quarter: { start: "2026-12-22", end: "2027-03-21" },
     });
   });
@@ -21,7 +21,7 @@ describe("presetRanges", () => {
   });
 
   it("counts the 30 days across a short February", () => {
-    expect(presetRanges(new Date(2026, 0, 31)).days).toEqual({ start: "2026-01-31", end: "2026-03-02" });
+    expect(presetRanges(new Date(2026, 0, 31)).days).toEqual({ start: "2026-01-31", end: "2026-03-01" });
   });
 
   it("does not run past a shorter target month", () => {

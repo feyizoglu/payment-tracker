@@ -1,4 +1,4 @@
-import { parseAmount } from "@ptracker/shared/money";
+import { amountInput, parseAmount } from "@ptracker/shared/money";
 import { isPureDayChange } from "@ptracker/shared/payments";
 import type { CurrencyAmount, Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
 
@@ -99,7 +99,7 @@ export function initialAmountLines(
       : installmentInitialAmounts(occurrence, payments);
 
   // A zero seeds an empty field rather than a literal "0" the user has to clear.
-  return amounts.map((a) => ({ currency: a.currency, amount: a.amount ? String(a.amount) : "" }));
+  return amounts.map((a) => ({ currency: a.currency, amount: a.amount ? amountInput(a.amount) : "" }));
 }
 
 // Whether to ask the "only this / this and following" scope question. It is only

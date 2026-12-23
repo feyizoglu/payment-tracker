@@ -74,6 +74,7 @@ function PlanProgress({ occurrence, payment }: { occurrence: Occurrence; payment
 function SheetBody({
   target,
   subtitle,
+  toggling,
   busy,
   setBusy,
   leave,
@@ -82,7 +83,7 @@ function SheetBody({
   onChanged,
   onEditSeries,
   onMoreOptions,
-}: SheetActions & { target: SheetTarget; subtitle: string; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
+}: SheetActions & { target: SheetTarget; subtitle: string; toggling: boolean; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
   const { t, lang } = useLang();
   const { api } = useAuth();
   const { occurrence: o, lines, payment } = target;
@@ -152,6 +153,7 @@ function SheetBody({
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
           <PrimaryButton
             label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
+            disabled={toggling}
             onPress={() => {
               onClose();
               onTogglePaid(o);
@@ -226,7 +228,16 @@ function SheetBody({
 
 // Everything that can be done with one payment. `target` is null while closed; the last one stays
 // on screen until the sheet has faded out.
-export function PaymentSheet({ target, subtitle, ...actions }: SheetActions & { target: SheetTarget | null; subtitle: string }) {
+export function PaymentSheet({
+  target,
+  subtitle,
+  toggling,
+  ...actions
+}: SheetActions & {
+  target: SheetTarget | null;
+  subtitle: string;
+  toggling: boolean; // a paid tick is still being saved
+}) {
   const { t } = useLang();
   const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; opened: number } | null>(null);
   if (target && target !== shown?.target) setShown({ target, subtitle, opened: (shown?.opened ?? 0) + 1 });
@@ -252,7 +263,7 @@ export function PaymentSheet({ target, subtitle, ...actions }: SheetActions & { 
         pending.current = null;
         action?.();
       }}>
-      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
+      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} toggling={toggling} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
     </BottomSheet>
   );
 }
