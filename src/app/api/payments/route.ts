@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +13,18 @@ export async function GET(req: NextRequest) {
 
   const db = supabaseAdmin();
   const { searchParams } = new URL(req.url);
-  const teamId = searchParams.get("team_id");
-  const filter = searchParams.get("filter"); // "all" | "personal" | teamId
+  const filter = searchParams.get("filter");
+  const teamId = searchParams.get("team_id") || (filter !== "all" && filter !== "personal" ? filter : null);
 
   const userId = user.id;
 
   // Get all teams this user is a member of
-  const { data: memberRows } = await db
-    .from("team_members")
-    .select("team_id")
-    .eq("user_id", userId);
+  const myTeamIds = await teamIdsOf(db, userId);
+  if (!myTeamIds) return NextResponse.json({ error: TEAMS_UNREADABLE }, { status: 500 });
 
-  const myTeamIds = (memberRows ?? []).map((r: { team_id: string }) => r.team_id);
+  if (teamId && !myTeamIds.includes(teamId)) {
+    return NextResponse.json({ error: "You are not in this team" }, { status: 403 });
+  }
 
   let query = db
     .from("payments")
@@ -36,9 +37,6 @@ export async function GET(req: NextRequest) {
   } else if (filter === "personal") {
     // Only personal (no team)
     query = query.eq("user_id", userId).is("team_id", null);
-  } else if (filter && filter !== "all") {
-    // Filter by a specific team id passed as filter
-    query = query.eq("team_id", filter);
   } else {
     // "all": personal + all team payments for teams user belongs to
     if (myTeamIds.length > 0) {
@@ -65,33 +63,15 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   const userId = user.id;
 
-  console.log("POST /api/payments - userId:", userId, "email:", user.email);
-
   const body = await req.json();
-  console.log("POST /api/payments - body:", body);
 
-  // Admin can add on behalf of another team member
-  let targetUserId = userId;
-  if (body.target_user_id && body.target_user_id !== userId) {
-    if (!body.team_id) {
-      return NextResponse.json({ error: "team_id required when specifying target_user_id" }, { status: 400 });
-    }
-    const { data: membership } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", body.team_id)
-      .eq("user_id", userId)
-      .single();
-    if (membership?.role !== "owner") {
-      return NextResponse.json({ error: "Only team owners can add payments for other members" }, { status: 403 });
-    }
-    targetUserId = body.target_user_id;
-  }
+  const target = await addTarget(db, userId, body);
+  if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
   const { data, error } = await db
     .from("payments")
     .insert({
-      user_id: targetUserId,
+      user_id: target.userId,
       team_id: body.team_id || null,
       name: body.name,
       amount: body.amount,
