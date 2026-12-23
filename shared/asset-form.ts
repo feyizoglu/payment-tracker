@@ -39,8 +39,13 @@ export function assetEditState(asset: Asset): AssetEditState {
   return { bankName: asset.bank_name, amount: amountInput(asset.amount), currency: asset.currency };
 }
 
+// Weighed in grams; the other gold types are coins, counted in pieces.
+function isWeighedGold(currency: Currency): boolean {
+  return currency === "BILEZIK" || currency === "GRAM_ALTIN";
+}
+
 function readAmount(state: { amount: string; currency: Currency }): number {
-  return isGoldType(state.currency) ? parseQuantity(state.amount) : parseAmount(state.amount);
+  return isWeighedGold(state.currency) ? parseQuantity(state.amount) : parseAmount(state.amount);
 }
 
 export function validateAssetForm(state: AssetFormState, messages: AssetMessages): string | null {
@@ -84,5 +89,5 @@ export function assetEditToBody(state: AssetEditState): Record<string, unknown> 
 // (the currency symbol already says what the number means).
 export function amountUnitHint(currency: Currency, goldGramsLabel: string, piecesLabel: string): string | undefined {
   if (!isGoldType(currency)) return undefined;
-  return currency === "BILEZIK" || currency === "GRAM_ALTIN" ? goldGramsLabel : piecesLabel;
+  return isWeighedGold(currency) ? goldGramsLabel : piecesLabel;
 }

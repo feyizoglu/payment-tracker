@@ -17,6 +17,7 @@ import { getInstallments, getTotalMonthly, installmentOccurrences } from "@/lib/
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
+import { recurringDay } from "@/lib/series-form";
 import { canManage } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
@@ -153,7 +154,7 @@ function RecurringRow({
       <div className="min-w-0 flex-1 space-y-1">
         <h3 className="truncate text-base font-medium text-gray-900">{recurring.name}</h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-gray-600">
-          <span>{fillTemplate(t.planDay, { day: String(recurring.day_of_month) })}</span>
+          <span>{fillTemplate(t.planDay, { day: String(recurringDay(recurring)) })}</span>
           <span>{recurring.currency}</span>
           <span>{end ? fillTemplate(t.planEnds, { month: formatMonthYear(end.year, end.month - 1, lang) }) : t.planNoEnd}</span>
           <PersonTag people={people} userId={recurring.user_id} meId={meId} you={t.you} />

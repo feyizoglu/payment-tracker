@@ -127,9 +127,19 @@ describe("request bodies", () => {
   });
 
   it("clears the end month with null so the server unsets it", () => {
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "" }).end_month).toBeNull();
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03" }).end_month).toBe(
+    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "" }, recurring).end_month).toBeNull();
+    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03" }, recurring).end_month).toBe(
       "2027-03"
     );
+  });
+
+  it("keeps the earlier day changes unless the day itself is edited", () => {
+    const moved = { ...recurring, day_of_month: 5, day_changes: [{ from: "2020-01-01", day: 10 }] };
+    const state = recurringSeriesState(moved);
+    expect(state.dayOfMonth).toBe("10");
+    const renamed = recurringSeriesToBody({ ...state, name: "New" }, moved);
+    expect(renamed).toMatchObject({ name: "New", day_of_month: 5 });
+    expect(renamed).not.toHaveProperty("day_changes");
+    expect(recurringSeriesToBody({ ...state, dayOfMonth: "15" }, moved)).toMatchObject({ day_of_month: 15, day_changes: [] });
   });
 });

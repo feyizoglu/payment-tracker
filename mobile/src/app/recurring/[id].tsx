@@ -78,7 +78,7 @@ export default function EditRecurringScreen() {
     setBusy(true);
     setError(null);
     try {
-      await api.patch(`/api/recurring/${recurring.id}`, recurringSeriesToBody(form));
+      await api.patch(`/api/recurring/${recurring.id}`, recurringSeriesToBody(form, recurring));
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : t.loadFailed);

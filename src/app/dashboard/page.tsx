@@ -206,6 +206,11 @@ function Dashboard() {
       return { year: next.getFullYear(), month: next.getMonth() };
     });
   };
+  // A new payment starts on the calendar's day while the calendar is on the screen, else on the tapped day or today.
+  const newPaymentDay = () => {
+    const calendarShown = !allSeries && (view === "calendar" || window.matchMedia("(min-width: 1024px)").matches);
+    return calendarShown ? day : (selectedDay ?? new Date());
+  };
   const openPayment = (o: Occurrence) => {
     const lines = occurrences.filter(
       (x) => x.kind === o.kind && x.sourceId === o.sourceId && x.installmentIndex === o.installmentIndex && x.period === o.period
@@ -353,7 +358,7 @@ function Dashboard() {
           teams={teams}
           currentUserId={meId}
           defaultTeamId={activeFilter === "all" || activeFilter === "personal" ? "" : activeFilter}
-          defaultDate={toIsoDate(day)}
+          defaultDate={toIsoDate(newPaymentDay())}
           onClose={close}
           onCreated={() => void reload()}
         />

@@ -107,6 +107,24 @@ describe("SeriesList", () => {
     expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1", body: { day_of_month: 24, end_month: null } });
   });
 
+  it("shows and edits the day a reminder falls on now, not the one it started with", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 23));
+    try {
+      const fetch = stubFetch(() => ({}));
+      const moved = { ...power, day_changes: [{ from: "2026-12-01", day: 10 }, { from: "2027-01-01", day: 12 }] };
+      await render({ teams: [home("owner")], recurrings: [moved] });
+      expect(shows("Day 10 of every month")).toBe(true);
+      await click("Power: Edit the whole series");
+      expect(field({ type: "number" }).props.value).toBe("10");
+      await type({ type: "number" }, "15");
+      await submit();
+      expect(sent(fetch)?.body).toMatchObject({ day_of_month: 15, day_changes: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("deletes a series after it is confirmed and says so when it is refused", async () => {
     const fetch = stubFetch(() => new Refused({ error: "Forbidden" }));
     await render();

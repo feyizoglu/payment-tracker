@@ -176,9 +176,28 @@ describe("Dashboard", () => {
     await click("Add Payment");
     expect(field({ type: "date" }, 1).props.value).toBe("2026-11-18");
     await click("Close");
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
     await click("Next month");
     await click("Add Payment");
     expect(field({ type: "date" }, 1).props.value).toBe("2026-12-01");
+  });
+
+  it("adds on today when no calendar is on the screen and no day was tapped", async () => {
+    serve();
+    await render();
+    const wide = (matches: boolean) => Object.assign(window, { matchMedia: () => ({ matches }) });
+    wide(false);
+    await click("Next month");
+    await click("Add Payment");
+    expect(field({ type: "date" }, 1).props.value).toBe("2026-11-05");
+    await click("Close");
+    wide(true);
+    await click("Add Payment");
+    expect(field({ type: "date" }, 1).props.value).toBe("2026-12-01");
+    await click("Close");
+    await click("All series");
+    await click("Add Payment");
+    expect(field({ type: "date" }).props.value).toBe("2026-11-05");
   });
 
   it("goes from one payment to its full form and to its series", async () => {

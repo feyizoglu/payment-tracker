@@ -124,7 +124,7 @@ export function EditRecurringDialog({ recurring, ...actions }: Props & { recurri
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void save(validateRecurringSeries(form, messages), recurringSeriesToBody(form));
+    void save(validateRecurringSeries(form, messages), recurringSeriesToBody(form, recurring));
   }
 
   return (

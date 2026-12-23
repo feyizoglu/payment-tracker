@@ -1,4 +1,5 @@
 import { amountInput, parseAmount } from "./money";
+import { effectiveDayForMonth } from "./payments";
 import type { Payment, RecurringPayment } from "./types";
 
 // Pure form logic for the two "edit series" screens (an installment payment and a
@@ -36,10 +37,15 @@ export function installmentSeriesState(payment: Payment): InstallmentSeriesState
   };
 }
 
+// The day a reminder falls on this month. "This and following" changes leave day_of_month as it was.
+export function recurringDay(recurring: RecurringPayment, today = new Date()): number {
+  return effectiveDayForMonth(recurring, today.getFullYear(), today.getMonth());
+}
+
 export function recurringSeriesState(recurring: RecurringPayment): RecurringSeriesState {
   return {
     name: recurring.name,
-    dayOfMonth: String(recurring.day_of_month),
+    dayOfMonth: String(recurringDay(recurring)),
     currency: recurring.currency ?? "TRY",
     // end_month is stored as a full 'yyyy-MM-01' date; the picker speaks 'yyyy-MM'.
     endMonth: recurring.end_month ? recurring.end_month.slice(0, 7) : "",
@@ -86,10 +92,14 @@ export function installmentSeriesToBody(state: InstallmentSeriesState): Record<s
   };
 }
 
-export function recurringSeriesToBody(state: RecurringSeriesState): Record<string, unknown> {
+// A new day is for the whole series, so it replaces the earlier "this and following" changes.
+export function recurringSeriesToBody(state: RecurringSeriesState, recurring: RecurringPayment): Record<string, unknown> {
+  const day = parseInt(state.dayOfMonth, 10);
+  const dayEdited = day !== recurringDay(recurring);
   return {
     name: state.name.trim(),
-    day_of_month: parseInt(state.dayOfMonth, 10),
+    day_of_month: dayEdited ? day : recurring.day_of_month,
+    ...(dayEdited ? { day_changes: [] } : {}),
     currency: state.currency,
     // null (not undefined) so clearing the end month actually clears it server-side.
     end_month: state.endMonth || null,

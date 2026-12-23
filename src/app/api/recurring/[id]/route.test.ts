@@ -1,0 +1,44 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
+vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
+
+import { getSessionUser } from "@/lib/session";
+import { supabaseAdmin } from "@/lib/supabase";
+import { PATCH } from "./route";
+
+const update = vi.fn();
+
+function save(body: unknown) {
+  const row = { id: "r-1", user_id: "u-1", team_id: null };
+  const chain = { select: () => chain, eq: () => chain, single: async () => ({ data: row, error: null }), update };
+  update.mockReturnValue(chain);
+  vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
+  const req = new Request("http://localhost/api/recurring/r-1", { method: "PATCH", body: JSON.stringify(body) });
+  return PATCH(req as unknown as Parameters<typeof PATCH>[0], { params: Promise.resolve({ id: "r-1" }) });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+});
+
+describe("PATCH /api/recurring/[id]", () => {
+  it("drops the earlier day changes when a new day for the whole series asks for it", async () => {
+    expect((await save({ day_of_month: 15, day_changes: [] })).status).toBe(200);
+    expect(update).toHaveBeenCalledWith({ day_of_month: 15, day_changes: null });
+  });
+
+  it("leaves the day changes alone otherwise, and takes no list of its own from the request", async () => {
+    await save({ name: "Rent" });
+    expect(update).toHaveBeenLastCalledWith({ name: "Rent" });
+    await save({ name: "Rent", day_changes: [{ from: "2026-01-01", day: 99 }] });
+    expect(update).toHaveBeenLastCalledWith({ name: "Rent" });
+  });
+
+  it("refuses someone who may not change the series", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-2", email: "b@b.com" });
+    expect((await save({ day_of_month: 15 })).status).toBe(403);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
