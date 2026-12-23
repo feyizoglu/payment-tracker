@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import AmountLinesDialog from "@/components/payments/AmountLinesDialog";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, field, mount, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { click, field, mount, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 import type { Occurrence, RecurringPayment } from "@/types";
 
 const rent: RecurringPayment = {
@@ -39,6 +39,15 @@ describe("AmountLinesDialog", () => {
     await submit();
     expect(sent(fetch)).toMatchObject({ url, body: { amounts: [{ currency: "TRY", amount: 33.333 }, { currency: "USD", amount: 1250.5 }] } });
     expect(calls.onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the reason and stays open when the change is refused", async () => {
+    const fetch = stubFetch(() => new Refused({ error: "Forbidden" }));
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url, method: "PUT" });
+    expect(shows("Forbidden")).toBe(true);
+    expect(calls.onSaved).not.toHaveBeenCalled();
+    expect(calls.onClose).not.toHaveBeenCalled();
   });
 
   it("removes a line, but never the last one", async () => {

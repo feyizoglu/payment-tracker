@@ -210,6 +210,24 @@ describe("GamesScreen", () => {
     expect(router.push).toHaveBeenCalledWith("/games/imposter");
   });
 
+  it("opens every other game from its own entry", async () => {
+    state.lock = { ...withPin, gameMode: true };
+    await render(GamesScreen);
+    state.presses.slice(1, 11).forEach((press) => press());
+    expect(vi.mocked(router.push).mock.calls.map(([route]) => route)).toEqual([
+      "/games/word",
+      "/games/wolf",
+      "/games/potato",
+      "/games/who",
+      "/games/scale",
+      "/games/clue",
+      "/games/secret",
+      "/games/plane",
+      "/games/tower",
+      "/games/bills",
+    ]);
+  });
+
   it("enters game mode when the games list is opened with a PIN", async () => {
     state.lock = withPin;
     await render(GamesScreen);

@@ -16,8 +16,8 @@ vi.mock("@/components/PushToggle", () => ({ default: () => null }));
 
 import EconomyPage from "./page";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
-import type { Asset, ExchangeRates } from "@/types";
+import { button, click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, textOf, type, unmount } from "@/test-utils/host";
+import type { Asset, ExchangeRates, Team } from "@/types";
 
 const rates: ExchangeRates = {
   USD: 1, TRY: 0.025, EUR: 1.2, GBP: 1.3, BILEZIK: 100, GRAM_ALTIN: 110, CEYREK_ALTIN: 180, YARIM_ALTIN: 360, TAM_ALTIN: 720,
@@ -71,6 +71,34 @@ describe("Economy", () => {
     expect(nodes("p").some((n) => String(n.props.className).includes("text-late"))).toBe(true);
   });
 
+  it("offers another try instead of an empty list when the assets do not load", async () => {
+    const fetch = stubFetch((url) => (url === "/api/assets" ? new Refused() : url === "/api/exchange-rates" ? rates : []));
+    await render();
+    expect(shows("Could not load")).toBe(true);
+    expect(shows("No assets yet")).toBe(false);
+    await click("Try again");
+    expect(fetch.mock.calls.filter(([url]) => url === "/api/assets")).toHaveLength(2);
+  });
+
+  it("shows every team's assets again when the filtered team is gone", async () => {
+    const home: Team = { id: "home", name: "Home", created_by: "u-1", created_at: "", members: [] };
+    const shared = asset({ id: "a-3", team_id: "home", bank_name: "Safe", currency: "TRY", amount: 500 });
+    let teams = [home];
+    stubFetch((url, init) => {
+      if (init?.method) return (teams = []);
+      return url === "/api/assets" ? [mine, shared] : url === "/api/exchange-rates" ? rates : url === "/api/teams" ? teams : [];
+    });
+    await render();
+    await click("Home");
+    expect(shows("Vault")).toBe(false);
+    await click("Teams");
+    await type({ placeholder: "New team name…" }, "Work");
+    await submit();
+    expect(shows("Vault")).toBe(true);
+    expect(shows("Safe")).toBe(true);
+    expect(button("All").props["aria-pressed"]).toBe(true);
+  });
+
   it("lets only the owner edit an asset, reading grams with a comma", async () => {
     const fetch = serve();
     await render();
@@ -79,6 +107,17 @@ describe("Economy", () => {
     await type(AMOUNT, "12,345");
     await submit();
     expect(sent(fetch)).toEqual({ url: "/api/assets/a-1", method: "PATCH", body: { bank_name: "Vault", amount: 12.345 } });
+  });
+
+  it("keeps the edit open with the reason when the change is refused", async () => {
+    const fetch = serve(() => new Refused({ error: "Forbidden" }));
+    await render();
+    await click("Edit Gram Gold, 2 gr");
+    await type(AMOUNT, "3");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/assets/a-1", method: "PATCH" });
+    expect(shows("Forbidden")).toBe(true);
+    expect(nodes("button").some((n) => textOf(n.props.children) === "Delete")).toBe(true);
   });
 
   it("deletes an asset only after it is confirmed", async () => {

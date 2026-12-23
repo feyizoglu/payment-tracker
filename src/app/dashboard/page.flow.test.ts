@@ -16,7 +16,7 @@ vi.mock("@/components/PushToggle", () => ({ default: () => null }));
 
 import DashboardPage from "./page";
 import { LanguageProvider } from "@/lib/i18n";
-import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, textOf, unmount } from "@/test-utils/host";
+import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, submit, textOf, type, unmount } from "@/test-utils/host";
 import type { Payment, RecurringPayment, Team } from "@/types";
 
 const loan: Payment = {
@@ -96,6 +96,30 @@ describe("Dashboard", () => {
     await click("Home");
     expect(tick()).toBeUndefined();
     expect(button("Home").props["aria-pressed"]).toBe(true);
+  });
+
+  it("shows every team again when the filtered team is gone", async () => {
+    let teams = [home];
+    stubFetch((url, init) => {
+      if (init?.method) return (teams = []);
+      return url === "/api/teams" ? teams : lists[url];
+    });
+    await render();
+    await click("Home");
+    expect(tick()).toBeUndefined();
+    await click("Teams");
+    await type({ placeholder: "New team name…" }, "Work");
+    await submit();
+    expect(tick()).toBeDefined();
+    expect(button("All").props["aria-pressed"]).toBe(true);
+  });
+
+  it("keeps the payments when only the teams do not load", async () => {
+    stubFetch((url) => (url === "/api/teams" ? new Refused() : lists[url]));
+    await render();
+    expect(tick()).toBeDefined();
+    expect(shows("₺100.00")).toBe(true);
+    expect(shows("Could not load")).toBe(false);
   });
 
   it("adds on the day the calendar shows, the first of another month included", async () => {
