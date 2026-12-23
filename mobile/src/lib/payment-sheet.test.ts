@@ -195,6 +195,18 @@ describe("PaymentSheet", () => {
     );
   });
 
+  it("does not store the date when only the amount is changed", async () => {
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    await press("Edit this installment");
+    await act(async () => state.amount!.onChangeText("90"));
+    await press("Save");
+    expect(state.api.put).toHaveBeenCalledWith("/api/payments/p-1/override", {
+      installment_index: 2,
+      due_date: null,
+      amounts: [{ currency: "TRY", amount: 90 }],
+    });
+  });
+
   it("closes and marks the payment paid", async () => {
     await show({ occurrence: installment, lines: [installment], payment: loan });
     await press("Mark as paid");

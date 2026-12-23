@@ -66,7 +66,7 @@ export interface PaidSummary {
   left: number;
   paid: number;
   due: number;
-  ratio: number; // paid share of `due`, 0 to 1
+  ratio: number; // paid share, 0 to 1: of `due` in one currency, of the payments with an amount in several
   // The other currencies, never converted.
   otherLeft: CurrencyTotals;
   otherPaid: CurrencyTotals;
@@ -82,12 +82,14 @@ export function summarizePaid(occurrences: Occurrence[]): PaidSummary {
   const { [currency]: mainLeft = 0, ...otherLeft } = left;
   const { [currency]: mainDue = 0, ...otherDue } = due;
   const { [currency]: mainPaid = 0, ...otherPaid } = paid;
+  const priced = occurrences.filter((o) => o.amount != null);
+  const byCount = Object.keys(due).length > 1;
   return {
     currency,
     left: mainLeft,
     paid: mainPaid,
     due: mainDue,
-    ratio: mainDue ? mainPaid / mainDue : 0,
+    ratio: byCount ? priced.filter((o) => o.isPaid).length / priced.length : mainDue ? mainPaid / mainDue : 0,
     otherLeft,
     otherPaid,
     otherDue,

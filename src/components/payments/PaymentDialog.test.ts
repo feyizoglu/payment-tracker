@@ -81,6 +81,15 @@ describe("PaymentDialog", () => {
     expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: "2026-04-02", amounts: [] });
   });
 
+  it("does not store the date when only the amount is changed", async () => {
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    await click("Edit this installment");
+    await type(AMOUNT, "90");
+    await submit();
+    expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: null, amounts: [{ currency: "TRY", amount: 90 }] });
+  });
+
   it("asks about the later installments only for a day change", async () => {
     const fetch = stubFetch(() => ({}));
     await open({ occurrence: installment, lines: [installment], payment: loan });

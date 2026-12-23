@@ -123,6 +123,7 @@ function SheetBody({
     }
     const { url, body } = decideEditSubmit({
       occurrence: o,
+      payment,
       reset: false,
       scope,
       date,

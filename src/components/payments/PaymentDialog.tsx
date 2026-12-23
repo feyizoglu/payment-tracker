@@ -102,6 +102,7 @@ export default function PaymentDialog({
     if (!amounts) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({
       occurrence: o,
+      payment,
       reset: false,
       scope,
       date,

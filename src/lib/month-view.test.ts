@@ -72,7 +72,15 @@ describe("summarizePaid", () => {
       occ(25, { currency: "USD", amount: 9.99 }),
       occ(26, { currency: "USD", amount: 5, isPaid: true }),
     ]);
-    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.75, otherLeft: { USD: 9.99 }, otherPaid: { USD: 5 }, otherDue: { USD: 14.99 }, missing: 1 });
+    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.5, otherLeft: { USD: 9.99 }, otherPaid: { USD: 5 }, otherDue: { USD: 14.99 }, missing: 1 });
+  });
+
+  it("fills the bar by the sum in one currency, and by the count of payments in several", () => {
+    const lira = [occ(1, { isPaid: true, amount: 300 }), occ(2, { amount: 100 })];
+    expect(summarizePaid(lira).ratio).toBe(0.75);
+    const dollars = occ(3, { currency: "USD", amount: 5000 });
+    expect(summarizePaid([lira[0], dollars]).ratio).toBe(0.5);
+    expect(summarizePaid([lira[0], { ...dollars, isPaid: true }]).ratio).toBe(1);
   });
 
   it("uses the other currency when there is no lira", () => {

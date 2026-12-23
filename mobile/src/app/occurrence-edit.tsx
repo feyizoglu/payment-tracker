@@ -118,7 +118,7 @@ export default function OccurrenceEditScreen() {
     setBusy(true);
     setError(null);
     try {
-      const { url, body } = decideEditSubmit({ occurrence, reset, scope, date, initialDate, amounts });
+      const { url, body } = decideEditSubmit({ occurrence, payment: initial.payment, reset, scope, date, initialDate, amounts });
       await api.put(url, body);
       router.back();
     } catch (e) {

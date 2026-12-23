@@ -6,7 +6,7 @@ import type { Payment } from "@ptracker/shared/types";
 const state = vi.hoisted(() => ({
   form: null as null | { onSubmit: () => void },
   date: null as null | { value: string; onChange: (v: string) => void },
-  lines: null as null | { lines: { currency: string; amount: string }[] },
+  lines: null as null | { lines: { currency: string; amount: string }[]; onChange: (v: { currency: string; amount: string }[]) => void },
   put: vi.fn(async (_url: string, _body: unknown) => undefined),
   payments: [] as unknown[],
 }));
@@ -119,6 +119,18 @@ describe("OccurrenceEditScreen submit", () => {
       installment_index: 2,
       due_date: "2026-08-20",
       amounts: [],
+    });
+  });
+
+  it("does not store the date when only the amount changes", async () => {
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    await act(async () => state.lines!.onChange([{ currency: "TRY", amount: "90" }]));
+    await act(async () => state.form!.onSubmit());
+    expect(state.put).toHaveBeenCalledWith("/api/payments/p1/override", {
+      installment_index: 2,
+      due_date: null,
+      amounts: [{ currency: "TRY", amount: 90 }],
     });
   });
 });

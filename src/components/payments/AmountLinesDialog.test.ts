@@ -83,6 +83,24 @@ describe("AmountLinesDialog", () => {
     expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: "2026-04-02", amounts: [] });
   });
 
+  it("does not store the date when only the amount is changed", async () => {
+    const plan: Payment = {
+      id: "p-1", team_id: null, user_id: "u-1", name: "Loan", amount: 300, currency: "TRY",
+      start_date: "2026-01-15", day_of_month: 15, total_installments: 3, paid_installments: 0, created_at: "",
+    };
+    const share: Occurrence = {
+      kind: "installment", sourceId: "p-1", name: "Loan", currency: "TRY", user_id: "u-1", team_id: null,
+      dueDate: new Date(2026, 2, 15), amount: 100, isPaid: false, installmentIndex: 2, totalInstallments: 3,
+    };
+    const fetch = stubFetch(() => ({}));
+    await mount(
+      createElement(LanguageProvider, { initialLang: "en" }, createElement(AmountLinesDialog, { key: "plan", occurrence: share, payments: [plan], recurrings: [], ...calls }))
+    );
+    await type(AMOUNT, "90");
+    await submit();
+    expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: null, amounts: [{ currency: "TRY", amount: 90 }] });
+  });
+
   it("goes back to the usual day without looking at the amounts", async () => {
     const fetch = stubFetch(() => ({}));
     await type(AMOUNT, "12abc");

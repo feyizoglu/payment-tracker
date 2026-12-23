@@ -44,9 +44,10 @@ export default function AmountLinesDialog({
     setLines((prev) => prev.map((line, at) => (at === i ? { ...line, ...patch } : line)));
 
   async function submit(reset: boolean) {
-    const amounts = reset ? [] : formAmounts({ occurrence: o, payment: payments.find((p) => p.id === o.sourceId), lines, initialLines });
+    const payment = payments.find((p) => p.id === o.sourceId);
+    const amounts = reset ? [] : formAmounts({ occurrence: o, payment, lines, initialLines });
     if (!amounts) return setError(t.amountPositive);
-    const { url, body } = decideEditSubmit({ occurrence: o, reset, scope, date, initialDate, amounts });
+    const { url, body } = decideEditSubmit({ occurrence: o, payment, reset, scope, date, initialDate, amounts });
     setBusy(true);
     setError(null);
     const problem = await sendJson(url, "PUT", body, t.updateFailed);

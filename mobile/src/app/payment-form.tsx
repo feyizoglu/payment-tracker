@@ -40,10 +40,10 @@ const QUICK_COUNTS = ["1", "3", "6", "9", "12"];
 export default function PaymentFormScreen() {
   const { t, lang } = useLang();
   const { api, user } = useAuth();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; team?: string }>();
 
   const [form, setForm] = useState<PaymentFormState>(() =>
-    emptyPaymentForm({ startDate: params.date || toIsoDate(new Date()) })
+    emptyPaymentForm({ startDate: params.date || toIsoDate(new Date()), teamId: params.team ?? "" })
   );
   const [teams, setTeams] = useState<Team[]>([]);
   const [busy, setBusy] = useState(false);

@@ -681,6 +681,17 @@ describe("Payments team filter and detail sheet", () => {
     expect(state.pills!.options.map((o) => o.label)).toContain(team.name);
   });
 
+  it("adds a payment to the team the list is filtered by", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    await act(async () => state.pills!.onChange(team.id));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { team: team.id } });
+    await act(async () => state.pills!.onChange("personal"));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: {} });
+  });
+
   it("sends the sheet's edits to the occurrence and series screens", async () => {
     const { router } = await import("expo-router");
     await render();

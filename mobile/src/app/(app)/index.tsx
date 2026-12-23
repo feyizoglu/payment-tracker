@@ -204,11 +204,13 @@ export default function Payments() {
     return owner ? `${place}, ${owner}` : place;
   }, [sheet, teams, people, user?.id, t.personal, t.you]);
 
-  // A new payment defaults to the day the calendar shows as chosen, tapped or not.
+  // A new payment defaults to the day the calendar shows as chosen, tapped or not, and to the
+  // team the list is filtered by.
   const onAdd = useCallback(() => {
     const day = view === "calendar" ? shownCalendarDay(selectedDay, year, month, new Date()) : selectedDay;
-    router.push({ pathname: "/payment-form", params: day ? { date: toIsoDate(day) } : {} });
-  }, [selectedDay, view, year, month]);
+    const team = activeFilter === "all" || activeFilter === "personal" ? undefined : activeFilter;
+    router.push({ pathname: "/payment-form", params: { ...(day ? { date: toIsoDate(day) } : {}), ...(team ? { team } : {}) } });
+  }, [selectedDay, view, year, month, activeFilter]);
 
   if (!ready) {
     return (
