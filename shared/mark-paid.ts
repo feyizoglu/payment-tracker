@@ -151,3 +151,27 @@ export function planMarkPaid(o: Occurrence): MarkPaidPlan {
     },
   };
 }
+
+// An open dialog keeps the payment as it was when it opened, so what is being typed stays put. Only
+// whether it is paid follows the lists: a refused tick is taken back there while the dialog is open.
+export function withPaidState<T extends { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment }>(
+  opened: T,
+  payments: Payment[],
+  recurrings: RecurringPayment[]
+): T {
+  const { occurrence: o, lines, payment } = opened;
+  let isPaid: boolean;
+  let nextPayment = payment;
+  if (o.kind === "installment") {
+    const count = payments.find((p) => p.id === o.sourceId)?.paid_installments;
+    if (count === undefined) return opened;
+    isPaid = (o.installmentIndex ?? 0) < count;
+    if (payment && payment.paid_installments !== count) nextPayment = { ...payment, paid_installments: count };
+  } else {
+    const series = recurrings.find((r) => r.id === o.sourceId);
+    if (!series) return opened;
+    isPaid = series.entries?.find((e) => e.period === o.period)?.is_paid ?? false;
+  }
+  if (isPaid === o.isPaid && nextPayment === payment) return opened;
+  return { ...opened, occurrence: { ...o, isPaid }, lines: lines.map((line) => ({ ...line, isPaid })), payment: nextPayment };
+}

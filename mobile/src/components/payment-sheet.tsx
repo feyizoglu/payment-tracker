@@ -21,6 +21,7 @@ import { useAuth } from "@/lib/auth-context";
 import { formatDayLong } from "@/lib/calendar";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import { shouldShowScope } from "@/lib/occurrence-edit";
+import { occurrenceKey } from "@/lib/occurrences";
 
 export interface SheetTarget {
   occurrence: Occurrence;
@@ -258,8 +259,13 @@ export function PaymentSheet({
   canManage: boolean; // someone else's payment is only shown
 }) {
   const { t } = useLang();
-  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; canManage: boolean; opened: number } | null>(null);
-  if (target && target !== shown?.target) setShown({ target, subtitle, canManage, opened: (shown?.opened ?? 0) + 1 });
+  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; canManage: boolean; opened: number; open: boolean } | null>(null);
+  // The same payment under a new target is still the same opening, so what was typed stays.
+  const sameOpening = !!target && !!shown?.open && occurrenceKey(target.occurrence) === occurrenceKey(shown.target.occurrence);
+  if (target && (target !== shown?.target || !shown.open)) {
+    setShown({ target, subtitle, canManage, opened: (shown?.opened ?? 0) + (sameOpening ? 0 : 1), open: true });
+  }
+  if (!target && shown?.open) setShown({ ...shown, open: false });
 
   // iOS cannot present the next screen while this one is still leaving, so there the action waits.
   const [busy, setBusy] = useState(false);

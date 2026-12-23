@@ -36,7 +36,7 @@ function EconomyContent() {
   const [ratesStatus, setRatesStatus] = useState<RatesStatus>("idle");
   const [ratesLoading, setRatesLoading] = useState(false);
   const [preferred, setPreferred] = useState<FiatCurrency>("USD");
-  const [activeFilter, setActiveFilter] = useState("all");
+  const [filter, setFilter] = useState("all");
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +102,8 @@ function EconomyContent() {
     await setPreferredCurrency(next);
   }, []);
 
+  // A team the user has left cannot stay the filter, or the list would look empty.
+  const activeFilter = filter === "personal" || teams.some((team) => team.id === filter) ? filter : "all";
   const visible = useMemo(() => filterAssets(assets, activeFilter), [assets, activeFilter]);
   const total = useMemo(() => assetTotalIn(visible, preferred, rates), [visible, preferred, rates]);
   const groups = useMemo(() => groupByBank(visible), [visible]);
@@ -162,7 +164,7 @@ function EconomyContent() {
               { value: "personal", label: t.personal },
               ...teams.map((team) => ({ value: team.id, label: team.name })),
             ]}
-            onChange={setActiveFilter}
+            onChange={setFilter}
           />
         ) : null}
 

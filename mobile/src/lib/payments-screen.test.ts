@@ -389,6 +389,24 @@ describe("Payments mark paid", () => {
     expect(march().isPaid).toBe(false);
   });
 
+  it("takes a refused tick back in the payment's open sheet too", async () => {
+    let refuse: (e: Error) => void = () => undefined;
+    Object.assign(state.auth.api, { patch: () => new Promise((_, reject) => (refuse = reject)) });
+    await render();
+    let pending: Promise<void> = Promise.resolve();
+    await act(async () => {
+      pending = list().onTogglePaid(march());
+    });
+    await act(async () => list().onOpen(march()));
+    expect(state.sheet!.target).toMatchObject({ occurrence: { isPaid: true }, payment: { paid_installments: 3 } });
+    await act(async () => {
+      refuse(new Error("offline"));
+      await pending;
+    });
+    await flush();
+    expect(state.sheet!.target).toMatchObject({ occurrence: { isPaid: false }, payment: { paid_installments: 2 } });
+  });
+
   it("takes the failure message away when the next tick goes through", async () => {
     const patch = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...loan, paid_installments: 3 });
     Object.assign(state.auth.api, { patch });
