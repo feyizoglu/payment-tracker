@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatMoney, formatMoneyTotals, parseAmount } from "./money";
+import { formatMoney, formatMoneyTotals, parseAmount, parseQuantity } from "./money";
 
 describe("parseAmount", () => {
   it.each([
@@ -23,6 +23,24 @@ describe("parseAmount", () => {
 
   it.each(["", " ", ",", "abc", "12a", "1.2.3", "1,234,56", "-5"])("refuses %j", (text) => {
     expect(parseAmount(text)).toBeNaN();
+  });
+});
+
+describe("parseQuantity", () => {
+  it.each([
+    ["12.345", 12.345],
+    ["12,345", 12.345],
+    ["1.500", 1.5],
+    [",5", 0.5],
+    ["20", 20],
+    ["1.234,56", 1234.56],
+    ["1.234.567", 1234567],
+  ])("reads %j", (text, value) => {
+    expect(parseQuantity(text)).toBe(value);
+  });
+
+  it.each(["", ",", "12a", "-5"])("refuses %j", (text) => {
+    expect(parseQuantity(text)).toBeNaN();
   });
 });
 

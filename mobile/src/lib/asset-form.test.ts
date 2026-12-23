@@ -38,6 +38,7 @@ describe("validateAssetForm", () => {
     expect(validateAssetForm({ ...valid, amount: "-3" }, messages)).toBe("amount-positive");
     expect(validateAssetForm({ ...valid, amount: "" }, messages)).toBe("amount-positive");
     expect(validateAssetForm({ ...valid, amount: "abc" }, messages)).toBe("amount-positive");
+    expect(validateAssetForm({ ...valid, amount: "12abc" }, messages)).toBe("amount-positive");
   });
 
   it("accepts a fractional gold amount", () => {
@@ -46,6 +47,20 @@ describe("validateAssetForm", () => {
 });
 
 describe("assetFormToBody", () => {
+  it.each([
+    ["12.480,50", 12480.5],
+    ["12,480.50", 12480.5],
+    ["12.480", 12480],
+    ["12,5", 12.5],
+  ] as const)("reads a typed money amount %j", (amount, value) => {
+    expect(validateAssetForm({ ...valid, amount }, messages)).toBeNull();
+    expect(assetFormToBody({ ...valid, amount }).amount).toBe(value);
+  });
+
+  it("reads three decimals of gold as a fraction, not as thousands", () => {
+    expect(assetFormToBody({ ...valid, currency: "GRAM_ALTIN", amount: "12,345" }).amount).toBe(12.345);
+  });
+
   it("sends a personal asset with a null team", () => {
     expect(assetFormToBody(valid)).toEqual({
       bank_name: "Garanti",
@@ -81,17 +96,28 @@ describe("assetFormToBody", () => {
 
 describe("edit", () => {
   it("seeds from the asset", () => {
-    expect(assetEditState(asset)).toEqual({ bankName: "Akbank", amount: "12.5" });
+    expect(assetEditState(asset)).toEqual({ bankName: "Akbank", amount: "12.5", currency: "GRAM_ALTIN" });
   });
 
   it("validates the same way as create", () => {
-    expect(validateAssetEdit({ bankName: "Akbank", amount: "1" }, messages)).toBeNull();
-    expect(validateAssetEdit({ bankName: "", amount: "1" }, messages)).toBe("fill-required");
-    expect(validateAssetEdit({ bankName: "Akbank", amount: "0" }, messages)).toBe("amount-positive");
+    expect(validateAssetEdit({ bankName: "Akbank", amount: "1", currency: "USD" }, messages)).toBeNull();
+    expect(validateAssetEdit({ bankName: "", amount: "1", currency: "USD" }, messages)).toBe("fill-required");
+    expect(validateAssetEdit({ bankName: "Akbank", amount: "0", currency: "USD" }, messages)).toBe("amount-positive");
+  });
+
+  it("reads typed amounts by the asset's own currency", () => {
+    expect(assetEditToBody({ bankName: "Akbank", amount: "12.480,50", currency: "TRY" }).amount).toBe(12480.5);
+    expect(assetEditToBody({ bankName: "Akbank", amount: "12.345", currency: "GRAM_ALTIN" }).amount).toBe(12.345);
+  });
+
+  it.each(["USD", "GRAM_ALTIN"] as const)("saves an untouched %s amount unchanged", (currency) => {
+    for (const amount of [0.345, 1.5, 12.345, 12.3456, 1234.567, 1500]) {
+      expect(assetEditToBody(assetEditState({ ...asset, currency, amount })).amount).toBe(amount);
+    }
   });
 
   it("never sends currency or team — re-denominating would rewrite the value", () => {
-    const body = assetEditToBody({ bankName: "Akbank", amount: "20" });
+    const body = assetEditToBody({ bankName: "Akbank", amount: "20", currency: "USD" });
     expect(body).toEqual({ bank_name: "Akbank", amount: 20 });
     expect(body).not.toHaveProperty("currency");
     expect(body).not.toHaveProperty("team_id");

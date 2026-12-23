@@ -218,6 +218,10 @@ describe("manual gold entry", () => {
     expect(updated.BILEZIK).toBeCloseTo(100.0125, 6);
   });
 
+  it.each(["4.400", "4,400", "4.400,00", "4,400.00"])("reads a grouped price %j", (price) => {
+    expect(manualGoldToRates(rates, { GRAM_ALTIN: price }, "now").GRAM_ALTIN).toBe(110);
+  });
+
   it("keeps the existing rate for blank, zero, or unparseable entries", () => {
     const updated = manualGoldToRates(
       rates,
