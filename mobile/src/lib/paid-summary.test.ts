@@ -22,8 +22,8 @@ function nodes(node: unknown): Node[] {
 }
 
 const base: Summary = { currency: "TRY", left: 1250, paid: 0, due: 1250, ratio: 0, otherLeft: {}, otherPaid: {}, otherDue: {}, missing: 0 };
-const texts = (summary: Summary, showMissing?: boolean) =>
-  nodes(PaidSummary({ label: "Left", summary, showMissing }) as Node)
+const texts = (summary: Summary) =>
+  nodes(PaidSummary({ label: "Left", summary }) as Node)
     .filter((n) => n.type === Text)
     .map((n) => n.props.children);
 
@@ -51,11 +51,11 @@ describe("PaidSummary other currencies", () => {
 describe("PaidSummary missing amounts", () => {
   const missing = "2 payments have no amount yet and are not in the total";
 
-  it("counts the payments with no amount on Reports", () => {
-    expect(texts({ ...base, missing: 2 }, true)).toContain(missing);
+  it("counts the payments with no amount", () => {
+    expect(texts({ ...base, missing: 2 })).toContain(missing);
   });
 
-  it("leaves the count out on Payments", () => {
-    expect(texts({ ...base, missing: 2 })).not.toContain(missing);
+  it("says nothing when every payment has one", () => {
+    expect(texts(base)).not.toContain("0 payments have no amount yet and are not in the total");
   });
 });

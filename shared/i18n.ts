@@ -253,6 +253,17 @@ const translations = {
     paidShort: "Paid",
     ratesAt: "Rates {time}",
     enterGoldPrice: "Enter the gold price manually",
+    paidOfTotal: "{paid} paid, {due} in total",
+    allSeries: "All series",
+    backToMonth: "Back to the month",
+    payUntilCount: "{n} payments",
+    payUntilMissing: "{n} payments, {m} without an amount",
+    assetColumn: "Asset",
+    ownerColumn: "Whose",
+    amountColumn: "Amount",
+    valueColumn: "Worth",
+    editAssetLabel: "Edit {name}",
+    accountMenu: "Account menu",
     updateFailed: "Could not update",
     signInFailed: "Sign-in failed",
     signInNoIdToken: "Google did not return an ID token",
@@ -1108,6 +1119,17 @@ const translations = {
     paidShort: "Ödendi",
     ratesAt: "Kurlar {time}",
     enterGoldPrice: "Altın fiyatını elle gir",
+    paidOfTotal: "{paid} ödendi, toplam {due}",
+    allSeries: "Tüm seriler",
+    backToMonth: "Aya dön",
+    payUntilCount: "{n} ödeme",
+    payUntilMissing: "{n} ödeme, {m} tanesinin tutarı girilmedi",
+    assetColumn: "Varlık",
+    ownerColumn: "Kimin",
+    amountColumn: "Miktar",
+    valueColumn: "Karşılığı",
+    editAssetLabel: "Düzenle: {name}",
+    accountMenu: "Hesap menüsü",
     updateFailed: "Güncellenemedi",
     signInFailed: "Giriş yapılamadı",
     signInNoIdToken: "Google bir ID token döndürmedi",
@@ -1745,8 +1767,8 @@ const LangContext = createContext<{
 
 // `initialLang` lets a platform pick its own starting language (web defaults to
 // English; mobile restores the user's saved choice). `onLangChange` fires on every
-// switch so a platform can persist it — mobile writes it to AsyncStorage; web, which
-// has no persistence today, simply omits it.
+// switch so a platform can persist it — mobile writes it to AsyncStorage, web to
+// localStorage.
 export function LanguageProvider({
   children,
   initialLang = "en",

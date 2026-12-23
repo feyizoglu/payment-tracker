@@ -163,7 +163,7 @@ export default function Settings() {
       <ScreenHeader title={t.tabSettings} />
       <ScrollView
         className="flex-1 bg-gray-50"
-        contentContainerClassName="gap-4 p-4"
+        contentContainerClassName="gap-4 p-4 ios:pb-24"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {error ? (
           <ErrorBanner message={error} />

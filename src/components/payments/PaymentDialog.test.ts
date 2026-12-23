@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+
+vi.mock("react/jsx-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("react/jsx-dev-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIcons(await load()));
+
+import PaymentDialog, { type DialogTarget } from "@/components/payments/PaymentDialog";
+import { LanguageProvider } from "@/lib/i18n";
+import { button, click, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import type { Occurrence, Payment } from "@/types";
+
+const loan: Payment = {
+  id: "p-1", team_id: null, user_id: "u-1", name: "Loan", amount: 1200, currency: "TRY",
+  start_date: "2026-01-15", day_of_month: 15, total_installments: 12, paid_installments: 2, created_at: "",
+};
+const installment: Occurrence = {
+  kind: "installment", sourceId: "p-1", name: "Loan", currency: "TRY", user_id: "u-1", team_id: null,
+  dueDate: new Date(2026, 2, 15), amount: 100, isPaid: false, installmentIndex: 2, totalInstallments: 12,
+};
+const bill: Occurrence = {
+  kind: "recurring", sourceId: "r-1", name: "Power", currency: "TRY", user_id: "u-1", team_id: null,
+  dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
+};
+const calls = { onClose: vi.fn(), onTogglePaid: vi.fn(), onChanged: vi.fn(), onEditSeries: vi.fn(), onMoreOptions: vi.fn() };
+const open = (target: DialogTarget, toggling = false) =>
+  mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(PaymentDialog, { target, place: "Personal, You", toggling, ...calls })));
+const AMOUNT = { inputMode: "decimal" };
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(unmount);
+
+describe("PaymentDialog", () => {
+  it("shows the amount, the place in the plan and what is left of it", async () => {
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    for (const text of ["₺100.00", "Installment 3 of 12", "10 left, ₺1,000.00", "15 March 2026, Personal, You"]) expect(shows(text)).toBe(true);
+  });
+
+  it("closes and marks the payment paid, but not while another tick is being saved", async () => {
+    await open({ occurrence: installment, lines: [installment], payment: loan }, true);
+    expect(button("Mark as paid").props.disabled).toBe(true);
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    await click("Mark as paid");
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
+    expect(calls.onTogglePaid).toHaveBeenCalledWith(installment);
+  });
+
+  it("saves a new amount and date for this installment only", async () => {
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    await click("Edit this installment");
+    await type(AMOUNT, "1.250,50");
+    await type({ type: "date" }, "2026-04-02");
+    await submit();
+    expect(sent(fetch)).toEqual({
+      url: "/api/payments/p-1/override",
+      method: "PUT",
+      body: { installment_index: 2, due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 1250.5 }] },
+    });
+    expect(calls.onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks about the later installments only for a day change", async () => {
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    await click("Edit this installment");
+    expect(nodes("fieldset")).toHaveLength(0);
+    await type({ type: "date" }, "2026-03-20");
+    await type({ type: "radio" }, "on", 1);
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1/day-forward", body: { day: 20 } });
+  });
+
+  it("opens on the amount when the month has none, and refuses an empty one", async () => {
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: bill, lines: [bill] });
+    await submit();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(shows("Amount must be greater than 0")).toBe(true);
+  });
+
+  it("sends a payment in several currencies to the full form", async () => {
+    await open({ occurrence: installment, lines: [installment, { ...installment, currency: "USD", amount: 5 }], payment: loan });
+    expect(shows("₺100.00 + $5.00")).toBe(true);
+    await click("Edit this installment");
+    expect(calls.onMoreOptions).toHaveBeenCalledWith(installment);
+  });
+
+  it("deletes the series only after it is confirmed, and stays open when that is refused", async () => {
+    const fetch = stubFetch(() => new Refused({ error: "Forbidden" }));
+    await open({ occurrence: bill, lines: [bill] });
+    await click("Delete series");
+    expect(fetch).not.toHaveBeenCalled();
+    await click("Delete series");
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1", method: "DELETE" });
+    expect(shows("Forbidden")).toBe(true);
+    expect(calls.onClose).not.toHaveBeenCalled();
+  });
+
+  it("cannot be closed while a save is running", async () => {
+    stubFetch(() => new Promise(() => undefined));
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    await click("Edit this installment");
+    await submit();
+    await click("Close");
+    await click("Add another currency or reset");
+    expect(calls.onClose).not.toHaveBeenCalled();
+  });
+});

@@ -105,7 +105,7 @@ export default function SettleUp({
       </section>
       <section>
         <h3 className="font-semibold text-gray-800 mb-2">{t.settleUp}</h3>
-        {transfers.length === 0 ? <p className="text-sm text-gray-400">{t.allSettled}</p> : null}
+        {transfers.length === 0 ? <p className="text-sm text-gray-600">{t.allSettled}</p> : null}
         {transfers.map((tr) => (
           <div key={key(tr)} className="flex items-center gap-2 text-sm py-1">
             <span className="flex-1">
@@ -143,7 +143,7 @@ export default function SettleUp({
                 <button
                   disabled={busy !== null}
                   onClick={() => undo(s.id)}
-                  className="text-gray-400 hover:text-red-600 dark:hover:text-red-300 disabled:opacity-50">
+                  className="text-gray-600 hover:text-red-600 dark:hover:text-red-300 disabled:opacity-50">
                   {t.undo}
                 </button>
               )}

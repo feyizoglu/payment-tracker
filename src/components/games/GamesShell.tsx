@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ArrowLeft, Loader2, LogOut } from "lucide-react";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import PinSetup from "@/components/lock/PinSetup";
 import { useLang } from "@/lib/i18n";
 import { prepareGamesOffline } from "@/lib/games-offline";
@@ -89,7 +89,7 @@ export default function GamesShell({ title, backHref, children }: { title?: stri
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <EventsHeader active="games" />
+      <SiteHeader active="games" />
       {access !== "allow" ? (
         <div className="flex justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-gray-400" />

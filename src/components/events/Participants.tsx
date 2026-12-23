@@ -102,7 +102,7 @@ export default function Participants({
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-gray-100 p-5">
+    <section className="bg-surface rounded-[14px] border border-gray-200 p-5">
       <h2 className="font-semibold text-gray-900 mb-3">{t.participants}</h2>
       <div className="flex flex-wrap gap-2">
         {event.participants.map((p) => (

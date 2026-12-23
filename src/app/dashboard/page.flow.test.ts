@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+
+vi.mock("react/jsx-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("react/jsx-dev-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIcons(await load()));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { id: "u-1", name: "Test", email: "t@example.com" } }, status: "authenticated" }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams("month=2026-11"),
+}));
+vi.mock("next/link", () => ({ default: () => null }));
+vi.mock("@/components/PushToggle", () => ({ default: () => null }));
+
+import DashboardPage from "./page";
+import { LanguageProvider } from "@/lib/i18n";
+import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, textOf, unmount } from "@/test-utils/host";
+import type { Payment, RecurringPayment, Team } from "@/types";
+
+const loan: Payment = {
+  id: "p-1", team_id: null, user_id: "u-1", name: "Loan", amount: 1200, currency: "TRY",
+  start_date: "2026-09-10", day_of_month: 10, total_installments: 12, paid_installments: 0, created_at: "",
+};
+const power: RecurringPayment = {
+  id: "r-1", team_id: "home", user_id: "u-2", name: "Power", currency: "TRY", day_of_month: 24,
+  start_month: "2026-11-01", end_month: null, created_at: "", entries: [],
+};
+const home: Team = { id: "home", name: "Home", created_by: "u-1", created_at: "", members: [] };
+const lists: Record<string, unknown> = { "/api/payments?filter=all": [loan], "/api/recurring?filter=all": [power], "/api/teams": [home] };
+
+const serve = (change: () => unknown = () => null) =>
+  stubFetch((url, init) => (init?.method ? change() : lists[url]));
+const render = () => mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(DashboardPage)));
+const tick = () => nodes("button").find((n) => n.props.role === "checkbox" && String(n.props["aria-label"]).startsWith("Loan"));
+const loads = (fetch: ReturnType<typeof serve>) => fetch.mock.calls.filter(([url]) => url === "/api/payments?filter=all").length;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 5, 9));
+});
+afterEach(async () => {
+  await unmount();
+  vi.useRealTimers();
+});
+
+describe("Dashboard", () => {
+  it("shows the month from the link with what is left of it", async () => {
+    serve();
+    await render();
+    expect(shows("November 2026")).toBe(true);
+    expect(shows("₺100.00")).toBe(true);
+    expect(shows("1 payments have no amount yet and are not in the total")).toBe(true);
+  });
+
+  it("ticks a payment at once, then takes it back to the count from before", async () => {
+    const fetch = serve();
+    await render();
+    await click("Loan: mark as paid");
+    // Ticking November (the third installment) also ticks the two before it.
+    expect(sent(fetch)).toEqual({ url: "/api/payments/p-1", method: "PATCH", body: { paid_installments: 3 } });
+    expect(shows("Paid (1)")).toBe(true);
+    await click("Undo");
+    expect(sent(fetch)?.body).toEqual({ paid_installments: 0 });
+    expect(shows("Paid (1)")).toBe(false);
+    expect(loads(fetch)).toBe(1);
+  });
+
+  it("drops the tick, reloads and says so when the change is refused", async () => {
+    const fetch = serve(() => new Refused());
+    await render();
+    await click("Loan: mark as paid");
+    expect(shows("Paid (1)")).toBe(false);
+    expect(shows("Could not update")).toBe(true);
+    expect(nodes("button").some((n) => textOf(n.props.children) === "Undo")).toBe(false);
+    expect(loads(fetch)).toBe(2);
+  });
+
+  it("sends one change while the first is still running", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    const fetch = serve(() => new Promise((r) => (finish = r)));
+    await render();
+    const press = tick()!.props.onClick as () => void;
+    await run(() => {
+      press();
+      press();
+    });
+    expect(fetch.mock.calls.filter(([, init]) => init?.method)).toHaveLength(1);
+    await run(() => finish(null));
+  });
+
+  it("filters the month by team", async () => {
+    serve();
+    await render();
+    await click("Home");
+    expect(tick()).toBeUndefined();
+    expect(button("Home").props["aria-pressed"]).toBe(true);
+  });
+
+  it("adds on the day the calendar shows, the first of another month included", async () => {
+    serve();
+    await render();
+    await click("18 November");
+    await click("Add Payment");
+    expect(field({ type: "date" }, 1).props.value).toBe("2026-11-18");
+    await click("Close");
+    await click("Next month");
+    await click("Add Payment");
+    expect(field({ type: "date" }, 1).props.value).toBe("2026-12-01");
+  });
+
+  it("goes from one payment to its full form and to its series", async () => {
+    serve();
+    await render();
+    await click("Loan10 Nov Tue");
+    await click("Edit this installment");
+    await click("Add another currency or reset");
+    expect(shows("Edit Installment")).toBe(true);
+    await click("Close");
+    await click("Loan10 Nov Tue");
+    await click("Edit the whole series");
+    expect(shows("Edit Payment")).toBe(true);
+  });
+
+  it("shows every series and comes back to the month", async () => {
+    serve();
+    await render();
+    await click("All series");
+    expect(shows("Day 24 of every month")).toBe(true);
+    await click("Back to the month");
+    expect(shows("November 2026")).toBe(true);
+  });
+
+  it("offers another try when the payments do not load", async () => {
+    const fetch = stubFetch(() => new Refused());
+    await render();
+    await click("Try again");
+    expect(loads(fetch)).toBe(2);
+  });
+});

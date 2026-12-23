@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import { bestAfter, newSessionBest, sessionRead } from "@/lib/best-score";
 import { useLang } from "@/lib/i18n";
 import { readSavedBest, writeSavedBest } from "@/lib/saved-best";
@@ -110,16 +110,16 @@ export default function WordRacePage() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader active="words" />
+      <SiteHeader active="words" />
       <main className="mx-auto max-w-md space-y-4 px-4 py-6">
-        <Link href="/words" className="text-sm text-gray-500">← {t.wordsBack}</Link>
+        <Link href="/words" className="text-sm text-gray-600">← {t.wordsBack}</Link>
         <h1 className="text-xl font-semibold text-gray-900">{t.wordRaceTitle}</h1>
         {loadFailed ? (
           <p className="text-sm text-gray-700">{t.wordsLoadFailed} <button type="button" onClick={again} className="font-semibold text-emerald-700 dark:text-emerald-400">{t.wordsRetry}</button></p>
         ) : null}
         {tooFew ? <p className="text-gray-700">{t.wordRaceNeedWords}</p> : null}
         {race && playing ? (
-          <div className="space-y-4 rounded-xl bg-surface p-6">
+          <div className="space-y-4 rounded-[14px] border border-gray-200 bg-surface p-6">
             <div className="flex items-center justify-between text-sm font-semibold">
               <span className="text-gray-900">{fillTemplate(t.wordRaceTime, { s: String(Math.ceil(raceTimeLeft(race, now) / 1000)) })}</span>
               {race.combo >= RACE_COMBO_SHOWN ? <span className="text-orange-600">{fillTemplate(t.wordRaceCombo, { n: String(race.combo) })}</span> : null}
@@ -136,7 +136,7 @@ export default function WordRacePage() {
           </div>
         ) : null}
         {race && over ? (
-          <div className="space-y-3 rounded-xl bg-surface p-6 text-center">
+          <div className="space-y-3 rounded-[14px] border border-gray-200 bg-surface p-6 text-center">
             <p className="text-2xl font-bold text-gray-900">{fillTemplate(t.wordRaceScore, { n: String(race.score) })}</p>
             {newBest ? <p className="font-semibold text-emerald-700 dark:text-emerald-400">{t.wordRaceNewBest}</p> : null}
             <p className="text-sm text-gray-700">{fillTemplate(t.wordRaceBest, { n: String(best) })}</p>

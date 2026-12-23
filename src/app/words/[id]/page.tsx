@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import { AudioButton, SenseList, StreakDots } from "@/components/words/WordParts";
 import { useLang } from "@/lib/i18n";
 import { vocabErrorText, type VocabWord } from "@/lib/vocab";
@@ -62,25 +62,25 @@ export default function WordCardPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader active="words" />
+      <SiteHeader active="words" />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-        <Link href="/words" className="text-sm text-gray-500">← {t.wordsBack}</Link>
+        <Link href="/words" className="text-sm text-gray-600">← {t.wordsBack}</Link>
         {loadFailed ? (
           <p className="text-sm text-gray-700">
             {t.wordsLoadFailed} <button type="button" onClick={load} className="font-semibold text-emerald-700 dark:text-emerald-400">{t.wordsRetry}</button>
           </p>
         ) : null}
         {word ? (
-          <div className="space-y-4 rounded-xl bg-surface p-5">
+          <div className="space-y-4 rounded-[14px] border border-gray-200 bg-surface p-5">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold text-gray-900">{word.word}</h1>
               <AudioButton url={word.audio_url} />
               <span className="ml-auto"><StreakDots word={word} /></span>
             </div>
-            {word.ipa ? <p className="text-gray-500">{word.ipa}</p> : null}
+            {word.ipa ? <p className="text-gray-600">{word.ipa}</p> : null}
             {editing ? (
               <div className="flex gap-2">
-                <input value={meaning} onChange={(e) => setMeaning(e.target.value)} maxLength={200} placeholder={t.wordsMeaningLabel} className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                <input value={meaning} onChange={(e) => setMeaning(e.target.value)} maxLength={200} placeholder={t.wordsMeaningLabel} className="flex-1 h-12 rounded-xl border border-gray-400 bg-surface px-3.5 text-base" />
                 <button type="button" disabled={busy} onClick={() => change({ meaningTr: meaning })} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white">{t.wordsSave}</button>
               </div>
             ) : (
@@ -103,7 +103,7 @@ export default function WordCardPage() {
               {word.learned_at ? <button type="button" disabled={busy} onClick={() => change({ unlearn: true })} className="text-gray-700">{t.wordsUnlearn}</button> : null}
               <button type="button" onClick={remove} className="text-red-600">{t.wordsDelete}</button>
             </div>
-            {word.lookup === "found" ? <p className="text-xs text-gray-400">{t.wordsSource}</p> : null}
+            {word.lookup === "found" ? <p className="text-xs text-gray-600">{t.wordsSource}</p> : null}
           </div>
         ) : null}
       </main>

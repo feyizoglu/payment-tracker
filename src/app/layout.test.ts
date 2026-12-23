@@ -7,8 +7,8 @@ vi.mock("./globals.css", () => ({}));
 vi.mock("next-auth/react", () => ({
   SessionProvider: ({ children }: { children?: ReactNode }) => createElement(Fragment, null, children),
 }));
-vi.mock("@/lib/i18n", () => ({
-  LanguageProvider: ({ children }: { children?: ReactNode }) => createElement(Fragment, null, children),
+vi.mock("@/components/WebLanguageProvider", () => ({
+  default: ({ children }: { children?: ReactNode }) => createElement(Fragment, null, children),
 }));
 vi.mock("@/components/lock/AppLockGate", () => ({
   default: ({ children }: { children?: ReactNode }) => createElement("div", { "data-app-lock-gate": "" }, children),

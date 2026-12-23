@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "next-auth/react";
-import { LanguageProvider } from "@/lib/i18n";
+import WebLanguageProvider from "@/components/WebLanguageProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import AppLockGate from "@/components/lock/AppLockGate";
 
@@ -25,7 +25,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className={`${geist.className} bg-gray-50 text-gray-900 min-h-screen`}>
-        <SessionProvider><LanguageProvider><AppLockGate>{children}</AppLockGate></LanguageProvider></SessionProvider>
+        <SessionProvider><WebLanguageProvider><AppLockGate>{children}</AppLockGate></WebLanguageProvider></SessionProvider>
       </body>
     </html>
   );

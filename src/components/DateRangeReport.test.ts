@@ -1,118 +1,69 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import type { RecurringPayment } from "@/types";
-import { LanguageProvider } from "@/lib/i18n";
+
+vi.mock("react/jsx-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("react/jsx-dev-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIcons(await load()));
+
 import DateRangeReport from "@/components/DateRangeReport";
+import { LanguageProvider } from "@/lib/i18n";
+import { button, click, field, mount, nodes, shows, textOf, type, unmount } from "@/test-utils/host";
+import type { RecurringPayment } from "@/types";
 
-// The report moved from raw installments to occurrences and took an optional
-// `recurrings` prop, so a recurring reminder must now show up in the list AND in the
-// due/remaining totals. Vitest runs in a node environment with no jsdom, so the
-// component is exercised by server-rendering it (createElement because JSX cannot live
-// in a .ts file). Only the default range matters here, which the frozen clock pins to
-// 2026-08-13 → 2026-09-13.
+const rent = (isPaid: boolean): RecurringPayment => ({
+  id: "r1", team_id: null, user_id: "u1", name: "Rent", currency: "TRY", day_of_month: 20,
+  start_month: "2026-08-01", end_month: "2026-09-01", created_at: "",
+  entries: [{ id: "e1", recurring_id: "r1", period: "2026-08-01", amount: 500, is_paid: isPaid, paid_at: null, due_date: null, created_at: "" }],
+});
+const render = (recurrings?: RecurringPayment[], initialLang: "en" | "tr" = "en") =>
+  mount(createElement(LanguageProvider, { initialLang }, createElement(DateRangeReport, { payments: [], recurrings, onClose: vi.fn() })));
+const months = () => nodes("h3").map((n) => textOf(n.props.children));
 
-function makeRecurring(over: Partial<RecurringPayment> = {}): RecurringPayment {
-  return {
-    id: "r1",
-    team_id: null,
-    user_id: "u1",
-    name: "Kira",
-    currency: "TRY",
-    day_of_month: 20,
-    start_month: "2026-08-01",
-    end_month: "2026-08-01", // a single occurrence inside the default range
-    created_at: "2026-08-01T00:00:00Z",
-    entries: [
-      {
-        id: "e1",
-        recurring_id: "r1",
-        period: "2026-08-01",
-        amount: 500,
-        is_paid: false,
-        paid_at: null,
-        due_date: null,
-        created_at: "2026-08-01T00:00:00Z",
-      },
-    ],
-    ...over,
-  };
-}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 7, 13, 9));
+});
+afterEach(async () => {
+  await unmount();
+  vi.useRealTimers();
+});
 
-// The three summary cards (due, paid, remaining) are the only `break-all` values in the
-// markup, in that order.
-function summary(html: string): string[] {
-  return [...html.matchAll(/break-all">([^<]*)</g)].map((m) => m[1]);
-}
-
-// Amounts follow the rendered language, so the provider's language is part of the
-// fixture: the default is English (dot decimals), "tr" gives Turkish (comma decimals).
-function render(recurrings?: RecurringPayment[], initialLang: "en" | "tr" = "en"): string {
-  return renderToStaticMarkup(
-    createElement(
-      LanguageProvider,
-      { initialLang },
-      createElement(DateRangeReport, { payments: [], recurrings, onClose: () => {} })
-    )
-  );
-}
-
-describe("DateRangeReport recurring reminders", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 7, 13, 9, 0, 0));
+describe("DateRangeReport", () => {
+  it("opens on this month and counts an unpaid reminder as left", async () => {
+    await render([rent(false)]);
+    expect(button("This month").props["aria-pressed"]).toBe(true);
+    expect(shows("Rent")).toBe(true);
+    expect(shows("₺0.00 paid, ₺500.00 in total")).toBe(true);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
+  it("counts a paid reminder as paid", async () => {
+    await render([rent(true)]);
+    expect(shows("₺500.00 paid, ₺500.00 in total")).toBe(true);
   });
 
-  it("lists a recurring reminder that falls inside the range", () => {
-    expect(render([makeRecurring()])).toContain("Kira");
+  it("splits a longer range by month and names the amounts that are missing", async () => {
+    await render([rent(false)]);
+    await click("3 months");
+    expect(months()).toEqual(["August 2026", "September 2026"]);
+    expect(shows("1 payments have no amount yet and are not in the total")).toBe(true);
   });
 
-  it("counts an unpaid recurring reminder in the total due", () => {
-    const [due] = summary(render([makeRecurring()]));
-    expect(due).toBe("₺500.00");
+  it("chooses no preset for hand-picked dates, and shows nothing while one is cleared", async () => {
+    await render([rent(false)]);
+    await type({ type: "date" }, "2026-08-05");
+    expect(button("This month").props["aria-pressed"]).toBe(false);
+    await type({ type: "date" }, "");
+    expect(field({ type: "date" }).props.value).toBe("");
+    expect(shows("No payments in this range")).toBe(true);
   });
 
-  it("counts an unpaid recurring reminder in the remaining total, not the paid total", () => {
-    const [, paid, remaining] = summary(render([makeRecurring()]));
-    expect(paid).toBe("₺0.00");
-    expect(remaining).toBe("₺500.00");
+  it("renders without reminders", async () => {
+    await render(undefined);
+    expect(shows("Rent")).toBe(false);
   });
 
-  it("counts a paid recurring reminder in the paid total instead of the remaining one", () => {
-    const paid = makeRecurring({
-      entries: [
-        {
-          id: "e1",
-          recurring_id: "r1",
-          period: "2026-08-01",
-          amount: 500,
-          is_paid: true,
-          paid_at: "2026-08-20T00:00:00Z",
-          due_date: null,
-          created_at: "2026-08-01T00:00:00Z",
-        },
-      ],
-    });
-    const [due, paidTotal, remaining] = summary(render([paid]));
-    expect(due).toBe("₺500.00");
-    expect(paidTotal).toBe("₺500.00");
-    expect(remaining).toBe("₺0.00");
-  });
-
-  it("renders the empty state when the optional recurrings prop is omitted", () => {
-    const html = render(undefined);
-    expect(html).not.toContain("Kira");
-  });
-
-  it("formats the totals in the selected language", () => {
-    // The report used to print Turkish decimal commas regardless of language.
-    const [dueEn] = summary(render([makeRecurring()], "en"));
-    const [dueTr] = summary(render([makeRecurring()], "tr"));
-    expect(dueEn).toBe("₺500.00");
-    expect(dueTr).toBe("₺500,00");
+  it("writes the amounts in the selected language", async () => {
+    await render([rent(false)], "tr");
+    expect(shows("₺0,00 ödendi, toplam ₺500,00")).toBe(true);
   });
 });

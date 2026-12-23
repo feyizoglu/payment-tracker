@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+
+vi.mock("react/jsx-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("react/jsx-dev-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIcons(await load()));
+
+import AmountLinesDialog from "@/components/payments/AmountLinesDialog";
+import { LanguageProvider } from "@/lib/i18n";
+import { click, field, mount, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import type { Occurrence, RecurringPayment } from "@/types";
+
+const rent: RecurringPayment = {
+  id: "r-1", team_id: null, user_id: "u-1", name: "Rent", currency: "TRY", day_of_month: 1, start_month: "2026-01-01", end_month: null, created_at: "",
+  entries: [{ id: "e", recurring_id: "r-1", period: "2026-03-01", amount: null, amounts: [{ currency: "TRY", amount: 33.333 }], is_paid: false, paid_at: null, due_date: null, created_at: "" }],
+};
+const occurrence: Occurrence = {
+  kind: "recurring", sourceId: "r-1", name: "Rent", currency: "TRY", user_id: "u-1", team_id: null,
+  dueDate: new Date(2026, 2, 1), amount: 33.333, isPaid: false, period: "2026-03-01",
+};
+const calls = { onClose: vi.fn(), onSaved: vi.fn() };
+const AMOUNT = { inputMode: "decimal" };
+const url = "/api/recurring/r-1/entry";
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  await mount(
+    createElement(LanguageProvider, { initialLang: "en" }, createElement(AmountLinesDialog, { occurrence, payments: [], recurrings: [rent], ...calls }))
+  );
+});
+afterEach(unmount);
+
+describe("AmountLinesDialog", () => {
+  it("adds a second currency and leaves the untouched amount as it was", async () => {
+    const fetch = stubFetch(() => ({}));
+    await click("Add currency");
+    await type(AMOUNT, "1.250,50", 1);
+    await type({ "aria-label": "Currency" }, "USD", 1);
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url, body: { amounts: [{ currency: "TRY", amount: 33.333 }, { currency: "USD", amount: 1250.5 }] } });
+    expect(calls.onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes a line, but never the last one", async () => {
+    await click("Add currency");
+    await click("Delete");
+    expect(field(AMOUNT).props.value).toBe("");
+    await expect(click("Delete")).rejects.toThrow("no button");
+  });
+
+  it("refuses an amount it cannot read", async () => {
+    const fetch = stubFetch(() => ({}));
+    await type(AMOUNT, "12abc");
+    await submit();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(shows("Amount must be greater than 0")).toBe(true);
+  });
+
+  it("goes back to the usual day without looking at the amounts", async () => {
+    const fetch = stubFetch(() => ({}));
+    await type(AMOUNT, "12abc");
+    await click("Reset day");
+    expect(sent(fetch)).toEqual({ url, method: "PUT", body: { period: "2026-03-01", due_date: null } });
+  });
+});

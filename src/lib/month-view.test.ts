@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysUntil, dueStatus, filterByTeam, groupByUrgency, summarizePaid } from "./month-view";
+import { daysUntil, dueStatus, filterByTeam, groupByUrgency, paidSummaryText, summarizePaid } from "./month-view";
 import type { Occurrence } from "@/types";
 
 const today = new Date(2026, 11, 22, 15, 30);
@@ -82,6 +82,13 @@ describe("summarizePaid", () => {
 
   it("is zero, not NaN, for an empty month", () => {
     expect(summarizePaid([])).toEqual({ currency: "TRY", left: 0, paid: 0, due: 0, ratio: 0, otherLeft: {}, otherPaid: {}, otherDue: {}, missing: 0 });
+  });
+});
+
+describe("paidSummaryText", () => {
+  it("keeps the other currencies apart from what is left, and joined to the paid and total sums", () => {
+    const summary = summarizePaid([occ(1, { isPaid: true }), occ(2), occ(3, { currency: "USD", amount: 5 })]);
+    expect(paidSummaryText(summary, "tr-TR")).toEqual({ left: "₺100,00", otherLeft: "$5,00", paid: "₺100,00", due: "₺200,00 + $5,00" });
   });
 });
 

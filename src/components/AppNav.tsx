@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { CreditCard, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import Logo from "@/components/Logo";
 import { useLang } from "@/lib/i18n";
 
 export type AppSection = "dashboard" | "economy" | "events" | "games" | "words";
@@ -18,17 +19,20 @@ const ACTIVE: Record<AppSection, string> = {
   games: PURPLE,
   words: PURPLE,
 };
-const IDLE = "text-gray-500 hover:bg-gray-100 transition font-medium";
+const IDLE = "text-gray-600 hover:bg-gray-100 transition font-medium";
 
 /** The header owns `open` so that its user menu and this menu are never open together. */
 export default function AppNav({
   active,
   open,
   onOpenChange,
+  onTeams,
 }: {
   active: AppSection;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Adds "Teams" to the menu, on the pages that show payments or assets by team. */
+  onTeams?: () => void;
 }) {
   const { t } = useLang();
   const sections: { key: AppSection; href: string; label: string }[] = [
@@ -73,36 +77,50 @@ export default function AppNav({
         aria-label={t.menu}
         aria-expanded={open}
         aria-controls={PANEL_ID}
-        className="lg:hidden relative z-50 -ml-1.5 p-1.5 rounded-lg text-gray-600 hover:bg-gray-100 transition"
+        className="lg:hidden relative z-50 -ml-2.5 flex h-11 w-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 transition"
       >
         {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
       </button>
-      <div className="flex items-center gap-2">
-        <CreditCard className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-        <span className="hidden sm:inline font-bold text-gray-900">PayTrack</span>
+      <div className="flex items-center gap-2.5">
+        <Logo />
+        <span className="text-[17px] font-bold text-gray-900">PayTrack</span>
       </div>
-      <nav className="hidden lg:flex items-center gap-1">
+      <nav className="hidden lg:flex items-center gap-0.5">
         {sections.map((s) => (
-          <Link key={s.key} href={s.href} aria-current={current(s.key)} className={`px-3 py-1.5 rounded-lg text-sm ${tone(s.key)}`}>
+          <Link key={s.key} href={s.href} aria-current={current(s.key)} className={`flex h-11 items-center rounded-[10px] px-3.5 text-[15px] ${tone(s.key)}`}>
             {s.label}
           </Link>
         ))}
       </nav>
       {open ? <div aria-hidden="true" onClick={close} className="lg:hidden fixed inset-0 z-30" /> : null}
-      <nav id={PANEL_ID} hidden={!open} className="lg:hidden absolute inset-x-0 top-full z-50 border-b border-gray-100 bg-surface shadow-lg">
-        <ul className="max-w-5xl mx-auto px-4 sm:px-6 py-2 flex flex-col gap-1">
+      <nav id={PANEL_ID} hidden={!open} className="lg:hidden absolute inset-x-0 top-full z-50 border-b border-gray-200 bg-surface shadow-lg">
+        <ul className="max-w-[1120px] mx-auto px-4 sm:px-6 py-2 flex flex-col gap-1">
           {sections.map((s) => (
             <li key={s.key}>
               <Link
                 href={s.href}
                 aria-current={current(s.key)}
                 onClick={close}
-                className={`block px-3 py-2.5 rounded-lg text-sm ${tone(s.key)}`}
+                className={`flex h-12 items-center px-3 rounded-[10px] text-base ${tone(s.key)}`}
               >
                 {s.label}
               </Link>
             </li>
           ))}
+          {onTeams ? (
+            <li className="mt-1 border-t border-gray-200 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onTeams();
+                }}
+                className={`flex h-12 w-full items-center px-3 rounded-[10px] text-base ${IDLE}`}
+              >
+                {t.teams}
+              </button>
+            </li>
+          ) : null}
         </ul>
       </nav>
     </div>

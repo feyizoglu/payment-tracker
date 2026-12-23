@@ -1,43 +1,45 @@
 "use client";
 
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, useCallback, useMemo } from "react";
-import { Occurrence, Payment, RecurringPayment, Team } from "@/types";
-import { sumByCurrency } from "@/lib/reports";
-import PaymentForm from "@/components/PaymentForm";
-import PaymentCard from "@/components/PaymentCard";
-import RecurringCard from "@/components/RecurringCard";
-import CalendarView, { UserMap } from "@/components/CalendarView";
-import { myColorFromTeams } from "@/lib/teams";
-import TeamPanel from "@/components/TeamPanel";
+import { CalendarDays, ChevronLeft, ChevronRight, List, Plus } from "lucide-react";
 import DateRangeReport from "@/components/DateRangeReport";
+import PaymentForm from "@/components/PaymentForm";
 import PayUntil from "@/components/PayUntil";
-import PushToggle from "@/components/PushToggle";
-import ThemePicker from "@/components/ThemePicker";
-import PinMenuItem from "@/components/lock/PinMenuItem";
-import SignOutMenuItem from "@/components/SignOutMenuItem";
-import { parseMonthParam } from "@/lib/month-param";
-import { planMarkPaid, type ListEdit } from "@/lib/mark-paid";
-import AppNav from "@/components/AppNav";
-import {
-  CreditCard,
-  Plus,
-  LayoutGrid,
-  Calendar,
-  Users,
-  ChevronDown,
-  CalendarRange,
-} from "lucide-react";
+import SiteHeader from "@/components/SiteHeader";
+import TeamsDialog from "@/components/TeamsDialog";
+import AmountLinesDialog from "@/components/payments/AmountLinesDialog";
+import MonthCalendar from "@/components/payments/MonthCalendar";
+import MonthList from "@/components/payments/MonthList";
+import PaymentDialog, { type DialogTarget } from "@/components/payments/PaymentDialog";
+import { EditPaymentDialog, EditRecurringDialog } from "@/components/payments/SeriesDialog";
+import SeriesList from "@/components/payments/SeriesList";
+import ErrorBanner from "@/components/ui/ErrorBanner";
+import PaidSummary from "@/components/ui/PaidSummary";
+import Pills from "@/components/ui/Pills";
+import Segmented from "@/components/ui/Segmented";
+import UndoToast from "@/components/ui/UndoToast";
+import { button, toolSize } from "@/components/ui/styles";
+import { formatMonthYear, shownCalendarDay } from "@/lib/calendar";
+import { toIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
-import { getOccurrencesForMonth, recurringOccurrenceForMonth, getCurrencySymbol } from "@/lib/payments";
+import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@/lib/mark-paid";
+import { parseMonthParam } from "@/lib/month-param";
+import { filterByTeam, summarizePaid } from "@/lib/month-view";
+import { occurrenceKey } from "@/lib/occurrences";
+import { getOccurrencesForMonth } from "@/lib/payments";
+import { buildPeople } from "@/lib/people";
+import { myColorFromTeams } from "@/lib/teams";
+import { fillTemplate } from "@/lib/word-game";
+import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
 
-type View = "monthly" | "all";
+const TOAST_MS = 6000;
 
 function LoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+    <div className="flex min-h-screen items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
     </div>
   );
 }
@@ -50,52 +52,91 @@ export default function DashboardPage() {
   );
 }
 
+type Open =
+  | { kind: "add" | "reports" | "teams" }
+  | { kind: "payment"; target: DialogTarget }
+  | { kind: "amounts" | "series"; occurrence: Occurrence };
+
 function Dashboard() {
   const { data: session, status } = useSession();
-  const { lang, setLang, t } = useLang();
+  const { lang, t } = useLang();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [recurrings, setRecurrings] = useState<RecurringPayment[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [activeView, setActiveView] = useState<View>("monthly");
-  const [activeFilter, setActiveFilter] = useState<string>("all");
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [headerMenu, setHeaderMenu] = useState<"nav" | "user" | null>(null);
-  const [showTeamsPanel, setShowTeamsPanel] = useState(false);
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState<Date | null>(null);
-  const [calendarDate, setCalendarDate] = useState(() => parseMonthParam(searchParams.get("month")) ?? new Date());
-  const [showDateRange, setShowDateRange] = useState(false);
-  const [myColor, setMyColor] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(() => {
+    const start = parseMonthParam(searchParams.get("month")) ?? new Date();
+    return { year: start.getFullYear(), month: start.getMonth() };
+  });
+  const { year, month } = cursor; // month is 0-indexed
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [view, setView] = useState<"list" | "calendar">("list"); // narrow screens only; wide ones show both
+  const [allSeries, setAllSeries] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [open, setOpen] = useState<Open | null>(null);
+  const [pickedColor, setPickedColor] = useState<string | null>(null);
+  const [busyKeys, setBusyKeys] = useState<string[]>([]);
+  const inFlight = useRef(new Set<string>());
+  const [toast, setToast] = useState<{ text: string; key: string; undo: MarkPaidPlan } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const me = session?.user as { id?: string; name?: string | null; email?: string | null } | undefined;
+  const meId = me?.id;
+  const meName = me?.name ?? null;
+  const meEmail = me?.email ?? "";
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/");
   }, [status, router]);
 
-  const fetchPayments = useCallback(async () => {
-    const url = "/api/payments?filter=all";
-    const res = await fetch(url);
-    if (res.ok) setPayments(await res.json());
+  const loadPayments = useCallback(async () => {
+    const lists = await Promise.all(
+      ["/api/payments?filter=all", "/api/recurring?filter=all"].map((url) =>
+        fetch(url)
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null)
+      )
+    );
+    const [nextPayments, nextRecurrings] = lists as [Payment[] | null, RecurringPayment[] | null];
+    if (nextPayments) setPayments(nextPayments);
+    if (nextRecurrings) setRecurrings(nextRecurrings);
+    setError(nextPayments && nextRecurrings ? null : t.loadFailed);
+    setReady(true);
+  }, [t.loadFailed]);
+
+  // Teams only tint and name the rows; a failure here must not hide the payments.
+  const loadTeams = useCallback(async () => {
+    const res = await fetch("/api/teams").catch(() => null);
+    if (res?.ok) setTeams(await res.json());
   }, []);
 
-  const fetchTeams = useCallback(async () => {
-    const res = await fetch("/api/teams");
-    if (res.ok) setTeams(await res.json());
-  }, []);
-
-  const fetchRecurrings = useCallback(async () => {
-    const res = await fetch("/api/recurring?filter=all");
-    if (res.ok) setRecurrings(await res.json());
-  }, []);
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fetches set state after their responses arrive, not during the effect
+    void loadPayments();
+    void loadTeams();
+  }, [status, loadPayments, loadTeams]);
 
   const applyEdit = useCallback((edit: ListEdit) => {
     if (edit.payments) setPayments(edit.payments);
     if (edit.recurrings) setRecurrings(edit.recurrings);
   }, []);
 
-  const togglePaid = useCallback(
-    async (o: Occurrence) => {
-      const plan = planMarkPaid(o);
+  const showToast = useCallback((next: typeof toast) => {
+    clearTimeout(toastTimer.current);
+    setToast(next);
+    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  // Resolves to whether the server took the change.
+  const runPlan = useCallback(
+    async (key: string, plan: MarkPaidPlan) => {
+      inFlight.current.add(key);
+      setBusyKeys([...inFlight.current]);
       applyEdit(plan.optimistic);
       const { url, method, body } = plan.request;
       const res = await fetch(url, {
@@ -103,416 +144,237 @@ function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }).catch(() => null);
-      if (res?.ok) {
-        applyEdit(plan.confirmed(await res.json().catch(() => null)));
-        return;
+      if (res?.ok) applyEdit(plan.confirmed(await res.json().catch(() => null)));
+      else {
+        applyEdit(plan.rollback);
+        // loadPayments() clears the error first, so report the failure after it.
+        await loadPayments();
+        setError(t.updateFailed);
       }
-      applyEdit(plan.rollback);
-      await Promise.all([fetchPayments(), fetchRecurrings()]).catch(() => undefined);
+      inFlight.current.delete(key);
+      setBusyKeys([...inFlight.current]);
+      return !!res?.ok;
     },
-    [applyEdit, fetchPayments, fetchRecurrings]
+    [applyEdit, loadPayments, t.updateFailed]
   );
 
-  useEffect(() => {
-    if (status === "authenticated") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the fetches set state after their responses arrive, not during the effect
-      fetchPayments();
-      fetchTeams();
-      fetchRecurrings();
-    }
-  }, [status, fetchPayments, fetchTeams, fetchRecurrings]);
+  const togglePaid = useCallback(
+    async (o: Occurrence) => {
+      const key = occurrenceKey(o);
+      if (inFlight.current.has(key)) return;
+      const undo = planUndoPaid(o, payments);
+      showToast(null);
+      // Undo is offered once the change is stored, so the two requests cannot cross.
+      if (await runPlan(key, planMarkPaid(o))) {
+        showToast({ key, undo, text: fillTemplate(o.isPaid ? t.toastUnpaid : t.toastPaid, { name: o.name }) });
+      }
+    },
+    [payments, runPlan, showToast, t.toastPaid, t.toastUnpaid]
+  );
 
-  // Load current user's saved color from teams data
-  useEffect(() => {
-    if (teams.length > 0 && session?.user) {
-      const uid = (session.user as { id?: string }).id;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- TeamPanel's onColorChanged also sets myColor, so it cannot be derived from teams alone
-      setMyColor(myColorFromTeams(teams, uid));
-    }
-  }, [teams, session]);
+  const myColor = pickedColor ?? myColorFromTeams(teams, meId);
+  const people = useMemo(() => {
+    const all = buildPeople(teams, meId ? { id: meId, name: meName, email: meEmail } : null);
+    if (meId && myColor) all[meId] = { ...all[meId], color: myColor };
+    return all;
+  }, [teams, meId, meName, meEmail, myColor]);
 
-  // Build a map of userId -> user info from session + team members (must be before early return)
-  const userMap = useMemo<UserMap>(() => {
-    const map: UserMap = {};
-    if (session?.user) {
-      const uid = (session.user as { id?: string }).id;
-      if (uid) map[uid] = {
-        name: session.user.name ?? null,
-        email: session.user.email!,
-        avatar_url: session.user.image ?? null,
-        color: myColor,
-      };
-    }
-    teams.forEach((team) => {
-      team.members?.forEach((m) => {
-        if (m.user) {
-          const isMe = m.user_id === (session?.user as { id?: string } | undefined)?.id;
-          map[m.user_id] = {
-            name: m.user.name,
-            email: m.user.email,
-            avatar_url: m.user.avatar_url,
-            color: isMe ? myColor : m.user.color ?? null,
-          };
-        }
-      });
+  // A team the user has left cannot stay the filter, or the month would look empty.
+  const activeFilter = filter === "personal" || teams.some((team) => team.id === filter) ? filter : "all";
+  const shownPayments = useMemo(() => filterByTeam(payments, activeFilter), [payments, activeFilter]);
+  const shownRecurrings = useMemo(() => filterByTeam(recurrings, activeFilter), [recurrings, activeFilter]);
+  const occurrences = useMemo(
+    () => getOccurrencesForMonth(shownPayments, shownRecurrings, year, month),
+    [shownPayments, shownRecurrings, year, month]
+  );
+  const close = useCallback(() => setOpen(null), []);
+
+  if (status === "loading" || status === "unauthenticated") return <LoadingScreen />;
+
+  const day = shownCalendarDay(selectedDay, year, month, new Date());
+  const shiftMonth = (delta: number) => {
+    setSelectedDay(null);
+    setCursor((c) => {
+      const next = new Date(c.year, c.month + delta, 1);
+      return { year: next.getFullYear(), month: next.getMonth() };
     });
-    return map;
-  }, [session, teams, myColor]);
+  };
+  const openPayment = (o: Occurrence) => {
+    const lines = occurrences.filter(
+      (x) => x.kind === o.kind && x.sourceId === o.sourceId && x.installmentIndex === o.installmentIndex && x.period === o.period
+    );
+    setOpen({ kind: "payment", target: { occurrence: o, lines, payment: payments.find((p) => p.id === o.sourceId) } });
+  };
+  const placeOf = (o: Occurrence) => {
+    const place = teams.find((team) => team.id === o.team_id)?.name ?? t.personal;
+    const owner = o.user_id === meId ? t.you : people[o.user_id]?.name;
+    return owner ? `${place}, ${owner}` : place;
+  };
+  const series = open?.kind === "series" ? open.occurrence.sourceId : null;
+  const seriesPayment = series ? payments.find((p) => p.id === series) : undefined;
+  const seriesRecurring = series ? recurrings.find((r) => r.id === series) : undefined;
+  const monthButton = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-700 transition hover:bg-gray-100";
 
-  if (status === "loading" || status === "unauthenticated") {
-    return <LoadingScreen />;
-  }
-
-  // Apply filter locally
-  const filteredPayments = payments.filter((p) => {
-    if (activeFilter === "all") return true;
-    if (activeFilter === "personal") return !p.team_id;
-    return p.team_id === activeFilter;
-  });
-
-  const filteredRecurrings = recurrings.filter((r) => {
-    if (activeFilter === "all") return true;
-    if (activeFilter === "personal") return !r.team_id;
-    return r.team_id === activeFilter;
-  });
-
-  // Monthly total: only payments due in the currently viewed calendar month
-  const calYear = calendarDate.getFullYear();
-  const calMonth = calendarDate.getMonth();
-  const currentMonthEntries = getOccurrencesForMonth(filteredPayments, filteredRecurrings, calYear, calMonth);
-  // Weekly total: payments due in the current real week (Mon–Sun)
-  const today = new Date();
-  const dayOfWeek = (today.getDay() + 6) % 7; // Monday = 0
-  const weekStart = new Date(today);
-  weekStart.setDate(today.getDate() - dayOfWeek);
-  weekStart.setHours(0, 0, 0, 0);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
-  weekEnd.setHours(23, 59, 59, 999);
-
-  const weekEntries = currentMonthEntries.filter((o) => {
-    const d = o.dueDate;
-    return d >= weekStart && d <= weekEnd && !o.isPaid;
-  });
-
-  function fmtStat(n: number) {
-    return n.toLocaleString(t.numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  }
-
-  // The stat cards count what is still owed, so paid occurrences are dropped before
-  // the shared per-currency sum. Whole numbers here, unlike the reports' 2 decimals.
-  function toCurrencyLines(entries: Occurrence[]): string[] {
-    const by = sumByCurrency(entries.filter((entry) => !entry.isPaid));
-    const items = Object.entries(by);
-    if (items.length === 0) return [`${getCurrencySymbol("TRY")}0`];
-    return items.map(([cur, amt]) => `${getCurrencySymbol(cur)}${fmtStat(amt)}`);
-  }
-
-  const monthlyLines = toCurrencyLines(currentMonthEntries);
-  const weeklyLines = toCurrencyLines(weekEntries);
-
-  const filters = [
-    { id: "all", label: t.all },
-    { id: "personal", label: t.personal },
-    ...teams.map((team) => ({ id: team.id, label: team.name })),
-  ];
+  const filters = (
+    <Pills
+      value={activeFilter}
+      options={[
+        { value: "all", label: t.all },
+        { value: "personal", label: t.personal },
+        ...teams.map((team) => ({ value: team.id, label: team.name })),
+      ]}
+      onChange={setFilter}
+    />
+  );
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Navbar */}
-      <header className="bg-surface border-b border-gray-100 sticky top-0 z-40">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
-          <AppNav active="dashboard" open={headerMenu === "nav"} onOpenChange={(open) => setHeaderMenu(open ? "nav" : null)} />
+    <div className="min-h-screen bg-gray-50 text-gray-900">
+      <SiteHeader active="dashboard" onTeams={() => setOpen({ kind: "teams" })} />
 
-          <div className="flex items-center gap-2">
-            <PushToggle />
-            {/* Language toggle */}
+      <main className="mx-auto flex max-w-[1120px] flex-col gap-5 px-4 pb-24 pt-4 sm:px-6 lg:gap-6 lg:pt-7">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          {allSeries ? (
             <button
-              onClick={() => setLang(lang === "en" ? "tr" : "en")}
-              className="px-2.5 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition"
+              type="button"
+              onClick={() => setAllSeries(false)}
+              className="-ml-2 flex h-11 items-center gap-1 rounded-xl pl-1 pr-3 text-[15px] font-medium text-gray-700 transition hover:bg-gray-100"
             >
-              {lang === "en" ? "🇹🇷 TR" : "🇬🇧 EN"}
+              <ChevronLeft className="h-5 w-5" />
+              {t.backToMonth}
             </button>
-
-            {/* Teams button */}
-            <button
-              onClick={() => setShowTeamsPanel(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition"
-            >
-              <Users className="w-4 h-4" />
-              <span className="hidden sm:block">{t.teams}</span>
-            </button>
-
-            {/* User menu */}
-            <div className="relative">
-              <button
-                onClick={() => setHeaderMenu((m) => (m === "user" ? null : "user"))}
-                className="flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900"
-              >
-                {session?.user?.image ? (
-                  <img src={session.user.image} alt="" className="w-7 h-7 rounded-full" />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 dark:text-blue-400 font-semibold text-xs">
-                    {session?.user?.name?.[0]?.toUpperCase() ?? "U"}
-                  </div>
-                )}
-                <span className="hidden sm:block truncate max-w-[120px]">
-                  {session?.user?.name ?? session?.user?.email}
-                </span>
-                <ChevronDown className="w-4 h-4 text-gray-400" />
+          ) : (
+            <div className="-ml-2.5 flex flex-1 items-center gap-1 lg:flex-none">
+              <button type="button" aria-label={t.previousMonth} onClick={() => shiftMonth(-1)} className={monthButton}>
+                <ChevronLeft className="h-6 w-6" />
               </button>
-
-              {headerMenu === "user" && (
-                <div className="absolute right-0 top-full mt-2 w-56 bg-surface rounded-xl shadow-lg border border-gray-100 py-1 z-50">
-                  <div className="px-3 py-2 border-b border-gray-100">
-                    <p className="text-xs font-medium text-gray-900 truncate">{session?.user?.name}</p>
-                    <p className="text-xs text-gray-400 truncate">{session?.user?.email}</p>
-                  </div>
-                  <ThemePicker />
-                  <PinMenuItem />
-                  <SignOutMenuItem />
-                </div>
-              )}
+              <h1 className="min-w-36 text-center text-lg font-semibold lg:min-w-44 lg:text-2xl">{formatMonthYear(year, month, lang)}</h1>
+              <button type="button" aria-label={t.nextMonth} onClick={() => shiftMonth(1)} className={monthButton}>
+                <ChevronRight className="h-6 w-6" />
+              </button>
             </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
-        {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-          <StatCard
-            label={t.activePayments}
-            lines={[(
-              filteredPayments.filter((p) => p.paid_installments < p.total_installments).length +
-              filteredRecurrings.filter((r) => recurringOccurrenceForMonth(r, new Date().getFullYear(), new Date().getMonth()) !== null).length
-            ).toString()]}
-            color="blue"
-          />
-          <StatCard
-            label={t.monthlyTotal}
-            lines={monthlyLines}
-            color="purple"
-          />
-          <StatCard
-            label={t.weeklyTotal}
-            lines={weeklyLines}
-            color="orange"
-            className="col-span-2 sm:col-span-1"
-          />
-        </div>
-
-        {/* Filter chips */}
-        <div className="flex items-center gap-2 mb-4 flex-wrap">
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setActiveFilter(f.id)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium transition border ${
-                activeFilter === f.id
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "bg-surface text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600 dark:hover:text-blue-300"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        {/* View toggle + Add button */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
-            {(
-              [
-                { id: "monthly", label: t.monthly, icon: <Calendar className="w-4 h-4" /> },
-                { id: "all", label: t.all, icon: <LayoutGrid className="w-4 h-4" /> },
-              ] as { id: View; label: string; icon: React.ReactNode }[]
-            ).map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setActiveView(v.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition ${
-                  activeView === v.id
-                    ? "bg-surface shadow-sm text-gray-900"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {v.icon}
-                {v.label}
+          )}
+          <div className="hidden flex-1 lg:block">{filters}</div>
+          <button
+            type="button"
+            aria-label={t.addPayment}
+            onClick={() => setOpen({ kind: "add" })}
+            className={`${button.primary} ml-auto h-11 w-11 text-[15px] lg:order-last lg:ml-0 lg:w-auto lg:px-4`}
+          >
+            <Plus className="h-5 w-5" />
+            <span className="hidden lg:inline">{t.addPayment}</span>
+          </button>
+          <div className="flex w-full gap-2.5 lg:w-auto">
+            {allSeries ? null : (
+              <button type="button" onClick={() => setAllSeries(true)} className={`${button.outline} ${toolSize} flex-1 lg:flex-none`}>
+                {t.allSeries}
               </button>
-            ))}
+            )}
+            <button type="button" onClick={() => setOpen({ kind: "reports" })} className={`${button.outline} ${toolSize} flex-1 lg:flex-none`}>
+              {t.tabReports}
+            </button>
           </div>
-
-          <button
-            onClick={() => setShowDateRange(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition"
-          >
-            <CalendarRange className="w-4 h-4" />
-            <span className="hidden sm:block">{t.dateRangeReport}</span>
-          </button>
-          <button
-            onClick={() => setShowPaymentForm(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            {t.addPayment}
-          </button>
         </div>
 
-        {/* Content */}
-        {activeView === "monthly" && (
-          <>
-            <CalendarView
-              payments={filteredPayments}
-              recurrings={filteredRecurrings}
-              userMap={userMap}
-              onUpdated={() => { fetchPayments(); fetchRecurrings(); }}
-              onTogglePaid={togglePaid}
-              onDaySelected={setSelectedCalendarDay}
-              onMonthChange={setCalendarDate}
-              initialDate={calendarDate}
-            />
-            <PayUntil payments={filteredPayments} recurrings={filteredRecurrings} />
-          </>
-        )}
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={() => void loadPayments()} /> : null}
 
-        {activeView === "all" && (
-          <div>
-            {filteredPayments.length === 0 && filteredRecurrings.length === 0 ? (
-              <div className="text-center py-16 text-gray-400">
-                <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">{t.noPayments}</p>
-                <p className="text-sm mt-1">{t.noPaymentsHint}</p>
+        {!ready ? null : allSeries ? (
+          <>
+            <h1 className="text-2xl font-semibold">{t.allSeries}</h1>
+            <div className="lg:hidden">{filters}</div>
+            <SeriesList
+              payments={shownPayments}
+              recurrings={shownRecurrings}
+              teams={teams}
+              people={people}
+              meId={meId}
+              onChanged={() => void loadPayments()}
+            />
+          </>
+        ) : (
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
+            <div className="flex min-w-0 flex-1 flex-col gap-5">
+              <PaidSummary label={t.remaining} summary={summarizePaid(occurrences)} />
+              <div className="flex items-start gap-3 lg:hidden">
+                <div className="flex-1">{filters}</div>
+                <Segmented
+                  label={t.menu}
+                  value={view}
+                  options={[
+                    { value: "list", name: t.viewList, content: <List className="h-5 w-5" /> },
+                    { value: "calendar", name: t.viewCalendar, content: <CalendarDays className="h-5 w-5" /> },
+                  ]}
+                  onChange={(next) => setView(next as typeof view)}
+                />
               </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredRecurrings.map((r) => {
-                  const currentUserId = (session?.user as { id?: string } | undefined)?.id;
-                  const isOwner = r.user_id === currentUserId;
-                  const isTeamAdmin = r.team_id
-                    ? teams.find((tm) => tm.id === r.team_id)?.members?.find((m) => m.user_id === currentUserId)?.role === "owner"
-                    : false;
-                  return (
-                    <RecurringCard
-                      key={r.id}
-                      recurring={r}
-                      userMap={userMap}
-                      canManage={isOwner || isTeamAdmin}
-                      onUpdated={fetchRecurrings}
-                      onDeleted={fetchRecurrings}
-                    />
-                  );
-                })}
-                {filteredPayments.map((p) => {
-                  const currentUserId = (session?.user as { id?: string } | undefined)?.id;
-                  const isOwner = p.user_id === currentUserId;
-                  const isTeamAdmin = p.team_id
-                    ? teams.find((tm) => tm.id === p.team_id)?.members?.find((m) => m.user_id === currentUserId)?.role === "owner"
-                    : false;
-                  return (
-                    <PaymentCard
-                      key={p.id}
-                      payment={p}
-                      userMap={userMap}
-                      canManage={isOwner || isTeamAdmin}
-                      onUpdated={fetchPayments}
-                      onDeleted={fetchPayments}
-                    />
-                  );
-                })}
+              <div className={view === "list" ? "" : "hidden lg:block"}>
+                <MonthList
+                  year={year}
+                  month={month}
+                  occurrences={occurrences}
+                  people={people}
+                  meId={meId}
+                  busyKeys={busyKeys}
+                  onTogglePaid={togglePaid}
+                  onOpen={openPayment}
+                />
               </div>
-            )}
+            </div>
+            <div className={`flex-col gap-5 lg:flex lg:w-80 lg:shrink-0 ${view === "calendar" ? "flex" : "hidden"}`}>
+              <MonthCalendar year={year} month={month} occurrences={occurrences} day={day} onSelectDay={setSelectedDay} onOpen={openPayment} />
+              <PayUntil payments={shownPayments} recurrings={shownRecurrings} />
+            </div>
           </div>
         )}
       </main>
 
-      {/* Payment form modal */}
-      {showPaymentForm && (
+      {toast ? (
+        <UndoToast
+          text={toast.text}
+          undoLabel={t.undo}
+          onUndo={() => {
+            showToast(null);
+            void runPlan(toast.key, toast.undo);
+          }}
+        />
+      ) : null}
+
+      {open?.kind === "add" ? (
         <PaymentForm
           teams={teams}
-          currentUserId={(session?.user as { id?: string } | undefined)?.id}
-          defaultTeamId={activeFilter !== "all" && activeFilter !== "personal" ? activeFilter : null}
-          defaultDate={selectedCalendarDay ? (() => {
-            const d = selectedCalendarDay;
-            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-          })() : null}
-          onClose={() => setShowPaymentForm(false)}
-          onCreated={() => { fetchPayments(); fetchRecurrings(); }}
+          currentUserId={meId}
+          defaultTeamId={activeFilter === "all" || activeFilter === "personal" ? "" : activeFilter}
+          defaultDate={toIsoDate(day)}
+          onClose={close}
+          onCreated={() => void loadPayments()}
         />
-      )}
-
-      {/* Teams panel modal */}
-      {showTeamsPanel && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 px-4">
-          <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-blue-500" />
-                {t.manageTeams}
-              </h2>
-              <button
-                onClick={() => setShowTeamsPanel(false)}
-                className="text-gray-400 hover:text-gray-600 text-xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-5">
-              <TeamPanel
-                teams={teams}
-                currentUserId={(session?.user as { id?: string } | undefined)?.id}
-                currentUserColor={myColor}
-                onCreated={() => { fetchTeams(); }}
-                onColorChanged={(color) => setMyColor(color)}
-              />
-            </div>
-          </div>
-          <div className="fixed inset-0 bg-black/30 -z-10" onClick={() => setShowTeamsPanel(false)} />
-        </div>
-      )}
-
-      {/* Date range report modal */}
-      {showDateRange && (
-        <DateRangeReport
-          payments={filteredPayments}
-          recurrings={filteredRecurrings}
-          userMap={userMap}
-          onClose={() => setShowDateRange(false)}
+      ) : null}
+      {open?.kind === "reports" ? <DateRangeReport payments={shownPayments} recurrings={shownRecurrings} onClose={close} /> : null}
+      {open?.kind === "teams" ? (
+        <TeamsDialog teams={teams} currentUserColor={myColor} onClose={close} onCreated={() => void loadTeams()} onColorChanged={setPickedColor} />
+      ) : null}
+      {open?.kind === "payment" ? (
+        <PaymentDialog
+          target={open.target}
+          place={placeOf(open.target.occurrence)}
+          toggling={busyKeys.length > 0}
+          onClose={close}
+          onTogglePaid={togglePaid}
+          onChanged={() => void loadPayments()}
+          onEditSeries={(occurrence) => setOpen({ kind: "series", occurrence })}
+          onMoreOptions={(occurrence) => setOpen({ kind: "amounts", occurrence })}
         />
-      )}
-
-      {/* Backdrop for user menu */}
-      {headerMenu === "user" && (
-        <div className="fixed inset-0 z-30" onClick={() => setHeaderMenu(null)} />
-      )}
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  lines,
-  color,
-  className = "",
-}: {
-  label: string;
-  lines: string[];
-  color: "blue" | "purple" | "orange";
-  className?: string;
-}) {
-  const colors = {
-    blue: "bg-blue-50 text-blue-700 dark:text-blue-400",
-    purple: "bg-purple-50 text-purple-700 dark:text-purple-400",
-    orange: "bg-orange-50 text-orange-700 dark:text-orange-400",
-  };
-  return (
-    <div className={`rounded-xl p-4 ${colors[color]} ${className}`}>
-      <p className="text-xs font-medium opacity-70 mb-1">{label}</p>
-      <div className={lines.length === 1 ? "text-2xl font-bold" : "font-bold space-y-0.5"}>
-        {lines.map((line, i) => (
-          <p key={i} className={lines.length === 1 ? "" : "text-xl"}>{line}</p>
-        ))}
-      </div>
+      ) : null}
+      {open?.kind === "amounts" ? (
+        <AmountLinesDialog
+          occurrence={open.occurrence}
+          payments={payments}
+          recurrings={recurrings}
+          onClose={close}
+          onSaved={() => void loadPayments()}
+        />
+      ) : null}
+      {seriesPayment ? <EditPaymentDialog payment={seriesPayment} onClose={close} onSaved={() => void loadPayments()} /> : null}
+      {seriesRecurring ? <EditRecurringDialog recurring={seriesRecurring} onClose={close} onSaved={() => void loadPayments()} /> : null}
     </div>
   );
 }

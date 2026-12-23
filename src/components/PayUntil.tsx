@@ -1,96 +1,51 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Payment, RecurringPayment } from "@/types";
-import { getCurrencySymbol } from "@/lib/payments";
-import { payUntilReport, startOfDay, endOfDay } from "@/lib/reports";
+import { card, smallInput } from "@/components/ui/styles";
+import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
-import { TrendingUp } from "lucide-react";
+import { formatMoney, formatMoneyTotals } from "@/lib/money";
+import { endOfDay, payUntilReport, startOfDay } from "@/lib/reports";
+import { fillTemplate } from "@/lib/word-game";
+import type { Payment, RecurringPayment } from "@/types";
 
-interface Props {
-  payments: Payment[];
-  recurrings?: RecurringPayment[];
-}
-
-function localDateStr(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function fmt(n: number, locale: string) {
-  return n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-export default function PayUntil({ payments, recurrings = [] }: Props) {
+export default function PayUntil({ payments, recurrings }: { payments: Payment[]; recurrings: RecurringPayment[] }) {
   const { t } = useLang();
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const defaultEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  const [endDate, setEndDate] = useState(localDateStr(defaultEnd));
-
-  const { occurrences: results, byCurrency } = useMemo(() => {
-    if (!endDate) return { occurrences: [], byCurrency: {} };
-    const [ey, em, ed] = endDate.split("-").map(Number);
-    return payUntilReport(payments, recurrings, startOfDay(new Date()), endOfDay(new Date(ey, em - 1, ed)));
-  }, [payments, recurrings, endDate]);
+  const [until, setUntil] = useState(() => {
+    const today = new Date();
+    return toIsoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+  });
+  const { occurrences, byCurrency } = useMemo(
+    () =>
+      until
+        ? payUntilReport(payments, recurrings, startOfDay(new Date()), endOfDay(fromIsoDate(until)))
+        : { occurrences: [], byCurrency: {} },
+    [payments, recurrings, until]
+  );
+  const missing = occurrences.filter((o) => o.amount == null).length;
+  const note =
+    occurrences.length === 0
+      ? t.payUntilEmpty
+      : fillTemplate(missing ? t.payUntilMissing : t.payUntilCount, { n: String(occurrences.length), m: String(missing) });
 
   return (
-    <div className="mt-4 bg-surface rounded-2xl border border-gray-100 shadow-sm p-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-purple-500" />
-          <span className="text-sm font-semibold text-gray-700">{t.payUntilTitle}</span>
-        </div>
+    <section className={`${card} space-y-3 p-[18px]`}>
+      <label className="flex flex-col gap-2 text-[15px] font-semibold text-gray-900">
+        {t.payUntilTitle}
         <input
           type="date"
-          value={endDate}
-          min={localDateStr(today)}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
+          value={until}
+          min={toIsoDate(new Date())}
+          onChange={(e) => setUntil(e.target.value)}
+          className={smallInput}
         />
+      </label>
+      <div className="space-y-0.5">
+        <p className="text-2xl font-bold tabular-nums text-gray-900">
+          {formatMoneyTotals(byCurrency, t.numberLocale) || formatMoney(0, "TRY", t.numberLocale)}
+        </p>
+        <p className="text-sm text-gray-600">{note}</p>
       </div>
-
-      {results.length > 0 ? (
-        <div className="mt-4">
-          {/* Totals per currency */}
-          <div className="flex flex-wrap gap-3 mb-4">
-            {Object.entries(byCurrency).map(([cur, amt]) => (
-              <div key={cur} className="bg-purple-50 rounded-xl px-4 py-2.5 flex-1 min-w-[110px]">
-                <p className="text-xs text-purple-500 font-medium mb-0.5">{cur}</p>
-                <p className="text-xl font-bold text-purple-700 dark:text-purple-400">
-                  {getCurrencySymbol(cur)}{fmt(amt, t.numberLocale)}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Payment breakdown */}
-          <div className="divide-y divide-gray-50">
-            {results.map((o, i) => (
-              <div
-                key={`${o.sourceId}-${i}`}
-                className="flex items-center justify-between py-2 text-sm"
-              >
-                <div className="flex-1 min-w-0 flex items-center gap-2">
-                  <span className="text-gray-800 font-medium truncate">{o.name}</span>
-                  <span className="text-gray-400 text-xs shrink-0">
-                    {o.dueDate.toLocaleDateString(t.numberLocale, { day: "numeric", month: "short" })}
-                  </span>
-                </div>
-                <span className="font-semibold text-gray-700 shrink-0 ml-3">
-                  {o.amount == null ? "—" : `${getCurrencySymbol(o.currency)}${fmt(o.amount, t.numberLocale)}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-gray-400 mt-3">{t.payUntilEmpty}</p>
-      )}
-    </div>
+    </section>
   );
 }

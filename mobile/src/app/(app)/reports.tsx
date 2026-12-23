@@ -77,7 +77,7 @@ export default function Reports() {
       <ScreenHeader title={t.tabReports} />
       <ScrollView
         className="flex-1 bg-gray-50"
-        contentContainerClassName="gap-4 p-4"
+        contentContainerClassName="gap-4 p-4 ios:pb-24"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
 
@@ -112,7 +112,7 @@ export default function Reports() {
           </View>
         </View>
 
-        <PaidSummary label={t.remainingInRange} summary={summarizePaid(occurrences)} showMissing />
+        <PaidSummary label={t.remainingInRange} summary={summarizePaid(occurrences)} />
 
         {occurrences.length === 0 ? (
           <Text className="py-6 text-center text-[15px] text-gray-600">{t.noPaymentsRange}</Text>

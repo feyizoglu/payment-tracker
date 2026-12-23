@@ -1,3 +1,4 @@
+import { formatMoney, formatMoneyTotals } from "./money";
 import { startOfDay, sumByCurrency, type CurrencyTotals } from "./reports";
 import type { Occurrence } from "./types";
 
@@ -91,5 +92,17 @@ export function summarizePaid(occurrences: Occurrence[]): PaidSummary {
     otherPaid,
     otherDue,
     missing: occurrences.filter((o) => o.amount == null).length,
+  };
+}
+
+// The headline as text. `otherLeft` stands apart because it is set smaller than `left`.
+export function paidSummaryText(summary: PaidSummary, locale: string) {
+  const withOther = (amount: number, others: CurrencyTotals) =>
+    [formatMoney(amount, summary.currency, locale), formatMoneyTotals(others, locale)].filter(Boolean).join(" + ");
+  return {
+    left: formatMoney(summary.left, summary.currency, locale),
+    otherLeft: formatMoneyTotals(summary.otherLeft, locale),
+    paid: withOther(summary.paid, summary.otherPaid),
+    due: withOther(summary.due, summary.otherDue),
   };
 }

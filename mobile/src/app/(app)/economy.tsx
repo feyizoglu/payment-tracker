@@ -133,7 +133,7 @@ function EconomyContent() {
       </ScreenHeader>
       <ScrollView
         className="flex-1 bg-gray-50"
-        contentContainerClassName="gap-4 p-4"
+        contentContainerClassName="gap-4 p-4 ios:pb-24"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
 

@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import { StreakDots } from "@/components/words/WordParts";
 import { useLang } from "@/lib/i18n";
 import { filterWords, isValidWord, normalizeWord, vocabErrorText, vocabProgress, vocabWordKey, type VocabFilter, type VocabWord } from "@/lib/vocab";
@@ -64,16 +64,16 @@ export default function WordsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader active="words" />
+      <SiteHeader active="words" />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">
         <h1 className="text-xl font-semibold text-gray-900">{t.wordsTitle}</h1>
         {loadFailed ? (
-          <div className="rounded-xl bg-surface p-4 text-sm text-gray-700">
+          <div className="rounded-[14px] border border-gray-200 bg-surface p-4 text-sm text-gray-700">
             {t.wordsLoadFailed}{" "}
             <button type="button" onClick={load} className="font-semibold text-emerald-700 dark:text-emerald-400">{t.wordsRetry}</button>
           </div>
         ) : null}
-        <div className="space-y-2 rounded-xl bg-surface p-4">
+        <div className="space-y-2 rounded-[14px] border border-gray-200 bg-surface p-4">
           <p className="text-sm text-gray-700">{fillTemplate(t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</p>
           <div className="h-2 overflow-hidden rounded-full bg-gray-100">
             <div className="h-full bg-emerald-600" style={{ width: `${progress.total ? (progress.learned / progress.total) * 100 : 0}%` }} />
@@ -83,7 +83,7 @@ export default function WordsPage() {
               {fillTemplate(t.wordsReview, { n: String(unlearned) })}
             </Link>
           ) : (
-            <span className="inline-block rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-400">{fillTemplate(t.wordsReview, { n: "0" })}</span>
+            <span className="inline-block rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-600">{fillTemplate(t.wordsReview, { n: "0" })}</span>
           )}
           <div>
             {raceReady ? (
@@ -91,37 +91,37 @@ export default function WordsPage() {
                 {t.wordRaceStart}
               </Link>
             ) : (
-              <span className="inline-block rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-400">{t.wordRaceStart}</span>
+              <span className="inline-block rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-600">{t.wordRaceStart}</span>
             )}
-            {words && !raceReady ? <p className="pt-1 text-xs text-gray-500">{t.wordRaceNeedWords}</p> : null}
+            {words && !raceReady ? <p className="pt-1 text-xs text-gray-600">{t.wordRaceNeedWords}</p> : null}
           </div>
         </div>
-        <form onSubmit={save} className="space-y-2 rounded-xl bg-surface p-4">
+        <form onSubmit={save} className="space-y-2 rounded-[14px] border border-gray-200 bg-surface p-4">
           <p className="text-sm font-semibold text-gray-900">{t.wordsAdd}</p>
-          <input value={word} onChange={(e) => setWord(e.target.value)} placeholder={t.wordsWordLabel} maxLength={60} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
-          <input value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t.wordsMeaningLabel} maxLength={200} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+          <input value={word} onChange={(e) => setWord(e.target.value)} placeholder={t.wordsWordLabel} maxLength={60} className="w-full h-12 rounded-xl border border-gray-400 bg-surface px-3.5 text-base" />
+          <input value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t.wordsMeaningLabel} maxLength={200} className="w-full h-12 rounded-xl border border-gray-400 bg-surface px-3.5 text-base" />
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <button type="submit" disabled={saving || !word.trim()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {saving ? t.wordsSaving : t.wordsSave}
           </button>
         </form>
         <div className="flex flex-wrap items-center gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.wordsSearch} className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.wordsSearch} className="flex-1 h-12 rounded-xl border border-gray-400 bg-surface px-3.5 text-base" />
           {filters.map(([f, label]) => (
-            <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-lg px-3 py-1.5 text-sm ${filter === f ? "bg-emerald-50 font-semibold text-emerald-700 dark:text-emerald-400" : "text-gray-500"}`}>
+            <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-lg px-3 py-1.5 text-sm ${filter === f ? "bg-emerald-50 font-semibold text-emerald-700 dark:text-emerald-400" : "text-gray-600"}`}>
               {label}
             </button>
           ))}
         </div>
-        {words && words.length === 0 ? <p className="text-sm text-gray-500">{t.wordsEmpty}</p> : null}
-        {words && words.length > 0 && shown.length === 0 ? <p className="text-sm text-gray-500">{t.wordsNoMatch}</p> : null}
-        <ul className="divide-y divide-gray-100 rounded-xl bg-surface">
+        {words && words.length === 0 ? <p className="text-sm text-gray-600">{t.wordsEmpty}</p> : null}
+        {words && words.length > 0 && shown.length === 0 ? <p className="text-sm text-gray-600">{t.wordsNoMatch}</p> : null}
+        <ul className="divide-y divide-gray-100 rounded-[14px] border border-gray-200 bg-surface">
           {shown.map((w) => (
             <li key={w.id}>
               <Link href={`/words/${w.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span>
                   <span className="font-semibold text-gray-900">{w.word}</span>
-                  {w.ipa ? <span className="ml-2 text-sm text-gray-500">{w.ipa}</span> : null}
+                  {w.ipa ? <span className="ml-2 text-sm text-gray-600">{w.ipa}</span> : null}
                   {w.meaning_tr ? <span className="block text-sm text-gray-700">{w.meaning_tr}</span> : null}
                 </span>
                 <StreakDots word={w} />

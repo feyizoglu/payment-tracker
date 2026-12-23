@@ -1,192 +1,88 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { X, CalendarRange, TrendingUp } from "lucide-react";
-import { Payment, RecurringPayment } from "@/types";
-import { getCurrencySymbol } from "@/lib/payments";
-import { rangeReport, formatCurrencyTotals, endOfDay } from "@/lib/reports";
-import { UserMap } from "@/components/CalendarView";
+import { useMemo, useState } from "react";
+import Modal from "@/components/ui/Modal";
+import PaidSummary from "@/components/ui/PaidSummary";
+import Pills from "@/components/ui/Pills";
+import { card, input, label } from "@/components/ui/styles";
+import { formatDayWithWeekday, formatMonthYear } from "@/lib/calendar";
+import { fromIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
+import { formatMoney, formatMoneyTotals } from "@/lib/money";
+import { summarizePaid } from "@/lib/month-view";
+import { groupOccurrencesByMonth, occurrenceKey, occurrenceTypeBadge } from "@/lib/occurrences";
+import { presetOf, presetRanges, type PresetId } from "@/lib/report-view";
+import { endOfDay, rangeReport, sumByCurrency } from "@/lib/reports";
+import type { Payment, RecurringPayment } from "@/types";
 
-interface Props {
+export default function DateRangeReport({
+  payments,
+  recurrings = [],
+  onClose,
+}: {
   payments: Payment[];
   recurrings?: RecurringPayment[];
-  userMap?: UserMap;
   onClose: () => void;
-}
-
-function localDateStr(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function fmt(n: number, locale: string): string {
-  return n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-const PALETTE = [
-  "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444",
-  "#10B981", "#EC4899", "#F97316", "#14B8A6",
-];
-function hashColor(userId: string): string {
-  let h = 0;
-  for (let i = 0; i < userId.length; i++) h = (Math.imul(31, h) + userId.charCodeAt(i)) | 0;
-  return PALETTE[Math.abs(h) % PALETTE.length];
-}
-
-function userColor(userId: string, userMap?: UserMap): string {
-  return userMap?.[userId]?.color ?? hashColor(userId);
-}
-
-export default function DateRangeReport({ payments, recurrings = [], userMap = {}, onClose }: Props) {
-  const { t } = useLang();
-
-  const today = new Date();
-  const [startDate, setStartDate] = useState(localDateStr(today));
-  const endDefault = new Date(today.getFullYear(), today.getMonth() + 1, today.getDate());
-  const [endDate, setEndDate] = useState(localDateStr(endDefault));
-
-  // Works on occurrences, so recurring reminders are included and a multi-currency
-  // override is counted under each of its currencies rather than only the first.
-  const report = useMemo(() => {
-    if (!startDate || !endDate) return { occurrences: [], due: {}, paid: {}, remaining: {} };
-    const [sy, sm, sd] = startDate.split("-").map(Number);
-    const [ey, em, ed] = endDate.split("-").map(Number);
-    return rangeReport(payments, recurrings, new Date(sy, sm - 1, sd), endOfDay(new Date(ey, em - 1, ed)));
-  }, [payments, recurrings, startDate, endDate]);
-
-  const results = report.occurrences;
-  const zero = `${getCurrencySymbol("TRY")}${fmt(0, t.numberLocale)}`;
-  const fmtDue = formatCurrencyTotals(report.due, t.numberLocale) || zero;
-  const fmtPaid = formatCurrencyTotals(report.paid, t.numberLocale) || zero;
-  const fmtUnpaid = formatCurrencyTotals(report.remaining, t.numberLocale) || zero;
+}) {
+  const { t, lang } = useLang();
+  const [range, setRange] = useState(() => presetRanges(new Date()).month);
+  const occurrences = useMemo(
+    () =>
+      // A cleared date field is a range still being typed.
+      range.start && range.end
+        ? rangeReport(payments, recurrings, fromIsoDate(range.start), endOfDay(fromIsoDate(range.end))).occurrences
+        : [],
+    [payments, recurrings, range]
+  );
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-surface rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100 shrink-0">
-          <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-            <CalendarRange className="w-5 h-5 text-blue-500" />
-            {t.dateRangeReport}
-          </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Date pickers */}
-        <div className="p-5 border-b border-gray-100 shrink-0">
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-gray-500 mb-1">{t.startDate}</label>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-gray-500 mb-1">{t.endDate}</label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Summary */}
-        {results.length > 0 && (
-          <div className="px-5 py-4 border-b border-gray-100 shrink-0 grid grid-cols-3 gap-3">
-            <div className="bg-blue-50 rounded-xl p-3 text-center">
-              <p className="text-xs text-blue-500 font-medium mb-1">{t.totalDue}</p>
-              <p className="text-base font-bold text-blue-700 dark:text-blue-400 break-all">{fmtDue}</p>
-            </div>
-            <div className="bg-green-50 rounded-xl p-3 text-center">
-              <p className="text-xs text-green-500 font-medium mb-1">{t.paid}</p>
-              <p className="text-base font-bold text-green-700 dark:text-green-400 break-all">{fmtPaid}</p>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-3 text-center">
-              <p className="text-xs text-orange-500 font-medium mb-1">{t.remaining}</p>
-              <p className="text-base font-bold text-orange-700 dark:text-orange-400 break-all">{fmtUnpaid}</p>
-            </div>
-          </div>
-        )}
-
-        {/* List */}
-        <div className="overflow-y-auto flex-1 p-5">
-          {results.length === 0 ? (
-            <div className="text-center py-12 text-gray-400">
-              <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="font-medium text-sm">{t.noPaymentsRange}</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {results.map((entry, i) => {
-                const color = userColor(entry.user_id, userMap);
-                const addedBy = userMap[entry.user_id];
-                return (
-                  <div
-                    key={`${entry.sourceId}-${entry.installmentIndex ?? entry.period}-${entry.currency}-${i}`}
-                    className={`flex items-center gap-3 p-3 rounded-xl border ${
-                      entry.isPaid ? "bg-green-50 border-green-100 opacity-60" : "bg-surface border-gray-100"
-                    }`}
-                    style={{ borderLeftWidth: 3, borderLeftColor: color }}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className={`font-medium text-sm ${entry.isPaid ? "line-through text-gray-400" : "text-gray-800"}`}>
-                          {entry.name}
-                        </span>
-                        {entry.isPaid && (
-                          <span className="text-[10px] bg-green-100 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded-full font-medium">
-                            {t.paid}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <p className="text-xs text-gray-400">
-                          {entry.dueDate.toLocaleDateString(t.numberLocale, { day: "numeric", month: "short" })}
-                          {entry.kind === "installment"
-                            ? ` · ${t.installmentOf} ${(entry.installmentIndex ?? 0) + 1}/${entry.totalInstallments}`
-                            : ` · ${t.recurringBadge}`}
-                        </p>
-                        {addedBy && (
-                          <>
-                            <span className="text-gray-200">·</span>
-                            {addedBy.avatar_url ? (
-                              <img src={addedBy.avatar_url} alt="" className="w-3.5 h-3.5 rounded-full" />
-                            ) : (
-                              <span
-                                className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold text-white"
-                                style={{ backgroundColor: color }}
-                              >
-                                {(addedBy.name ?? addedBy.email)[0].toUpperCase()}
-                              </span>
-                            )}
-                            <span className="text-xs text-gray-400 truncate max-w-[80px]">
-                              {addedBy.name ?? addedBy.email}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <span className={`text-sm font-semibold shrink-0 ${entry.isPaid ? "text-gray-400" : "text-gray-900"}`}>
-                      {entry.amount == null ? "—" : `${getCurrencySymbol(entry.currency)}${fmt(entry.amount, t.numberLocale)}`}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+    <Modal title={t.tabReports} wide onClose={onClose}>
+      <Pills
+        value={presetOf(range, new Date())}
+        options={[
+          { value: "month", label: t.presetMonth },
+          { value: "days", label: t.presetDays },
+          { value: "quarter", label: t.presetQuarter },
+        ]}
+        onChange={(next) => setRange(presetRanges(new Date())[next as PresetId])}
+      />
+      <div className="flex gap-2.5">
+        <label className={`${label} min-w-0 flex-1`}>
+          {t.startDate}
+          <input type="date" value={range.start} onChange={(e) => setRange((r) => ({ ...r, start: e.target.value }))} className={input} />
+        </label>
+        <label className={`${label} min-w-0 flex-1`}>
+          {t.endDate}
+          <input type="date" value={range.end} onChange={(e) => setRange((r) => ({ ...r, end: e.target.value }))} className={input} />
+        </label>
       </div>
-    </div>
+      <PaidSummary label={t.remainingInRange} summary={summarizePaid(occurrences)} />
+      {occurrences.length === 0 ? <p className="py-4 text-center text-base text-gray-600">{t.noPaymentsRange}</p> : null}
+      {groupOccurrencesByMonth(occurrences).map((group) => (
+        <section key={group.key} className={`${card} shrink-0`}>
+          <div className="flex items-baseline justify-between gap-3 px-4 pb-2.5 pt-3">
+            <h3 className="text-[15px] font-semibold text-gray-900">{formatMonthYear(group.year, group.month, lang)}</h3>
+            <span className="text-right text-[13px] tabular-nums text-gray-600">
+              {formatMoneyTotals(sumByCurrency(group.items), t.numberLocale)}
+            </span>
+          </div>
+          {group.items.map((o, i) => (
+            <div key={`${occurrenceKey(o)}-${i}`} className="flex items-center gap-3 border-t border-gray-100 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-base font-medium ${o.isPaid ? "text-gray-600" : "text-gray-900"}`}>{o.name}</p>
+                <p className="flex gap-2 text-[13px] text-gray-600">
+                  <span>{formatDayWithWeekday(o.dueDate, lang)}</span>
+                  <span>{occurrenceTypeBadge(o, t.everyMonth)}</span>
+                  {o.isPaid ? <span className="font-semibold text-done">{t.paidShort}</span> : null}
+                </p>
+              </div>
+              <span className={`shrink-0 tabular-nums ${o.amount == null ? "text-sm text-gray-600" : `text-base font-semibold ${o.isPaid ? "text-gray-600" : "text-gray-900"}`}`}>
+                {o.amount == null ? t.noAmountYet : formatMoney(o.amount, o.currency, t.numberLocale)}
+              </span>
+            </div>
+          ))}
+        </section>
+      ))}
+    </Modal>
   );
 }
