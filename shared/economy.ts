@@ -112,6 +112,11 @@ export function hashColor(id: string): string {
 // Manual gold entry: the user types today's prices in Turkish lira, which become
 // USD-per-unit rates like the API's. Blank or non-positive entries keep the existing
 // rate. Clearing goldError is what puts gold back into the totals.
+// Whether every typed price can be read. A blank one keeps the rate it had.
+export function goldPricesValid(tryPrices: Partial<Record<GoldType, string>>): boolean {
+  return Object.values(tryPrices).every((raw) => !raw?.trim() || parseAmount(raw) > 0);
+}
+
 export function manualGoldToRates(
   existing: ExchangeRates,
   tryPrices: Partial<Record<GoldType, string>>,

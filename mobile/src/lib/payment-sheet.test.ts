@@ -172,13 +172,26 @@ describe("PaymentSheet", () => {
 
   it("keeps the exact amount when only the date is changed", async () => {
     const third = { ...installment, amount: 12.345 };
-    await show({ occurrence: third, lines: [third], payment: loan });
+    const override = { id: "o-1", payment_id: "p-1", installment_index: 2, due_date: null, amount: 12.345, created_at: "" };
+    await show({ occurrence: third, lines: [third], payment: { ...loan, overrides: [override] } });
     await press("Edit this installment");
     await act(async () => state.date!.onChange("2026-04-02"));
     await press("Save");
     expect(state.api.put).toHaveBeenCalledWith(
       "/api/payments/p-1/override",
       expect.objectContaining({ due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 12.345 }] })
+    );
+  });
+
+  it("saves an uneven share rounded to cents when only the date is changed", async () => {
+    const uneven = { ...installment, amount: 1000 / 3 };
+    await show({ occurrence: uneven, lines: [uneven], payment: { ...loan, amount: 1000, total_installments: 3 } });
+    await press("Edit this installment");
+    await act(async () => state.date!.onChange("2026-04-02"));
+    await press("Save");
+    expect(state.api.put).toHaveBeenCalledWith(
+      "/api/payments/p-1/override",
+      expect.objectContaining({ amounts: [{ currency: "TRY", amount: 333.33 }] })
     );
   });
 
@@ -227,6 +240,20 @@ describe("PaymentSheet", () => {
     await press("Save");
     expect(state.api.put).not.toHaveBeenCalled();
     expect(state.texts).toContain("Amount must be greater than 0");
+  });
+
+  it("moves a month without an amount to another day", async () => {
+    await show({ occurrence: bill, lines: [bill] });
+    await act(async () => state.date!.onChange("2026-03-28"));
+    await press("Save");
+    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", due_date: "2026-03-28", amounts: [] });
+  });
+
+  it("marks a month without an amount paid", async () => {
+    await show({ occurrence: bill, lines: [bill] });
+    await press("Mark as paid");
+    expect(calls.onTogglePaid).toHaveBeenCalledWith(bill);
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
   });
 
   it("sends a payment in several currencies to the full form", async () => {

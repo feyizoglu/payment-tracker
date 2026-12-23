@@ -7,11 +7,12 @@ import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/PaidSummary";
 import { amountInput, button, dialogSize, input, label } from "@/components/ui/styles";
+import { quickEditAmounts } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
 import { useLang } from "@/lib/i18n";
-import { formatMoneyTotals, parseAmount } from "@/lib/money";
+import { formatMoneyTotals } from "@/lib/money";
 import { installmentOccurrences, isPureDayChange } from "@/lib/payments";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
@@ -94,16 +95,15 @@ export default function PaymentDialog({
 
   function save(e: FormEvent) {
     e.preventDefault();
-    // The field shows two decimals; left alone, the stored amount stays exact.
-    const value = o.amount != null && amount === initialAmount ? o.amount : parseAmount(amount);
-    if (!(value > 0)) return setError(t.amountPositive);
+    const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
+    if (!amounts) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({
       occurrence: o,
       reset: false,
       scope,
       date,
       initialDate,
-      amounts: [{ currency: o.currency, amount: value }],
+      amounts,
     });
     void send(url, "PUT", body);
   }
@@ -113,6 +113,19 @@ export default function PaymentDialog({
     onClose();
     action(o);
   };
+  const paidButton = (look: string) => (
+    <button
+      type="button"
+      disabled={toggling || busy}
+      onClick={() => {
+        onClose();
+        onTogglePaid(o);
+      }}
+      className={`${look} ${dialogSize} shrink-0`}
+    >
+      {o.isPaid ? t.markAsUnpaid : t.markAsPaid}
+    </button>
+  );
   const seriesRows = (
     <>
       <ActionRow
@@ -134,17 +147,7 @@ export default function PaymentDialog({
             {formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </p>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
-          <button
-            type="button"
-            disabled={toggling}
-            onClick={() => {
-              onClose();
-              onTogglePaid(o);
-            }}
-            className={`${button.primary} ${dialogSize} shrink-0`}
-          >
-            {o.isPaid ? t.markAsUnpaid : t.markAsPaid}
-          </button>
+          {paidButton(button.primary)}
           <div>
             {/* The short form holds one amount; an occurrence paid in several currencies needs the full one. */}
             <ActionRow
@@ -179,6 +182,7 @@ export default function PaymentDialog({
           <button type="submit" disabled={busy} className={`${button.primary} ${dialogSize}`}>
             {busy ? t.saving : t.save}
           </button>
+          {noAmount ? paidButton(button.outline) : null}
           <div>
             <ActionRow title={t.moreEditOptions} onClick={leave(onMoreOptions)} />
             {noAmount ? seriesRows : null}

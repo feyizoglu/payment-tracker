@@ -65,3 +65,24 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
   }
   return amounts;
 }
+
+// What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
+// alone is taken from the stored one. A month without an amount can still move to another day.
+// Returns null when the amount cannot be used.
+export function quickEditAmounts(params: {
+  occurrence: Occurrence;
+  payment?: Payment;
+  text: string;
+  initialText: string;
+  moved: boolean;
+}): CurrencyAmount[] | null {
+  const { occurrence, payment, text, initialText, moved } = params;
+  if (occurrence.amount == null && text.trim() === "") return moved ? [] : null;
+  if (occurrence.amount != null && text === initialText) {
+    return occurrence.kind === "installment"
+      ? installmentInitialAmounts(occurrence, payment ? [payment] : [])
+      : [{ currency: occurrence.currency, amount: occurrence.amount }];
+  }
+  const amount = parseAmount(text);
+  return amount > 0 ? [{ currency: occurrence.currency, amount }] : null;
+}

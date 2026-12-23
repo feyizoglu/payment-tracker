@@ -1,6 +1,7 @@
+import { quickEditAmounts } from "@ptracker/shared/amount-lines";
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
-import { formatMoneyTotals, parseAmount } from "@ptracker/shared/money";
+import { formatMoneyTotals } from "@ptracker/shared/money";
 import { installmentOccurrences } from "@ptracker/shared/payments";
 import { sumByCurrency } from "@ptracker/shared/reports";
 import type { Occurrence, Payment } from "@ptracker/shared/types";
@@ -113,9 +114,8 @@ function SheetBody({
   }
 
   function save() {
-    // The field shows two decimals; left alone, the stored amount stays exact.
-    const value = o.amount != null && amount === initialAmount ? o.amount : parseAmount(amount);
-    if (!(value > 0)) {
+    const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
+    if (!amounts) {
       setError(t.amountPositive);
       return;
     }
@@ -125,13 +125,25 @@ function SheetBody({
       scope,
       date,
       initialDate,
-      amounts: [{ currency: o.currency, amount: value }],
+      amounts,
     });
     void send(() => api.put(url, body));
   }
 
   // The short form holds one amount; an occurrence paid in several currencies needs the full one.
   const editOne = () => (lines.length > 1 ? leave(() => onMoreOptions(o)) : setStep("edit"));
+
+  const paidButton = (tone?: "outline") => (
+    <PrimaryButton
+      label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
+      tone={tone}
+      disabled={toggling || busy}
+      onPress={() => {
+        onClose();
+        onTogglePaid(o);
+      }}
+    />
+  );
 
   return (
     <>
@@ -153,14 +165,7 @@ function SheetBody({
             {formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </Text>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
-          <PrimaryButton
-            label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
-            disabled={toggling}
-            onPress={() => {
-              onClose();
-              onTogglePaid(o);
-            }}
-          />
+          {paidButton()}
           <View>
             <ActionRow title={recurring ? t.editThisMonth : t.editThisInstallment} hint={t.editThisHint} onPress={editOne} />
             <ActionRow
@@ -194,6 +199,7 @@ function SheetBody({
             />
           ) : null}
           <PrimaryButton label={busy ? t.saving : t.save} onPress={save} busy={busy} />
+          {o.amount == null ? paidButton("outline") : null}
           <View>
             <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o))} />
             {o.amount == null ? (

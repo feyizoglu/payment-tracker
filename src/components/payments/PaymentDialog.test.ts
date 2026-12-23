@@ -63,11 +63,22 @@ describe("PaymentDialog", () => {
   it("keeps the exact amount when only the date is changed", async () => {
     const fetch = stubFetch(() => ({}));
     const third = { ...installment, amount: 12.345 };
-    await open({ occurrence: third, lines: [third], payment: loan });
+    const override = { id: "o-1", payment_id: "p-1", installment_index: 2, due_date: null, amount: 12.345, created_at: "" };
+    await open({ occurrence: third, lines: [third], payment: { ...loan, overrides: [override] } });
     await click("Edit this installment");
     await type({ type: "date" }, "2026-04-02");
     await submit();
     expect(sent(fetch)?.body).toMatchObject({ due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 12.345 }] });
+  });
+
+  it("saves an uneven share rounded to cents when only the date is changed", async () => {
+    const fetch = stubFetch(() => ({}));
+    const uneven = { ...installment, amount: 1000 / 3 };
+    await open({ occurrence: uneven, lines: [uneven], payment: { ...loan, amount: 1000, total_installments: 3 } });
+    await click("Edit this installment");
+    await type({ type: "date" }, "2026-04-02");
+    await submit();
+    expect(sent(fetch)?.body).toMatchObject({ amounts: [{ currency: "TRY", amount: 333.33 }] });
   });
 
   it("asks about the later installments only for a day change", async () => {
@@ -87,6 +98,24 @@ describe("PaymentDialog", () => {
     await submit();
     expect(fetch).not.toHaveBeenCalled();
     expect(shows("Amount must be greater than 0")).toBe(true);
+  });
+
+  it("moves a month without an amount to another day", async () => {
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: bill, lines: [bill] });
+    await type({ type: "date" }, "2026-03-28");
+    await submit();
+    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/entry", method: "PUT", body: { period: "2026-03-01", due_date: "2026-03-28", amounts: [] } });
+  });
+
+  it("marks a month without an amount paid or unpaid", async () => {
+    await open({ occurrence: bill, lines: [bill] });
+    await click("Mark as paid");
+    expect(calls.onTogglePaid).toHaveBeenCalledWith(bill);
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
+    const paid = { ...bill, isPaid: true };
+    await open({ occurrence: paid, lines: [paid] });
+    expect(button("Mark as unpaid").props.disabled).toBe(false);
   });
 
   it("sends a payment in several currencies to the full form", async () => {

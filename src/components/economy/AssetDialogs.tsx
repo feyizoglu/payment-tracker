@@ -23,6 +23,7 @@ import {
   goldPricesInTRY,
   goldUnit,
   isGoldType,
+  goldPricesValid,
   manualGoldToRates,
 } from "@/lib/economy";
 import { useLang, type Translations } from "@/lib/i18n";
@@ -221,6 +222,7 @@ export function ManualGoldDialog({
   onApply: (updated: ExchangeRates) => void;
 }) {
   const { t } = useLang();
+  const [error, setError] = useState<string | null>(null);
   const usable = rates && rates.TRY > 0 ? rates : null;
   const [values, setValues] = useState<Partial<Record<GoldType, string>>>(() => {
     if (!usable) return {};
@@ -234,11 +236,13 @@ export function ManualGoldDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!goldPricesValid(values)) return setError(t.amountPositive);
             onApply(manualGoldToRates(usable, values, new Date().toISOString()));
             onClose();
           }}
           className="flex flex-col gap-4"
         >
+          {error ? <ErrorBanner message={error} /> : null}
           <p className="text-sm text-gray-600">{t.manualGoldDesc}</p>
           {GOLD_TYPES.map((g) => (
             <label key={g.value} className={label}>

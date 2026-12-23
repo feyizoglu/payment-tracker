@@ -4,7 +4,6 @@ import {
   getOccurrencesForMonth,
   getOccurrencesInRange,
   getInstallments,
-  getRemainingAmount,
   recurringOccurrencesInRange,
   installmentOccurrences,
   cleanCurrencyAmounts,
@@ -150,12 +149,6 @@ describe("getInstallments with overrides", () => {
     expect(getOccurrencesForMonth([p], [], 2026, 6).some((o) => o.installmentIndex === 1)).toBe(false);
     const sep = getOccurrencesForMonth([p], [], 2026, 8);
     expect(sep.some((o) => o.installmentIndex === 1 && o.overridden)).toBe(true);
-  });
-
-  it("getRemainingAmount sums effective amounts of unpaid installments", () => {
-    const p = makePayment({ amount: 1200, total_installments: 12, paid_installments: 0,
-      overrides: [{ id: "o1", payment_id: "p1", installment_index: 0, due_date: null, amount: 300, created_at: "" }] });
-    expect(getRemainingAmount(p)).toBe(300 + 100 * 11); // 1400
   });
 });
 

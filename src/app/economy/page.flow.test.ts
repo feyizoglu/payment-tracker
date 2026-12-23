@@ -143,6 +143,16 @@ describe("Economy", () => {
     expect(sent(fetch)).toMatchObject({ url: "/api/assets", method: "POST", body: { bank_name: "Vault", currency: "USD", amount: 12480.5 } });
   });
 
+  it("keeps the gold prices open when one cannot be read", async () => {
+    serve();
+    await render();
+    await click("Enter the gold price manually");
+    await type({ inputMode: "decimal" }, "6500 TL");
+    await submit();
+    expect(shows("Amount must be greater than 0")).toBe(true);
+    expect(shows("Enter Gold Prices")).toBe(true);
+  });
+
   it("turns typed gold prices into rates", async () => {
     serve();
     await render();

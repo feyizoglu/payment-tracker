@@ -11,9 +11,10 @@ import { button, card, dialogSize } from "@/components/ui/styles";
 import { formatDayMedium, formatMonthYear } from "@/lib/calendar";
 import { parseIsoMonth } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
-import { formatMoney } from "@/lib/money";
-import { getInstallments, getRemainingAmount, getTotalMonthly } from "@/lib/payments";
+import { formatMoney, formatMoneyTotals } from "@/lib/money";
+import { getInstallments, getTotalMonthly, installmentOccurrences } from "@/lib/payments";
 import type { People } from "@/lib/people";
+import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
 import { fillTemplate } from "@/lib/word-game";
 import type { Payment, RecurringPayment, Team } from "@/types";
@@ -46,6 +47,7 @@ function PaymentRow({
   meId,
   manage,
   onAsk,
+  onSaving,
   onChanged,
   onFailed,
 }: {
@@ -54,6 +56,7 @@ function PaymentRow({
   meId?: string;
   manage: boolean;
   onAsk: (pending: Pending) => void;
+  onSaving: () => void;
   onChanged: () => void;
   onFailed: (message: string) => void;
 }) {
@@ -62,8 +65,12 @@ function PaymentRow({
   const [busy, setBusy] = useState(false);
   const money = (amount: number, currency = payment.currency) => formatMoney(amount, currency ?? "TRY", t.numberLocale);
 
+  const unpaid = installmentOccurrences(payment).filter((o) => !o.isPaid);
+  const left = formatMoneyTotals(sumByCurrency(unpaid), t.numberLocale) || money(0);
+
   async function setPaid(count: number) {
     setBusy(true);
+    onSaving();
     const problem = await sendJson(`/api/payments/${payment.id}`, "PATCH", { paid_installments: count }, t.updateFailed);
     setBusy(false);
     if (problem) onFailed(problem);
@@ -85,7 +92,7 @@ function PaymentRow({
                 {payment.paid_installments}/{payment.total_installments} {t.paid}
               </span>
               <span className="font-semibold text-gray-900">
-                {money(getRemainingAmount(payment))} {t.left}
+                {left} {t.left}
               </span>
               <PersonTag people={people} userId={payment.user_id} meId={meId} you={t.you} />
             </div>
@@ -228,6 +235,7 @@ export default function SeriesList({
               meId={meId}
               manage={canManage(p, meId, teams)}
               onAsk={setPending}
+              onSaving={() => setError(null)}
               onChanged={onChanged}
               onFailed={failed}
             />

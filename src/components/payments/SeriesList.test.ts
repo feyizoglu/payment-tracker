@@ -59,6 +59,27 @@ describe("SeriesList", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("clears the reason once the next tick is saved", async () => {
+    let refuse = true;
+    stubFetch(() => (refuse ? new Refused({ error: "Forbidden" }) : {}));
+    await render();
+    await click("Loan: Number of Installments");
+    await click("15 Mar 2026: mark as paid");
+    expect(shows("Forbidden")).toBe(true);
+    refuse = false;
+    await click("15 Mar 2026: mark as paid");
+    expect(shows("Forbidden")).toBe(false);
+  });
+
+  it("shows what is left of a plan in each currency", async () => {
+    const override = {
+      id: "o-1", payment_id: "p-1", installment_index: 1, due_date: null, amount: null, created_at: "",
+      amounts: [{ currency: "USD", amount: 50 }],
+    };
+    await render({ payments: [{ ...loan, paid_installments: 1, overrides: [override] }] });
+    expect(shows("₺400.00 + $50.00 left")).toBe(true);
+  });
+
   it("edits a plan, but not below what is already paid", async () => {
     const fetch = stubFetch(() => ({}));
     await render();

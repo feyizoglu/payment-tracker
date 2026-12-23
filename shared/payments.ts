@@ -112,12 +112,6 @@ export function getTotalMonthly(payment: Payment): number {
   return payment.amount / payment.total_installments;
 }
 
-export function getRemainingAmount(payment: Payment): number {
-  return getInstallments(payment)
-    .filter((inst) => !inst.isPaid)
-    .reduce((sum, inst) => sum + inst.amount, 0);
-}
-
 // ── Recurring / unified occurrence layer ────────────────────────────────────
 
 function parseLocalDate(s: string): Date {
