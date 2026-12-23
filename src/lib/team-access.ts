@@ -1,0 +1,38 @@
+import type { supabaseAdmin } from "@/lib/supabase";
+
+type Db = ReturnType<typeof supabaseAdmin>;
+
+// The server reads with the service role, so these checks are all that keeps one team from another.
+// A read that fails counts as no membership.
+
+export async function teamIdsOf(db: Db, userId: string): Promise<string[]> {
+  const { data } = await db.from("team_members").select("team_id").eq("user_id", userId);
+  return (data ?? []).map((row: { team_id: string }) => row.team_id);
+}
+
+export type AddTarget = { userId: string } | { error: string; status: 400 | 403 };
+
+// Whose row a new payment, reminder or asset becomes: the caller's own, or, for a team owner,
+// another member's.
+export async function addTarget(
+  db: Db,
+  callerId: string,
+  body: { team_id?: string | null; target_user_id?: string | null }
+): Promise<AddTarget> {
+  const targetId = body.target_user_id || callerId;
+  if (!body.team_id) {
+    if (targetId === callerId) return { userId: callerId };
+    return { error: "team_id required when specifying target_user_id", status: 400 };
+  }
+  const { data } = await db
+    .from("team_members")
+    .select("user_id, role")
+    .eq("team_id", body.team_id)
+    .in("user_id", [callerId, targetId]);
+  const roleOf = (userId: string) => data?.find((row: { user_id: string; role: string }) => row.user_id === userId)?.role;
+  if (!roleOf(callerId)) return { error: "You are not in this team", status: 403 };
+  if (targetId === callerId) return { userId: callerId };
+  if (roleOf(callerId) !== "owner") return { error: "Only team owners can add for other members", status: 403 };
+  if (!roleOf(targetId)) return { error: "That person is not in this team", status: 403 };
+  return { userId: targetId };
+}

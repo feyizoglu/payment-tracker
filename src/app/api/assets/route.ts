@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { addTarget, teamIdsOf } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +15,7 @@ export async function GET(req: NextRequest) {
   const userId = user.id;
 
   // Get all teams this user is a member of
-  const { data: memberRows } = await db
-    .from("team_members")
-    .select("team_id")
-    .eq("user_id", userId);
-
-  const myTeamIds = (memberRows ?? []).map((r: { team_id: string }) => r.team_id);
+  const myTeamIds = await teamIdsOf(db, userId);
 
   let query = db
     .from("assets")
@@ -51,28 +47,13 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
-  // Admin can add on behalf of another team member
-  let targetUserId = userId;
-  if (body.target_user_id && body.target_user_id !== userId) {
-    if (!body.team_id) {
-      return NextResponse.json({ error: "team_id required when specifying target_user_id" }, { status: 400 });
-    }
-    const { data: membership } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", body.team_id)
-      .eq("user_id", userId)
-      .single();
-    if (membership?.role !== "owner") {
-      return NextResponse.json({ error: "Only team owners can add assets for other members" }, { status: 403 });
-    }
-    targetUserId = body.target_user_id;
-  }
+  const target = await addTarget(db, userId, body);
+  if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
   const { data, error } = await db
     .from("assets")
     .insert({
-      user_id: targetUserId,
+      user_id: target.userId,
       team_id: body.team_id || null,
       bank_name: body.bank_name,
       currency: body.currency,

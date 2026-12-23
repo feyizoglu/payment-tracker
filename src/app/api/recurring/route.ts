@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { addTarget, teamIdsOf } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
 
@@ -12,15 +13,15 @@ export async function GET(req: NextRequest) {
 
   const db = supabaseAdmin();
   const { searchParams } = new URL(req.url);
-  const teamId = searchParams.get("team_id");
   const filter = searchParams.get("filter");
+  const teamId = searchParams.get("team_id") || (filter !== "all" && filter !== "personal" ? filter : null);
   const userId = user.id;
 
-  const { data: memberRows } = await db
-    .from("team_members")
-    .select("team_id")
-    .eq("user_id", userId);
-  const myTeamIds = (memberRows ?? []).map((r: { team_id: string }) => r.team_id);
+  const myTeamIds = await teamIdsOf(db, userId);
+
+  if (teamId && !myTeamIds.includes(teamId)) {
+    return NextResponse.json({ error: "You are not in this team" }, { status: 403 });
+  }
 
   let query = db
     .from("recurring_payments")
@@ -31,8 +32,6 @@ export async function GET(req: NextRequest) {
     query = query.eq("team_id", teamId);
   } else if (filter === "personal") {
     query = query.eq("user_id", userId).is("team_id", null);
-  } else if (filter && filter !== "all") {
-    query = query.eq("team_id", filter);
   } else {
     if (myTeamIds.length > 0) {
       query = query.or(`user_id.eq.${userId},team_id.in.(${myTeamIds.join(",")})`);
@@ -57,22 +56,8 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
-  let targetUserId = userId;
-  if (body.target_user_id && body.target_user_id !== userId) {
-    if (!body.team_id) {
-      return NextResponse.json({ error: "team_id required when specifying target_user_id" }, { status: 400 });
-    }
-    const { data: membership } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", body.team_id)
-      .eq("user_id", userId)
-      .single();
-    if (membership?.role !== "owner") {
-      return NextResponse.json({ error: "Only team owners can add for other members" }, { status: 403 });
-    }
-    targetUserId = body.target_user_id;
-  }
+  const target = await addTarget(db, userId, body);
+  if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
   const [sy, sm, sd] = String(body.start_date).split("-").map(Number);
   const day_of_month = sd;
@@ -87,7 +72,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await db
     .from("recurring_payments")
     .insert({
-      user_id: targetUserId,
+      user_id: target.userId,
       team_id: body.team_id || null,
       name: body.name,
       currency: body.currency || "TRY",
