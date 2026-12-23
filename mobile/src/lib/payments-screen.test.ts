@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
     target: null | { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment };
     subtitle: string;
     toggling: boolean;
+    canManage: boolean;
     onClose: () => void;
     onChanged: () => void;
     onMoreOptions: (o: Occurrence) => void;
@@ -642,6 +643,26 @@ describe("Payments team filter and detail sheet", () => {
     expect(state.sheet!.subtitle).toBe("Ev, You");
     await act(async () => state.sheet!.onClose());
     expect(state.sheet!.target).toBeNull();
+  });
+
+  it("lets a team member manage their own payment but not a teammate's", async () => {
+    const theirs: Payment = { ...base, id: "p-3", name: "Theirs", user_id: "u2", team_id: "t-1" };
+    const shared = {
+      ...team,
+      members: [
+        { team_id: "t-1", user_id: "u1", role: "member" as const, joined_at: "" },
+        { team_id: "t-1", user_id: "u2", role: "owner" as const, joined_at: "" },
+      ],
+    };
+    const replies: Record<string, unknown[]> = { "/api/payments?filter=all": [mine, theirs], "/api/teams": [shared] };
+    Object.assign(state.auth.api, { get: async (url: string) => replies[url] ?? [] });
+    await render();
+    await act(async () => state.list!.onOpen(state.list!.occurrences.find((o) => o.name === "Theirs")!));
+    expect(state.sheet!.target?.payment?.id).toBe("p-3");
+    expect(state.sheet!.canManage).toBe(false);
+    await act(async () => state.list!.onOpen(state.list!.occurrences.find((o) => o.name === "Mine")!));
+    expect(state.sheet!.target?.payment?.id).toBe("p-1");
+    expect(state.sheet!.canManage).toBe(true);
   });
 
   it("sends the sheet's edits to the occurrence and series screens", async () => {
