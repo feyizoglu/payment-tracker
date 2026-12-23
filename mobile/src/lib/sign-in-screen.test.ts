@@ -75,7 +75,7 @@ async function renderAndPress(os: string) {
   await flush();
 }
 
-const errorText = () => state.texts.get("text-red-600");
+const errorText = () => state.texts.get("text-center text-sm text-red-700");
 
 beforeEach(() => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });

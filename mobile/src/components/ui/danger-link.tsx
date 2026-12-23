@@ -12,8 +12,8 @@ export function DangerLink({
   disabled?: boolean;
 }) {
   return (
-    <Pressable className={`py-2 ${disabled ? "opacity-50" : ""}`} disabled={disabled} onPress={onPress}>
-      <Text className="text-center text-sm font-medium text-red-600">{label}</Text>
+    <Pressable accessibilityRole="button" className={`min-h-11 justify-center ${disabled ? "opacity-50" : ""}`} disabled={disabled} onPress={onPress}>
+      <Text className="text-center text-base font-medium text-red-700">{label}</Text>
     </Pressable>
   );
 }

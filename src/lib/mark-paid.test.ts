@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planMarkPaid, withRecurringEntry, type ListEdit } from "./mark-paid";
+import { planMarkPaid, planUndoPaid, withRecurringEntry, type ListEdit } from "./mark-paid";
 import type { Occurrence, Payment, RecurringEntry, RecurringPayment } from "@/types";
 
 const payment = (over: Partial<Payment> = {}): Payment => ({
@@ -208,5 +208,30 @@ describe("planMarkPaid rollback", () => {
     const once = apply(plan.optimistic, [], [recurring([])]).recurrings;
     const twice = apply(plan.optimistic, [], once).recurrings;
     expect(apply(plan.rollback, [], twice).recurrings[0].entries).toEqual([]);
+  });
+});
+
+describe("planUndoPaid", () => {
+  it("restores the payment's own count, not the one before the ticked installment", () => {
+    const before = installment({ installmentIndex: 4 });
+    expect(planUndoPaid(before, [payment()]).request).toEqual({
+      url: "/api/payments/p-1",
+      method: "PATCH",
+      body: { paid_installments: 2 },
+    });
+  });
+
+  it("restores the count after an installment was unticked", () => {
+    const before = installment({ installmentIndex: 0, isPaid: true });
+    expect(planUndoPaid(before, [payment()]).request.body).toEqual({ paid_installments: 2 });
+  });
+
+  it("flips a recurring entry back", () => {
+    const before = installment({ kind: "recurring", sourceId: "r-1", installmentIndex: undefined, period: "2026-11-01" });
+    expect(planUndoPaid(before, []).request).toEqual({
+      url: "/api/recurring/r-1/entry",
+      method: "PUT",
+      body: { period: "2026-11-01", is_paid: false },
+    });
   });
 });

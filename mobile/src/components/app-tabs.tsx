@@ -12,11 +12,12 @@ export default function AppTabs() {
   return (
     <NativeTabs
       backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      indicatorColor={colors.tabIndicator}
+      iconColor={{ default: colors.tabIdle, selected: colors.tabActive }}
+      labelStyle={{ default: { color: colors.tabIdle }, selected: { color: colors.tabActive } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t.tabPayments}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="calendar" md="event" />
+        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_today" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="economy">
@@ -36,7 +37,7 @@ export default function AppTabs() {
 
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>{t.tabSettings}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />
+        <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

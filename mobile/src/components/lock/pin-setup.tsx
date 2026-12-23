@@ -33,7 +33,7 @@ export function PinSetup({ onDone }: { onDone: (pin: string) => Promise<void> })
     <View className="gap-3">
       <Field label={t.pinNew}>
         <TextInput
-          className={`${inputBoxClass} text-center tracking-widest`}
+          className={`${inputBoxClass} text-center text-base tracking-widest`}
           value={pin}
           onChangeText={(v) => setPin(digits(v))}
           keyboardType="number-pad"
@@ -43,7 +43,7 @@ export function PinSetup({ onDone }: { onDone: (pin: string) => Promise<void> })
       </Field>
       <Field label={t.pinRepeat}>
         <TextInput
-          className={`${inputBoxClass} text-center tracking-widest`}
+          className={`${inputBoxClass} text-center text-base tracking-widest`}
           value={repeat}
           onChangeText={(v) => setRepeat(digits(v))}
           keyboardType="number-pad"
@@ -51,7 +51,7 @@ export function PinSetup({ onDone }: { onDone: (pin: string) => Promise<void> })
           maxLength={6}
         />
       </Field>
-      {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+      {error ? <Text className="text-sm text-red-700">{error}</Text> : null}
       <PrimaryButton label={t.pinSave} onPress={submit} busy={busy} />
     </View>
   );

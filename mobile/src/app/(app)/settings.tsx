@@ -7,7 +7,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { PinSettings } from "@/components/lock/pin-settings";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { TextField } from "@/components/ui/text-field";
 import { TabScreen } from "@/components/tab-screen";
@@ -23,8 +25,8 @@ import {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View className="gap-3 rounded-xl border border-gray-100 bg-surface p-4">
-      <Text className="text-xs font-semibold uppercase text-gray-400">{title}</Text>
+    <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
+      <Text className="text-[15px] font-semibold text-gray-900">{title}</Text>
       {children}
     </View>
   );
@@ -157,19 +159,18 @@ export default function Settings() {
   }
 
   return (
-    <TabScreen className="bg-gray-50">
+    <TabScreen>
+      <ScreenHeader title={t.tabSettings} />
       <ScrollView
-        className="flex-1"
+        className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {error ? (
-          <View className="rounded-lg bg-red-50 p-3">
-            <Text className="text-red-700">{error}</Text>
-          </View>
+          <ErrorBanner message={error} />
         ) : null}
         {notice ? (
-          <View className="rounded-lg bg-green-50 p-3">
-            <Text className="text-green-700">{notice}</Text>
+          <View className="rounded-xl bg-green-50 px-4 py-3">
+            <Text className="text-sm text-green-700">{notice}</Text>
           </View>
         ) : null}
 
@@ -201,12 +202,12 @@ export default function Settings() {
         </Section>
 
         <Section title={t.myColor}>
-          <View className="flex-row flex-wrap gap-2">
+          <View className="flex-row flex-wrap gap-3">
             {COLOR_OPTIONS.map((option) => (
               <Pressable
                 key={option}
                 onPress={() => chooseColor(option)}
-                className={`h-8 w-8 rounded-full ${color === option ? "border-2 border-gray-900" : ""}`}
+                className={`h-9 w-9 rounded-full ${color === option ? "border-2 border-gray-900" : ""}`}
                 style={{ backgroundColor: option }}
               />
             ))}
@@ -227,15 +228,15 @@ export default function Settings() {
 
         <Section title={t.teams}>
           {teams.length === 0 ? (
-            <Text className="text-sm text-gray-400">{t.noTeams}</Text>
+            <Text className="text-[15px] text-gray-600">{t.noTeams}</Text>
           ) : (
             teams.map((team, index) => (
               // Separator between teams only. `first:` is a CSS pseudo-class — NativeWind
               // cannot evaluate document position in React Native, so it would be inert.
               <View
                 key={team.id}
-                className={`gap-2 ${index === 0 ? "" : "border-t border-gray-50 pt-3"}`}>
-                <Text className="font-medium text-gray-900">{team.name}</Text>
+                className={`gap-2 ${index === 0 ? "" : "border-t border-gray-200 pt-3"}`}>
+                <Text className="text-base font-medium text-gray-900">{team.name}</Text>
 
                 {(team.members ?? []).map((member) => (
                   <View key={member.user_id} className="flex-row items-center gap-2">
@@ -250,7 +251,7 @@ export default function Settings() {
                       {memberDisplayName(member.user, member.user_id)}
                     </Text>
                     {member.role === "owner" ? (
-                      <Text className="rounded-full bg-gray-100 px-2 text-[10px] text-gray-500">{t.owner}</Text>
+                      <Text className="rounded-full bg-gray-100 px-2 text-xs text-gray-600">{t.owner}</Text>
                     ) : null}
                   </View>
                 ))}
@@ -274,13 +275,13 @@ export default function Settings() {
                           />
                         </View>
                         <Pressable className="justify-center px-3" onPress={() => setInviteTeamId(null)}>
-                          <Text className="text-sm text-gray-500">{t.cancel}</Text>
+                          <Text className="text-base text-gray-700">{t.cancel}</Text>
                         </Pressable>
                       </View>
                     </View>
                   ) : (
-                    <Pressable onPress={() => setInviteTeamId(team.id)}>
-                      <Text className="text-sm text-brand">+ {t.inviteMember}</Text>
+                    <Pressable accessibilityRole="button" className="min-h-11 justify-center self-start" onPress={() => setInviteTeamId(team.id)}>
+                      <Text className="text-sm font-semibold text-blue-700">+ {t.inviteMember}</Text>
                     </Pressable>
                   )
                 ) : null}
@@ -289,8 +290,8 @@ export default function Settings() {
           )}
         </Section>
 
-        <Pressable onPress={signOut} className="rounded-xl border border-gray-100 bg-surface p-4">
-          <Text className="text-center text-red-600">{t.signOut}</Text>
+        <Pressable accessibilityRole="button" onPress={signOut} className="min-h-[52px] justify-center rounded-[14px] border border-gray-200 bg-surface p-4 active:opacity-60">
+          <Text className="text-center text-base font-medium text-red-700">{t.signOut}</Text>
         </Pressable>
       </ScrollView>
     </TabScreen>

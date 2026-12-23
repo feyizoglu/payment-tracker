@@ -60,15 +60,15 @@ export default function SignIn() {
 
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-surface p-6">
-      <Text className="text-2xl font-semibold text-gray-900">Payment Tracker</Text>
+      <Text className="text-2xl font-bold text-gray-900">PayTrack</Text>
       {busy ? (
         <ActivityIndicator />
       ) : (
-        <Pressable onPress={onPress} className="rounded-lg bg-brand px-6 py-3">
-          <Text className="font-medium text-brand-fg">{t.signIn}</Text>
+        <Pressable onPress={onPress} accessibilityRole="button" className="min-h-[52px] justify-center rounded-xl bg-brand px-6 active:opacity-80">
+          <Text className="text-base font-semibold text-brand-fg">{t.signIn}</Text>
         </Pressable>
       )}
-      {error ? <Text className="text-red-600">{error}</Text> : null}
+      {error ? <Text className="text-center text-sm text-red-700">{error}</Text> : null}
     </View>
   );
 }

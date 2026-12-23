@@ -83,31 +83,42 @@ export function withoutRecurringEntry(
   );
 }
 
+function planPaidCount(paymentId: string, paid: number): MarkPaidPlan {
+  // Captured on the first run of the optimistic updater (React may call it twice).
+  let previous: number | undefined;
+  return {
+    request: { url: `/api/payments/${paymentId}`, method: "PATCH", body: { paid_installments: paid } },
+    optimistic: {
+      payments: (p) => {
+        previous ??= p.find((x) => x.id === paymentId)?.paid_installments;
+        return withPaidInstallments(p, paymentId, paid);
+      },
+    },
+    rollback: {
+      payments: (p) => (previous === undefined ? p : withPaidInstallments(p, paymentId, previous)),
+    },
+    confirmed: (reply) => {
+      const row = reply as Partial<Payment> | null;
+      if (typeof row?.paid_installments !== "number") return {};
+      const stored = row.paid_installments;
+      return { payments: (p) => withPaidInstallments(p, paymentId, stored) };
+    },
+  };
+}
+
+// Takes back planMarkPaid(before). `before` is the occurrence as it was, `payments` the list as it
+// was: ticking a later installment also ticks the ones before it, so the old count has to come
+// from the payment, not from the occurrence.
+export function planUndoPaid(before: Occurrence, payments: Payment[]): MarkPaidPlan {
+  if (before.kind === "recurring") return planMarkPaid({ ...before, isPaid: !before.isPaid });
+  const index = before.installmentIndex ?? 0;
+  const count = payments.find((p) => p.id === before.sourceId)?.paid_installments ?? (before.isPaid ? index + 1 : index);
+  return planPaidCount(before.sourceId, count);
+}
+
 export function planMarkPaid(o: Occurrence): MarkPaidPlan {
   const request = markPaidRequest(o);
-  if (o.kind === "installment") {
-    const paid = request.body.paid_installments as number;
-    // Captured on the first run of the optimistic updater (React may call it twice).
-    let previous: number | undefined;
-    return {
-      request,
-      optimistic: {
-        payments: (p) => {
-          previous ??= p.find((x) => x.id === o.sourceId)?.paid_installments;
-          return withPaidInstallments(p, o.sourceId, paid);
-        },
-      },
-      rollback: {
-        payments: (p) => (previous === undefined ? p : withPaidInstallments(p, o.sourceId, previous)),
-      },
-      confirmed: (reply) => {
-        const row = reply as Partial<Payment> | null;
-        if (typeof row?.paid_installments !== "number") return {};
-        const stored = row.paid_installments;
-        return { payments: (p) => withPaidInstallments(p, o.sourceId, stored) };
-      },
-    };
-  }
+  if (o.kind === "installment") return planPaidCount(o.sourceId, request.body.paid_installments as number);
   const isPaid = !o.isPaid;
   const period = o.period!;
   let captured = false;

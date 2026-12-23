@@ -4,6 +4,8 @@ import {
   emptyPaymentForm,
   computedTotal,
   computedInstallment,
+  lastInstallmentMonth,
+  missingStep,
   validatePaymentForm,
   paymentFormToRequest,
   assignableMembers,
@@ -71,6 +73,41 @@ describe("validatePaymentForm", () => {
       totalInstallments: "",
     });
     expect(validatePaymentForm(recurring, messages)).toBeNull();
+  });
+});
+
+describe("missingStep", () => {
+  const labels = { needName: "name", needAmount: "amount", installmentsRange: "range" };
+
+  it("names the first thing the form waits for, then nothing", () => {
+    expect(missingStep({ ...valid, name: " ", totalAmount: "" }, labels)).toBe("name");
+    expect(missingStep({ ...valid, totalAmount: "" }, labels)).toBe("amount");
+    expect(missingStep({ ...valid, totalInstallments: "121" }, labels)).toBe("range");
+    expect(missingStep(valid, labels)).toBeNull();
+  });
+
+  it("waits only for a name on a recurring reminder", () => {
+    expect(missingStep({ ...valid, entryKind: "recurring", totalAmount: "", totalInstallments: "" }, labels)).toBeNull();
+  });
+});
+
+describe("lastInstallmentMonth", () => {
+  it("counts the first installment, over a year end", () => {
+    const state = { ...valid, startDate: "2026-12-22", totalInstallments: "6" };
+    expect(lastInstallmentMonth(state)).toEqual({ year: 2027, month: 4 });
+  });
+
+  it("is absent for a single payment or a reminder", () => {
+    expect(lastInstallmentMonth({ ...valid, totalInstallments: "1" })).toBeNull();
+    expect(lastInstallmentMonth({ ...valid, entryKind: "recurring" })).toBeNull();
+  });
+});
+
+describe("amounts typed the Turkish way", () => {
+  it("reads a comma as the decimal separator all the way to the request", () => {
+    const state = { ...valid, totalAmount: "12.480,50" };
+    expect(validatePaymentForm(state, messages)).toBeNull();
+    expect(paymentFormToRequest(state).body.amount).toBe(12480.5);
   });
 });
 

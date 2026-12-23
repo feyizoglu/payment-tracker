@@ -8,6 +8,7 @@ import { lookupWord } from "@ptracker/shared/word-lookup";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { TabScreen } from "@/components/tab-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { TextField } from "@/components/ui/text-field";
 import { AudioButton, SenseList, StreakDots } from "@/components/words/word-parts";
 import { ApiError } from "@/lib/api";
@@ -81,26 +82,21 @@ export default function WordCardScreen() {
 
   return (
     <TabScreen>
-      <View className="flex-row items-center gap-2 border-b border-gray-100 px-4 py-3">
-        <Pressable onPress={() => router.back()} className="pr-2" accessibilityLabel={t.wordsBack}>
-          <Text className="text-xl text-gray-600">‹</Text>
-        </Pressable>
-        <Text className="text-lg font-semibold text-gray-900">{t.wordsTitle}</Text>
-      </View>
-      <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScreenHeader title={t.wordsTitle} onBack={() => router.back()} backLabel={t.wordsBack} />
+      <ScrollView className="flex-1 bg-gray-50" contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
         {loadFailed ? (
           <Pressable onPress={() => void load()}>
             <Text className="text-sm text-gray-700">{t.wordsLoadFailed} <Text className="font-semibold text-emerald-700">{t.wordsRetry}</Text></Text>
           </Pressable>
         ) : null}
         {word ? (
-          <View className="gap-4 rounded-xl bg-surface p-5">
+          <View className="gap-4 rounded-[14px] border border-gray-200 bg-surface p-5">
             <View className="flex-row items-center gap-2">
               <Text className="text-2xl font-bold text-gray-900">{word.word}</Text>
               <AudioButton url={word.audio_url} />
               <View className="ml-auto"><StreakDots word={word} /></View>
             </View>
-            {word.ipa ? <Text className="text-gray-500">{word.ipa}</Text> : null}
+            {word.ipa ? <Text className="text-base text-gray-600">{word.ipa}</Text> : null}
             {editing ? (
               <View className="gap-2">
                 <TextField value={meaning} onChangeText={setMeaning} label={t.wordsMeaningLabel} maxLength={200} />
@@ -122,14 +118,14 @@ export default function WordCardScreen() {
                 </Text>
               </Pressable>
             )}
-            {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+            {error ? <Text className="text-sm text-red-700">{error}</Text> : null}
             <View className="flex-row gap-4 border-t border-gray-100 pt-3">
               {word.learned_at ? (
                 <Pressable onPress={() => void change({ unlearn: true })} disabled={busy}><Text className="text-sm text-gray-700">{t.wordsUnlearn}</Text></Pressable>
               ) : null}
-              <Pressable onPress={remove}><Text className="text-sm text-red-600">{t.wordsDelete}</Text></Pressable>
+              <Pressable onPress={remove}><Text className="text-sm text-red-700">{t.wordsDelete}</Text></Pressable>
             </View>
-            {word.lookup === "found" ? <Text className="text-xs text-gray-400">{t.wordsSource}</Text> : null}
+            {word.lookup === "found" ? <Text className="text-[13px] text-gray-600">{t.wordsSource}</Text> : null}
           </View>
         ) : null}
       </ScrollView>

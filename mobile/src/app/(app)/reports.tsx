@@ -1,36 +1,24 @@
 import { useLang } from "@ptracker/shared/i18n";
-import {
-  endOfDay,
-  formatCurrencyTotals,
-  payUntilReport,
-  rangeReport,
-  startOfDay,
-  type CurrencyTotals,
-} from "@ptracker/shared/reports";
+import { formatMoneyTotals } from "@ptracker/shared/money";
+import { summarizePaid } from "@ptracker/shared/month-view";
+import { endOfDay, rangeReport, sumByCurrency } from "@ptracker/shared/reports";
 import type { Payment, RecurringPayment } from "@ptracker/shared/types";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { ReportRow } from "@/components/report-row";
-import { DateField } from "@/components/ui/date-field";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { TabScreen } from "@/components/tab-screen";
+import { DateField } from "@/components/ui/date-field";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { PaidSummary } from "@/components/ui/paid-summary";
+import { Pills } from "@/components/ui/pills";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { useAuth } from "@/lib/auth-context";
-import { formatDayLong } from "@/lib/calendar";
+import { formatDayMedium, formatMonthYear } from "@/lib/calendar";
 import { fromIsoDate } from "@/lib/dates";
-import { occurrenceKey } from "@/lib/occurrences";
-import { defaultPayUntilDate, defaultRangeDates, type ReportKind } from "@/lib/report-view";
-
-function TotalCard({ label, totals, tone, locale }: { label: string; totals: CurrencyTotals; tone: string; locale: string }) {
-  const text = formatCurrencyTotals(totals, locale);
-  return (
-    <View className={`flex-1 gap-1 rounded-xl p-3 ${tone}`}>
-      <Text className="text-xs font-medium text-gray-500">{label}</Text>
-      <Text className="text-sm font-semibold text-gray-900">{text || "—"}</Text>
-    </View>
-  );
-}
+import { groupOccurrencesByMonth, occurrenceKey } from "@/lib/occurrences";
+import { presetOf, presetRanges, type PresetId } from "@/lib/report-view";
 
 export default function Reports() {
   const { t, lang } = useLang();
@@ -41,10 +29,7 @@ export default function Reports() {
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [kind, setKind] = useState<ReportKind>("range");
-  const [range, setRange] = useState(() => defaultRangeDates(new Date()));
-  const [payUntilEnd, setPayUntilEnd] = useState(() => defaultPayUntilDate(new Date()));
+  const [range, setRange] = useState(() => presetRanges(new Date()).month);
 
   const load = useCallback(async () => {
     setError(null);
@@ -74,14 +59,9 @@ export default function Reports() {
     setRefreshing(false);
   }, [load]);
 
-  const report = useMemo(
+  const { occurrences } = useMemo(
     () => rangeReport(payments, recurrings, fromIsoDate(range.start), endOfDay(fromIsoDate(range.end))),
     [payments, recurrings, range.start, range.end]
-  );
-
-  const upcoming = useMemo(
-    () => payUntilReport(payments, recurrings, startOfDay(new Date()), endOfDay(fromIsoDate(payUntilEnd))),
-    [payments, recurrings, payUntilEnd]
   );
 
   if (!ready) {
@@ -92,81 +72,65 @@ export default function Reports() {
     );
   }
 
-  const showing = kind === "range" ? report.occurrences : upcoming.occurrences;
-
   return (
     <TabScreen>
+      <ScreenHeader title={t.tabReports} />
       <ScrollView
+        className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {error ? (
-          <View className="rounded-lg bg-red-50 p-3">
-            <Text className="text-red-700">{error}</Text>
-            <Pressable onPress={load} className="mt-2">
-              <Text className="text-brand">{t.tryAgain}</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
 
-        <SegmentedToggle
-          value={kind}
+        <Pills
+          fill
+          value={presetOf(range, new Date())}
           options={[
-            { value: "range", label: t.dateRangeReport },
-            { value: "payUntil", label: t.payUntilTitle },
+            { value: "month", label: t.presetMonth },
+            { value: "days", label: t.presetDays },
+            { value: "quarter", label: t.presetQuarter },
           ]}
-          onChange={(next) => setKind(next as ReportKind)}
+          onChange={(next) => setRange(presetRanges(new Date())[next as PresetId])}
         />
 
-        {kind === "range" ? (
-          <>
+        {/* On iOS the calendar opens under its field and needs the full width. */}
+        <View className="gap-2.5 android:flex-row">
+          <View className="android:flex-1">
             <DateField
               label={t.startDate}
               value={range.start}
               onChange={(start) => setRange((prev) => ({ ...prev, start }))}
-              formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
+              formatValue={(value) => formatDayMedium(fromIsoDate(value), lang)}
             />
+          </View>
+          <View className="android:flex-1">
             <DateField
               label={t.endDate}
               value={range.end}
               onChange={(end) => setRange((prev) => ({ ...prev, end }))}
-              formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
+              formatValue={(value) => formatDayMedium(fromIsoDate(value), lang)}
             />
+          </View>
+        </View>
 
-            <View className="flex-row gap-2">
-              <TotalCard label={t.totalDue} totals={report.due} tone="bg-blue-50" locale={t.numberLocale} />
-              <TotalCard label={t.paid} totals={report.paid} tone="bg-green-50" locale={t.numberLocale} />
-              <TotalCard label={t.remaining} totals={report.remaining} tone="bg-amber-50" locale={t.numberLocale} />
-            </View>
-          </>
-        ) : (
-          <>
-            <DateField
-              label={t.endDate}
-              value={payUntilEnd}
-              onChange={setPayUntilEnd}
-              formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
-            />
-            <View className="flex-row gap-2">
-              <TotalCard label={t.remaining} totals={upcoming.byCurrency} tone="bg-purple-50" locale={t.numberLocale} />
-            </View>
-          </>
-        )}
+        <PaidSummary label={t.remainingInRange} summary={summarizePaid(occurrences)} showMissing />
 
-        {showing.length === 0 ? (
-          <Text className="p-6 text-center text-gray-500">
-            {kind === "range" ? t.noPaymentsRange : t.payUntilEmpty}
-          </Text>
-        ) : (
-          <View className="gap-2">
-            {showing.map((occurrence, index) => (
-              <ReportRow
-                key={`${occurrenceKey(occurrence)}-${index}`}
-                occurrence={occurrence}
-                paidLabel={t.paid}
-              />
+        {occurrences.length === 0 ? (
+          <Text className="py-6 text-center text-[15px] text-gray-600">{t.noPaymentsRange}</Text>
+        ) : null}
+        {groupOccurrencesByMonth(occurrences).map((group) => (
+          <View key={group.key} className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">
+            <View className="flex-row items-baseline justify-between gap-3 px-4 pb-2.5 pt-3">
+              <Text className="text-[15px] font-semibold text-gray-900">{formatMonthYear(group.year, group.month, lang)}</Text>
+              <Text className="shrink text-right text-[13px] text-gray-600">
+                {formatMoneyTotals(sumByCurrency(group.items), t.numberLocale)}
+              </Text>
+            </View>
+            {group.items.map((occurrence, index) => (
+              // Two amount lines in one currency share an occurrence key.
+              <ReportRow key={`${occurrenceKey(occurrence)}-${index}`} occurrence={occurrence} />
             ))}
           </View>
-        )}
+        ))}
       </ScrollView>
     </TabScreen>
   );

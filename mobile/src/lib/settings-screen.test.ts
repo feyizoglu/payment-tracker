@@ -46,6 +46,7 @@ vi.mock("@/components/ui/segmented-toggle", () => ({
     return null;
   },
 }));
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }));
 vi.mock("@/components/ui/text-field", () => ({ TextField: () => null }));
 

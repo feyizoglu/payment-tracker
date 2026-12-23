@@ -55,6 +55,7 @@ vi.mock("expo-router", async () => {
 });
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 vi.mock("@ptracker/shared/i18n", () => ({ localeFor: () => "en-US", useLang: () => ({ lang: "en", t: state.t }) }));
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => state.auth }));
 vi.mock("@/components/events/participants", () => ({ Participants: () => null }));
 vi.mock("@/components/events/settle-up", () => ({ SettleUp: () => null }));

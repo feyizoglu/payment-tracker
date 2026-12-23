@@ -1,20 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import type { Occurrence, Payment, RecurringPayment, Team } from "@ptracker/shared/types";
 import { useLang } from "@ptracker/shared/i18n";
 import { getOccurrencesForMonth } from "@ptracker/shared/payments";
 import { TabScreen } from "@/components/tab-screen";
 import { useAuth } from "@/lib/auth-context";
+import { shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
 import { occurrenceKey } from "@/lib/occurrences";
-import { planMarkPaid, type ListEdit } from "@ptracker/shared/mark-paid";
+import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
+import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
+import { fillTemplate } from "@ptracker/shared/word-game";
 import { buildPeople } from "@/lib/people";
 import { refreshWidget } from "@/lib/widget-refresh";
-import { MonthHeader, type PaymentsView } from "@/components/month-header";
+import { MonthHeader } from "@/components/month-header";
 import { MonthList } from "@/components/month-list";
+import { PaymentSheet, type SheetTarget } from "@/components/payment-sheet";
 import { PaymentsCalendar } from "@/components/payments-calendar";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { PaidSummary } from "@/components/ui/paid-summary";
+import { Pills } from "@/components/ui/pills";
+import { UndoToast } from "@/components/ui/undo-toast";
+import { ViewToggle, type PaymentsView } from "@/components/view-toggle";
+
+const TOAST_MS = 6000;
 
 export default function Payments() {
   const { t } = useLang();
@@ -32,6 +43,11 @@ export default function Payments() {
   const [view, setView] = useState<PaymentsView>("list");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
+  const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const [toast, setToast] = useState<{ text: string; key: string; undo: MarkPaidPlan } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   // Set by a tapped reminder notification ("yyyy-MM").
   const { month: monthParam, tap } = useLocalSearchParams<{ month?: string; tap?: string }>();
@@ -79,9 +95,11 @@ export default function Payments() {
 
   const people = useMemo(() => buildPeople(teams, user), [teams, user]);
 
+  // A team the user has left cannot stay the filter, or the month would look empty.
+  const activeFilter = filter === "personal" || teams.some((team) => team.id === filter) ? filter : "all";
   const occurrences = useMemo(
-    () => getOccurrencesForMonth(payments, recurrings, year, month),
-    [payments, recurrings, year, month]
+    () => filterByTeam(getOccurrencesForMonth(payments, recurrings, year, month), activeFilter),
+    [payments, recurrings, year, month, activeFilter]
   );
 
   const shiftMonth = useCallback((delta: number) => {
@@ -99,30 +117,67 @@ export default function Payments() {
     if (edit.recurrings) setRecurrings(edit.recurrings);
   }, []);
 
-  const onTogglePaid = useCallback(
-    async (o: Occurrence) => {
-      const key = occurrenceKey(o);
+  const showToast = useCallback((next: typeof toast) => {
+    clearTimeout(toastTimer.current);
+    setToast(next);
+    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  // Resolves to whether the server took the change.
+  const runPlan = useCallback(
+    async (key: string, plan: MarkPaidPlan) => {
       setBusyKey(key);
-      const plan = planMarkPaid(o);
       applyEdit(plan.optimistic);
       try {
         const req = plan.request;
         const reply = req.method === "PATCH" ? await api.patch(req.url, req.body) : await api.put(req.url, req.body);
         applyEdit(plan.confirmed(reply));
         refreshWidget();
+        return true;
       } catch (e) {
         applyEdit(plan.rollback);
         // load() clears the error first, so report the failure after it.
         await load();
         setError(e instanceof Error ? e.message : t.updateFailed);
+        return false;
       } finally {
         setBusyKey(null);
       }
     },
-    [api, load, applyEdit]
+    [api, load, applyEdit, t.updateFailed]
   );
 
-  const onEdit = useCallback((o: Occurrence) => {
+  const onTogglePaid = useCallback(
+    async (o: Occurrence) => {
+      const key = occurrenceKey(o);
+      const undo = planUndoPaid(o, payments);
+      showToast(null);
+      // Undo is offered once the change is stored, so the two requests cannot cross.
+      if (await runPlan(key, planMarkPaid(o))) {
+        showToast({ key, undo, text: fillTemplate(o.isPaid ? t.toastUnpaid : t.toastPaid, { name: o.name }) });
+      }
+    },
+    [payments, runPlan, showToast, t.toastPaid, t.toastUnpaid]
+  );
+
+  const onUndo = useCallback(() => {
+    if (!toast) return;
+    showToast(null);
+    void runPlan(toast.key, toast.undo);
+  }, [toast, runPlan, showToast]);
+
+  const onOpen = useCallback(
+    (o: Occurrence) => {
+      const lines = occurrences.filter(
+        (x) => x.kind === o.kind && x.sourceId === o.sourceId && x.installmentIndex === o.installmentIndex && x.period === o.period
+      );
+      setSheet({ occurrence: o, lines, payment: payments.find((p) => p.id === o.sourceId) });
+    },
+    [occurrences, payments]
+  );
+  const closeSheet = useCallback(() => setSheet(null), []);
+
+  const onMoreOptions = useCallback((o: Occurrence) => {
     router.push(occurrenceEditRoute(o, toIsoDate(o.dueDate)));
   }, []);
 
@@ -130,13 +185,19 @@ export default function Payments() {
     router.push(seriesEditRoute(o));
   }, []);
 
-  // A new payment defaults to the day the user has selected in the calendar.
+  const sheetSubtitle = useMemo(() => {
+    if (!sheet) return "";
+    const { team_id, user_id } = sheet.occurrence;
+    const place = teams.find((team) => team.id === team_id)?.name ?? t.personal;
+    const owner = user_id === user?.id ? t.you : people[user_id]?.name;
+    return owner ? `${place}, ${owner}` : place;
+  }, [sheet, teams, people, user?.id, t.personal, t.you]);
+
+  // A new payment defaults to the day the calendar shows as chosen, tapped or not.
   const onAdd = useCallback(() => {
-    router.push({
-      pathname: "/payment-form",
-      params: selectedDay ? { date: toIsoDate(selectedDay) } : {},
-    });
-  }, [selectedDay]);
+    const day = view === "calendar" ? shownCalendarDay(selectedDay, year, month, new Date()) : selectedDay;
+    router.push({ pathname: "/payment-form", params: day ? { date: toIsoDate(day) } : {} });
+  }, [selectedDay, view, year, month]);
 
   if (!ready) {
     return (
@@ -151,30 +212,44 @@ export default function Payments() {
       <MonthHeader
         year={year}
         month={month}
-        view={view}
         onPrev={() => shiftMonth(-1)}
         onNext={() => shiftMonth(1)}
-        onToggleView={setView}
+        onAdd={onAdd}
         onOpenGames={() => router.push("/games")}
         onOpenWords={() => router.push("/words")}
       />
-      {error ? (
-        <View className="bg-red-50 p-4">
-          <Text className="text-red-700">{error}</Text>
-          <Pressable onPress={load} className="mt-2">
-            <Text className="text-brand">{t.tryAgain}</Text>
-          </Pressable>
+      <ScrollView
+        className="flex-1 bg-gray-50"
+        contentContainerClassName="gap-4 p-4 pb-24"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
+        <PaidSummary label={t.remaining} summary={summarizePaid(occurrences)} />
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1">
+            {teams.length > 0 ? (
+              <Pills
+                value={activeFilter}
+                options={[
+                  { value: "all", label: t.all },
+                  { value: "personal", label: t.personal },
+                  ...teams.map((team) => ({ value: team.id, label: team.name })),
+                ]}
+                onChange={setFilter}
+              />
+            ) : null}
+          </View>
+          <ViewToggle view={view} onChange={setView} />
         </View>
-      ) : null}
-      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {view === "list" ? (
           <MonthList
+            year={year}
+            month={month}
             occurrences={occurrences}
             people={people}
+            meId={user?.id}
             busyKey={busyKey}
             onTogglePaid={onTogglePaid}
-            onEdit={onEdit}
-            onEditSeries={onEditSeries}
+            onOpen={onOpen}
           />
         ) : (
           <PaymentsCalendar
@@ -182,20 +257,25 @@ export default function Payments() {
             month={month}
             occurrences={occurrences}
             people={people}
+            meId={user?.id}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             busyKey={busyKey}
             onTogglePaid={onTogglePaid}
-            onEdit={onEdit}
-            onEditSeries={onEditSeries}
+            onOpen={onOpen}
           />
         )}
       </ScrollView>
-      <Pressable
-        onPress={onAdd}
-        className="absolute bottom-20 right-5 h-14 w-14 items-center justify-center rounded-full bg-brand shadow-lg">
-        <Text className="text-2xl leading-7 text-brand-fg">+</Text>
-      </Pressable>
+      {toast ? <UndoToast text={toast.text} undoLabel={t.undo} onUndo={onUndo} /> : null}
+      <PaymentSheet
+        target={sheet}
+        subtitle={sheetSubtitle}
+        onClose={closeSheet}
+        onTogglePaid={onTogglePaid}
+        onChanged={load}
+        onEditSeries={onEditSeries}
+        onMoreOptions={onMoreOptions}
+      />
     </TabScreen>
   );
 }

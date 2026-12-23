@@ -93,15 +93,15 @@ export function Participants({
   }
 
   return (
-    <View className="gap-3 rounded-xl border border-gray-100 bg-surface p-3">
-      <Text className="font-semibold text-gray-900">{t.participants}</Text>
+    <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
+      <Text className="text-[15px] font-semibold text-gray-900">{t.participants}</Text>
       <View className="flex-row flex-wrap gap-2">
         {event.participants.map((p) => (
           <View key={p.id} className="flex-row items-center gap-1 rounded-full bg-gray-100 py-1 pl-3 pr-2">
             <Text className="text-sm text-gray-900">{participantLabel(p)}</Text>
             {editable && canRemoveParticipant(event, p, user?.id) ? (
               <Pressable disabled={busy} onPress={() => remove(p.id, p.user_id === user?.id)} className={`px-1 ${busy ? "opacity-50" : ""}`}>
-                <Text className="text-gray-400">✕</Text>
+                <Text className="text-base text-gray-600">✕</Text>
               </Pressable>
             ) : null}
           </View>
@@ -152,7 +152,7 @@ export function Participants({
         </View>
       ) : null}
 
-      {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+      {error ? <Text className="text-sm text-red-700">{error}</Text> : null}
     </View>
   );
 }

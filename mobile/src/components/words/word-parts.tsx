@@ -19,11 +19,11 @@ export function SenseList({ senses }: { senses: readonly VocabSense[] }) {
     <View className="gap-3">
       {senseGroups(senses).map((g) => (
         <View key={g.pos} className="gap-1">
-          <Text className="text-xs font-semibold uppercase text-gray-500">{g.pos}</Text>
+          <Text className="text-xs font-semibold uppercase text-gray-600">{g.pos}</Text>
           {g.senses.map((s, i) => (
             <View key={i}>
               <Text className="text-sm text-gray-900">{i + 1}. {s.definition}</Text>
-              {s.example ? <Text className="text-sm italic text-gray-500">“{s.example}”</Text> : null}
+              {s.example ? <Text className="text-sm italic text-gray-600">“{s.example}”</Text> : null}
             </View>
           ))}
         </View>

@@ -15,6 +15,12 @@ export function buildCalendarWeeks(year: number, month: number): Date[][] {
   return weeks;
 }
 
+// The day the calendar shows as chosen: the tapped one, else today, or the 1st of another month.
+export function shownCalendarDay(selected: Date | null, year: number, month: number, today: Date): Date {
+  if (selected) return selected;
+  return today.getFullYear() === year && today.getMonth() === month ? today : new Date(year, month, 1);
+}
+
 // Month and day labels follow the selected language. date-fns owns the names, rather
 // than hand-rolled arrays, so the two languages cannot drift apart or miss a case.
 function localeOf(lang: Lang) {
@@ -28,6 +34,21 @@ export function formatMonthYear(year: number, month: number, lang: Lang): string
 
 export function formatDayShort(date: Date, lang: Lang): string {
   return format(date, "d LLL", { locale: localeOf(lang) });
+}
+
+// "24 Ara Per"
+export function formatDayWithWeekday(date: Date, lang: Lang): string {
+  return format(date, "d LLL EEE", { locale: localeOf(lang) });
+}
+
+// "22 Ara 2026", for the two date fields that share a row
+export function formatDayMedium(date: Date, lang: Lang): string {
+  return format(date, "d LLL yyyy", { locale: localeOf(lang) });
+}
+
+// "22 Aralık"
+export function formatDayMonth(date: Date, lang: Lang): string {
+  return format(date, "d LLLL", { locale: localeOf(lang) });
 }
 
 // Full month name on its own, for the month picker's option list. month is 0-indexed.

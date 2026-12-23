@@ -32,8 +32,8 @@ vi.mock("react-native", async () => {
   };
   return {
     ActivityIndicator: () => null,
-    Pressable: ({ children, onPress }: { children?: unknown; onPress: () => void }) => {
-      state.pressables.push({ label: label(children), onPress });
+    Pressable: ({ children, onPress, accessibilityLabel }: { children?: unknown; onPress: () => void; accessibilityLabel?: string }) => {
+      state.pressables.push({ label: accessibilityLabel ?? label(children), onPress });
       return null;
     },
     RefreshControl: () => null,
@@ -60,6 +60,7 @@ vi.mock("@/components/lock/economy-gate", async () => {
     },
   };
 });
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
 vi.mock("@/components/tab-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -131,14 +132,14 @@ describe("Economy modal routes", () => {
 
   it("opens the asset form from the + button", async () => {
     await mount();
-    press("+");
+    press("addAsset");
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith("/asset-form");
   });
 
   it("opens the manual gold entry", async () => {
     await mount();
-    press("enterGoldManually");
+    press("enterGoldPrice");
     expect(router.push).toHaveBeenCalledWith("/manual-gold");
   });
 

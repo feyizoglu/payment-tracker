@@ -9,6 +9,8 @@ import { formatMinor, participantLabel } from "@ptracker/shared/split";
 import { Participants } from "@/components/events/participants";
 import { SettleUp } from "@/components/events/settle-up";
 import { DangerLink } from "@/components/ui/danger-link";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { fromIsoDate } from "@/lib/dates";
@@ -120,17 +122,11 @@ export default function EventScreen() {
   }
 
   const header = (
-    <View className="flex-row items-center gap-3 border-b border-gray-100 px-4 py-3">
-      <Pressable onPress={() => router.back()}>
-        <Text className="text-sm text-gray-500">← {t.back}</Text>
-      </Pressable>
-      <Text className="flex-1 text-base font-semibold text-gray-900" numberOfLines={1}>
-        {detail?.name ?? t.events}
-      </Text>
+    <ScreenHeader title={detail?.name ?? t.events} onBack={() => router.back()} backLabel={t.back}>
       {detail && !isOpen ? (
-        <Text className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">{t.closed}</Text>
+        <Text className="mr-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{t.closed}</Text>
       ) : null}
-    </View>
+    </ScreenHeader>
   );
 
   return (
@@ -142,25 +138,23 @@ export default function EventScreen() {
         </View>
       ) : state.kind === "notFound" ? (
         <View className="flex-1 items-center justify-center gap-3 p-4">
-          <Text className="text-sm text-gray-500">{t.eventNotFound}</Text>
+          <Text className="text-sm text-gray-600">{t.eventNotFound}</Text>
           <Pressable onPress={() => router.back()}>
-            <Text className="text-brand">{t.back}</Text>
+            <Text className="text-base font-semibold text-blue-700">{t.back}</Text>
           </Pressable>
         </View>
       ) : state.kind === "error" ? (
-        <View className="m-4 rounded-lg bg-red-50 p-4">
-          <Text className="text-red-700">{state.message}</Text>
-          <Pressable onPress={load} className="mt-2">
-            <Text className="text-brand">{t.tryAgain}</Text>
-          </Pressable>
+        <View className="flex-1 bg-gray-50 p-4">
+          <ErrorBanner message={state.message} retryLabel={t.tryAgain} onRetry={load} />
         </View>
       ) : (
         <ScrollView
+          className="flex-1 bg-gray-50"
           contentContainerClassName="gap-4 p-4 pb-12"
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
           {state.detail.event_date ? (
-            <Text className="text-sm text-gray-400">
+            <Text className="text-sm text-gray-600">
               {fromIsoDate(state.detail.event_date).toLocaleDateString(locale)}
             </Text>
           ) : null}
@@ -170,29 +164,29 @@ export default function EventScreen() {
               <Pressable
                 disabled={busy}
                 onPress={() => setStatus(isOpen ? "closed" : "open")}
-                className={`rounded-lg border border-gray-200 px-3 py-2 ${busy ? "opacity-50" : ""}`}>
+                className={`min-h-11 justify-center rounded-xl border border-gray-300 px-3.5 py-2 ${busy ? "opacity-50" : ""}`}>
                 <Text className="text-sm font-medium text-gray-700">{isOpen ? t.closeEvent : t.reopenEvent}</Text>
               </Pressable>
               <DangerLink label={t.deleteEvent} onPress={confirmDeleteEvent} disabled={busy} />
             </View>
           ) : null}
 
-          {actionError ? <Text className="text-sm text-red-600">{actionError}</Text> : null}
+          {actionError ? <Text className="text-sm text-red-700">{actionError}</Text> : null}
 
           <Participants event={state.detail} editable={isOpen} onChanged={load} />
 
-          <View className="gap-2 rounded-xl border border-gray-100 bg-surface p-3">
+          <View className="gap-2 rounded-[14px] border border-gray-200 bg-surface p-4">
             <View className="flex-row items-center justify-between">
-              <Text className="font-semibold text-gray-900">{t.expenses}</Text>
+              <Text className="text-[15px] font-semibold text-gray-900">{t.expenses}</Text>
               {isOpen ? (
                 <Pressable
                   onPress={() => router.push({ pathname: "/event-expense", params: { eventId: id } })}
-                  className="rounded-lg bg-brand px-3 py-1.5">
+                  className="min-h-11 justify-center rounded-xl bg-brand px-3.5">
                   <Text className="text-sm font-semibold text-brand-fg">+ {t.addExpense}</Text>
                 </Pressable>
               ) : null}
             </View>
-            {state.detail.expenses.length === 0 ? <Text className="text-sm text-gray-400">—</Text> : null}
+            {state.detail.expenses.length === 0 ? <Text className="text-sm text-gray-600">—</Text> : null}
             {state.detail.expenses.map((expense) => (
               <Pressable
                 key={expense.id}
@@ -206,7 +200,7 @@ export default function EventScreen() {
                   <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
                     {expense.description}
                   </Text>
-                  <Text className="text-xs text-gray-400">
+                  <Text className="text-[13px] text-gray-600">
                     {t.paidBy}: {nameOf(expense.paid_by)} · {fromIsoDate(expense.spent_on).toLocaleDateString(locale)}
                   </Text>
                 </View>

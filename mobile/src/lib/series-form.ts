@@ -1,3 +1,4 @@
+import { parseAmount } from "@ptracker/shared/money";
 import type { Payment, RecurringPayment } from "@ptracker/shared/types";
 
 // Pure form logic for the two "edit series" screens (an installment payment and a
@@ -54,7 +55,7 @@ export function validateInstallmentSeries(
 ): string | null {
   if (!state.name.trim()) return messages.fillRequired;
 
-  const amount = parseFloat(state.amount);
+  const amount = parseAmount(state.amount);
   if (!Number.isFinite(amount) || amount <= 0) return messages.amountPositive;
 
   const total = parseInt(state.totalInstallments, 10);
@@ -79,7 +80,7 @@ export function validateRecurringSeries(
 export function installmentSeriesToBody(state: InstallmentSeriesState): Record<string, unknown> {
   return {
     name: state.name.trim(),
-    amount: Number(state.amount),
+    amount: parseAmount(state.amount),
     currency: state.currency,
     total_installments: parseInt(state.totalInstallments, 10),
   };

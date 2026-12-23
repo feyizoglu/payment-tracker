@@ -5,6 +5,7 @@ import { Platform, Pressable, Text } from "react-native";
 import { localeFor, useLang } from "@ptracker/shared/i18n";
 
 import { Field, inputBoxClass } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
 // Date input speaking 'yyyy-MM-dd' in and out. The native picker is mounted only while
@@ -39,8 +40,8 @@ export function DateField({
   return (
     <Field label={label} hint={hint}>
       <Pressable className={`${inputBoxClass} flex-row items-center justify-between`} onPress={() => setOpen((was) => !(IOS && was))}>
-        <Text className="text-base text-gray-900">{formatValue ? formatValue(value) : value}</Text>
-        <Text className="text-xs text-gray-400">📅</Text>
+        <Text className="shrink text-base text-gray-900" numberOfLines={1}>{formatValue ? formatValue(value) : value}</Text>
+        <Icon name="calendar" size={18} />
       </Pressable>
       {open ? (
         <DateTimePicker

@@ -24,10 +24,14 @@ export function RadioGroup({
           return (
             <Pressable
               key={option.value}
-              className="flex-row items-center gap-2 py-1.5"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              className="min-h-11 flex-row items-center gap-3"
               onPress={() => onChange(option.value)}>
-              <Text className={active ? "text-brand" : "text-gray-300"}>{active ? "◉" : "○"}</Text>
-              <Text className={`flex-1 text-sm ${active ? "text-gray-900" : "text-gray-500"}`}>
+              <View className={`h-5 w-5 items-center justify-center rounded-full border-2 ${active ? "border-blue-600" : "border-gray-500"}`}>
+                {active ? <View className="h-2.5 w-2.5 rounded-full bg-blue-600" /> : null}
+              </View>
+              <Text className={`flex-1 text-[15px] ${active ? "text-gray-900" : "text-gray-700"}`}>
                 {option.label}
               </Text>
             </Pressable>

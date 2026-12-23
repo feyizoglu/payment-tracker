@@ -1,18 +1,31 @@
 import { toIsoDate } from "@/lib/dates";
 
-// View state for the Reports tab: which report is showing and the default dates each
-// one opens on. Pure so the defaults are testable — they are the kind of off-by-one
-// (last day of month, one month ahead) that is easy to get wrong and invisible in tsc.
+// The ranges the Reports tab offers in one tap. Pure so the day arithmetic is testable.
 
-export type ReportKind = "range" | "payUntil";
+export type PresetId = "month" | "days" | "quarter";
 
-// The date-range report opens on today → one month ahead, matching the web modal.
-export function defaultRangeDates(today: Date): { start: string; end: string } {
-  const end = new Date(today.getFullYear(), today.getMonth() + 1, today.getDate());
-  return { start: toIsoDate(today), end: toIsoDate(end) };
+export interface ReportRange {
+  start: string; // 'yyyy-MM-dd'
+  end: string;
 }
 
-// "Pay until" opens on the last day of the current month — day 0 of next month.
-export function defaultPayUntilDate(today: Date): string {
-  return toIsoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+export function presetRanges(today: Date): Record<PresetId, ReportRange> {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const start = toIsoDate(today);
+  const quarterEnd = new Date(year, month + 3, today.getDate() - 1);
+  // A day the target month does not have rolls over, so stop at that month's last day.
+  const quarterCap = new Date(year, month + 4, 0);
+  return {
+    month: { start: toIsoDate(new Date(year, month, 1)), end: toIsoDate(new Date(year, month + 1, 0)) },
+    days: { start, end: toIsoDate(new Date(year, month, today.getDate() + 30)) },
+    quarter: { start, end: toIsoDate(quarterEnd < quarterCap ? quarterEnd : quarterCap) },
+  };
+}
+
+// The preset a range equals, so its button shows as chosen; null for hand-picked dates.
+export function presetOf(range: ReportRange, today: Date): PresetId | null {
+  const presets = presetRanges(today);
+  const ids = Object.keys(presets) as PresetId[];
+  return ids.find((id) => presets[id].start === range.start && presets[id].end === range.end) ?? null;
 }

@@ -8,6 +8,7 @@ import { answerReview, currentWord, revealReview, reviewDone, startReview, type 
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { TabScreen } from "@/components/tab-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { AudioButton } from "@/components/words/word-parts";
 import { useAuth } from "@/lib/auth-context";
 
@@ -43,40 +44,35 @@ export default function WordsReviewScreen() {
   const word = state ? currentWord(state) : null;
   return (
     <TabScreen>
-      <View className="flex-row items-center gap-2 border-b border-gray-100 px-4 py-3">
-        <Pressable onPress={() => router.back()} className="pr-2" accessibilityLabel={t.wordsBack}>
-          <Text className="text-xl text-gray-600">‹</Text>
-        </Pressable>
-        <Text className="text-lg font-semibold text-gray-900">{t.wordsTitle}</Text>
-      </View>
-      <ScrollView contentContainerClassName="gap-4 p-4">
+      <ScreenHeader title={t.wordsTitle} onBack={() => router.back()} backLabel={t.wordsBack} />
+      <ScrollView className="flex-1 bg-gray-50" contentContainerClassName="gap-4 p-4">
         {loadFailed ? (
           <Pressable onPress={() => void start()}>
             <Text className="text-sm text-gray-700">{t.wordsLoadFailed} <Text className="font-semibold text-emerald-700">{t.wordsRetry}</Text></Text>
           </Pressable>
         ) : null}
-        {answerFailed ? <Text className="text-sm text-red-600">{t.wordsAnswerFailed}</Text> : null}
-        {state && state.words.length === 0 ? <Text className="text-gray-700">{t.wordsNothingToReview}</Text> : null}
+        {answerFailed ? <Text className="text-sm text-red-700">{t.wordsAnswerFailed}</Text> : null}
+        {state && state.words.length === 0 ? <Text className="text-base text-gray-700">{t.wordsNothingToReview}</Text> : null}
         {state && word ? (
-          <View className="items-center gap-4 rounded-xl bg-surface p-6">
-            <Text className="text-xs text-gray-400">{state.index + 1} / {state.words.length}</Text>
+          <View className="items-center gap-4 rounded-[14px] border border-gray-200 bg-surface p-6">
+            <Text className="text-[13px] text-gray-600">{state.index + 1} / {state.words.length}</Text>
             <View className="flex-row items-center gap-2">
               <Text className="text-3xl font-bold text-gray-900">{word.word}</Text>
               <AudioButton url={word.audio_url} />
             </View>
-            {word.ipa ? <Text className="text-gray-500">{word.ipa}</Text> : null}
+            {word.ipa ? <Text className="text-base text-gray-600">{word.ipa}</Text> : null}
             {state.revealed ? (
               <View className="w-full gap-2">
                 {word.meaning_tr ? <Text className="text-center text-lg text-gray-900">{word.meaning_tr}</Text> : null}
                 {word.senses[0] ? (
                   <View>
                     <Text className="text-sm text-gray-700">{word.senses[0].definition}</Text>
-                    {word.senses[0].example ? <Text className="text-sm italic text-gray-500">“{word.senses[0].example}”</Text> : null}
+                    {word.senses[0].example ? <Text className="text-sm italic text-gray-600">“{word.senses[0].example}”</Text> : null}
                   </View>
                 ) : null}
                 <View className="flex-row gap-2 pt-2">
-                  <Pressable onPress={() => answer(word, false)} className="flex-1 items-center rounded-lg border border-gray-200 py-3">
-                    <Text className="text-sm text-gray-900">{t.wordsDontKnow}</Text>
+                  <Pressable onPress={() => answer(word, false)} className="flex-1 items-center min-h-[52px] justify-center rounded-xl border border-gray-300 bg-surface py-3">
+                    <Text className="text-base font-semibold text-gray-900">{t.wordsDontKnow}</Text>
                   </Pressable>
                   <View className="flex-1">
                     <PrimaryButton label={t.wordsKnow} onPress={() => answer(word, true)} />
@@ -89,7 +85,7 @@ export default function WordsReviewScreen() {
           </View>
         ) : null}
         {state && state.words.length > 0 && reviewDone(state) ? (
-          <View className="items-center gap-3 rounded-xl bg-surface p-6">
+          <View className="items-center gap-3 rounded-[14px] border border-gray-200 bg-surface p-6">
             <Text className="text-center text-lg font-semibold text-gray-900">
               {fillTemplate(t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
             </Text>

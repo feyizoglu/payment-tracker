@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { markPaidRequest, occurrenceKey, groupOccurrencesByDay, occurrenceTypeBadge } from "./occurrences";
+import {
+  markPaidRequest,
+  occurrenceKey,
+  groupOccurrencesByDay,
+  groupOccurrencesByMonth,
+  occurrenceTypeBadge,
+} from "./occurrences";
 import type { Occurrence } from "@ptracker/shared/types";
 
 function occ(over: Partial<Occurrence>): Occurrence {
@@ -55,5 +61,28 @@ describe("groupOccurrencesByDay", () => {
     ]);
     expect(groups.map((g) => g.date.getDate())).toEqual([5, 20]);
     expect(groups[0].items.map((o) => o.name)).toEqual(["A", "A2"]);
+  });
+});
+
+describe("groupOccurrencesByMonth", () => {
+  it("splits a date-ascending list at the year-crossing month boundary", () => {
+    const a = occ({ sourceId: "a", dueDate: new Date(2026, 11, 5) });
+    const b = occ({ sourceId: "b", dueDate: new Date(2027, 0, 3) });
+    expect(groupOccurrencesByMonth([a, b])).toEqual([
+      { key: "2026-11", year: 2026, month: 11, items: [a] },
+      { key: "2027-0", year: 2027, month: 0, items: [b] },
+    ]);
+  });
+  it("keeps same-month items in one group in input order", () => {
+    const a = occ({ sourceId: "a", dueDate: new Date(2026, 11, 5) });
+    const b = occ({ sourceId: "b", dueDate: new Date(2026, 11, 20) });
+    const c = occ({ sourceId: "c", dueDate: new Date(2027, 0, 3) });
+    const groups = groupOccurrencesByMonth([a, b, c]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].items).toEqual([a, b]);
+    expect(groups[1].items).toEqual([c]);
+  });
+  it("returns no groups for an empty list", () => {
+    expect(groupOccurrencesByMonth([])).toEqual([]);
   });
 });

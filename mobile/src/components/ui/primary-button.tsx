@@ -1,7 +1,13 @@
 import { ActivityIndicator, Pressable, Text } from "react-native";
 
-// Filled action button. `tone="danger"` is the destructive variant (delete); the
-// secondary/cancel action is a plain text Pressable inside FormScreen.
+const TONES = {
+  brand: "bg-brand",
+  danger: "bg-[#B91C1C]",
+  outline: "border border-gray-300 bg-surface",
+};
+
+// The main action of a screen or sheet. "danger" is the destructive variant, "outline" the way
+// out beside one.
 export function PrimaryButton({
   label,
   onPress,
@@ -13,18 +19,22 @@ export function PrimaryButton({
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
-  tone?: "brand" | "danger";
+  tone?: keyof typeof TONES;
 }) {
   const inactive = busy || disabled;
+  const waiting = disabled && !busy;
   return (
     <Pressable
-      className={`flex-row items-center justify-center gap-2 rounded-lg px-6 py-3 ${
-        tone === "danger" ? "bg-red-600" : "bg-brand"
-      } ${inactive ? "opacity-50" : ""}`}
+      accessibilityRole="button"
+      className={`flex-row items-center justify-center gap-2 min-h-[52px] rounded-xl px-4 py-3 active:opacity-80 ${
+        waiting ? "bg-gray-200" : TONES[tone]
+      } ${busy ? "opacity-50" : ""}`}
       disabled={inactive}
       onPress={onPress}>
       {busy ? <ActivityIndicator color="#ffffff" /> : null}
-      <Text className="text-center font-semibold text-brand-fg">{label}</Text>
+      <Text className={`text-center text-base font-semibold ${
+          waiting ? "text-gray-600" : tone === "outline" ? "text-gray-900" : "text-brand-fg"
+        }`}>{label}</Text>
     </Pressable>
   );
 }

@@ -6,14 +6,23 @@ import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/typ
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
   params: {} as { month?: string; tap?: string },
-  header: null as null | {
-    year: number;
-    month: number;
-    onNext: () => void;
-    onToggleView: (v: string) => void;
+  header: null as null | { year: number; month: number; onNext: () => void; onAdd: () => void },
+  toggleView: (_v: string) => undefined as void,
+  pills: null as null | { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void },
+  toast: null as null | { text: string; onUndo: () => void },
+  sheet: null as null | {
+    target: null | { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment };
+    subtitle: string;
+    onClose: () => void;
+    onMoreOptions: (o: Occurrence) => void;
+    onEditSeries: (o: Occurrence) => void;
   },
   calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void },
-  list: null as null | { occurrences: Occurrence[]; onTogglePaid: (o: Occurrence) => Promise<void> },
+  list: null as null | {
+    occurrences: Occurrence[];
+    onTogglePaid: (o: Occurrence) => Promise<void>;
+    onOpen: (o: Occurrence) => void;
+  },
   auth: {
     api: { get: async () => [] as unknown[], patch: async () => undefined, put: async () => undefined },
     user: { id: "u1", email: "a@b.c", name: "A" },
@@ -43,13 +52,49 @@ vi.mock("expo-router", async () => {
     useLocalSearchParams: () => state.params,
   };
 });
-vi.mock("@ptracker/shared/i18n", () => ({ useLang: () => ({ t: { updateFailed: "Update failed" } }) }));
+vi.mock("@ptracker/shared/i18n", () => ({
+  useLang: () => ({
+    t: {
+      updateFailed: "Update failed",
+      toastPaid: "{name} paid",
+      toastUnpaid: "{name} unpaid",
+      personal: "Personal",
+      all: "All",
+      you: "You",
+    },
+  }),
+}));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => state.auth }));
 vi.mock("@/lib/widget-refresh", () => ({ refreshWidget: vi.fn() }));
 vi.mock("@/components/tab-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { TabScreen: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
+vi.mock("@/components/view-toggle", () => ({
+  ViewToggle: ({ onChange }: { onChange: (v: string) => void }) => {
+    state.toggleView = onChange;
+    return null;
+  },
+}));
+vi.mock("@/components/ui/paid-summary", () => ({ PaidSummary: () => null }));
+vi.mock("@/components/ui/pills", () => ({
+  Pills: (props: NonNullable<typeof state.pills>) => {
+    state.pills = props;
+    return null;
+  },
+}));
+vi.mock("@/components/ui/undo-toast", () => ({
+  UndoToast: (props: NonNullable<typeof state.toast>) => {
+    state.toast = props;
+    return null;
+  },
+}));
+vi.mock("@/components/payment-sheet", () => ({
+  PaymentSheet: (props: NonNullable<typeof state.sheet>) => {
+    state.sheet = props;
+    return null;
+  },
+}));
 vi.mock("@/components/month-header", () => ({
   MonthHeader: (props: NonNullable<typeof state.header>) => {
     state.header = props;
@@ -112,7 +157,7 @@ function calendar() {
 }
 
 async function browseAwayAndSelectDay() {
-  await act(async () => header().onToggleView("calendar"));
+  await act(async () => state.toggleView("calendar"));
   await act(async () => header().onNext());
   await act(async () => calendar().onSelectDay(new Date(2026, 3, 5)));
 }
@@ -123,6 +168,9 @@ beforeEach(() => {
   state.header = null;
   state.calendar = null;
   state.list = null;
+  state.pills = null;
+  state.toast = null;
+  state.sheet = null;
 });
 
 afterEach(async () => {
@@ -343,6 +391,210 @@ describe("Payments mark paid", () => {
     await render();
 
     expect(state.texts).toContain("Update failed");
+  });
+});
+
+describe("Payments undo", () => {
+  const loan: Payment = {
+    id: "p-1", team_id: null, user_id: "u1", name: "Loan", amount: 1200, currency: "TRY",
+    start_date: "2026-01-15", day_of_month: 15, total_installments: 12, paid_installments: 0, created_at: "",
+  };
+  const original = { ...state.auth.api };
+  const march = () => state.list!.occurrences.find((o) => o.sourceId === "p-1")!;
+
+  afterEach(() => {
+    Object.assign(state.auth.api, original);
+  });
+
+  it("offers undo once the change is stored and restores the count from before it", async () => {
+    const patch = vi.fn(async (_url: string, body: { paid_installments: number }) => ({ ...loan, ...body }));
+    Object.assign(state.auth.api, { get: async (url: string) => (url.startsWith("/api/payments") ? [loan] : []), patch });
+    await render();
+    await act(async () => {
+      await state.list!.onTogglePaid(march());
+    });
+    // Ticking March (the third installment) also ticks January and February.
+    expect(patch).toHaveBeenLastCalledWith("/api/payments/p-1", { paid_installments: 3 });
+    expect(state.toast?.text).toBe("Loan paid");
+
+    await act(async () => state.toast!.onUndo());
+    await flush();
+    expect(patch).toHaveBeenLastCalledWith("/api/payments/p-1", { paid_installments: 0 });
+    expect(march().isPaid).toBe(false);
+  });
+
+  it("offers no undo when the change was refused", async () => {
+    const patch = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    Object.assign(state.auth.api, { get: async (url: string) => (url.startsWith("/api/payments") ? [loan] : []), patch });
+    await render();
+    await act(async () => {
+      await state.list!.onTogglePaid(march());
+    });
+    expect(state.toast).toBeNull();
+  });
+});
+
+describe("Payments undo toast timeout", () => {
+  const loan: Payment = {
+    id: "p-1", team_id: null, user_id: "u1", name: "Loan", amount: 1200, currency: "TRY",
+    start_date: "2026-01-15", day_of_month: 15, total_installments: 12, paid_installments: 0, created_at: "",
+  };
+  const rent: RecurringPayment = {
+    id: "r-1", team_id: null, user_id: "u1", name: "Rent", currency: "TRY", day_of_month: 1,
+    start_month: "2026-01-01", end_month: null, created_at: "", entries: [],
+  };
+  const original = { ...state.auth.api };
+  const put = vi.fn(async () => null);
+  const find = (id: string) => state.list!.occurrences.find((o) => o.sourceId === id)!;
+
+  async function toastShown() {
+    state.toast = null;
+    await act(async () => root?.render(createElement(Payments)));
+    return state.toast as null | { text: string };
+  }
+
+  beforeEach(() => {
+    put.mockClear();
+    Object.assign(state.auth.api, {
+      get: async (url: string) =>
+        url.startsWith("/api/payments") ? [loan] : url.startsWith("/api/recurring") ? [rent] : [],
+      patch: async (_url: string, body: { paid_installments: number }) => ({ ...loan, ...body }),
+      put,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.assign(state.auth.api, original);
+  });
+
+  it("hides the toast 6 seconds after a tick", async () => {
+    await render();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => {
+      await state.list!.onTogglePaid(find("p-1"));
+    });
+    expect(state.toast?.text).toBe("Loan paid");
+    act(() => vi.advanceTimersByTime(5999));
+    expect((await toastShown())?.text).toBe("Loan paid");
+    act(() => vi.advanceTimersByTime(1));
+    expect(await toastShown()).toBeNull();
+  });
+
+  it("replaces the toast on a second tick and restarts its timer", async () => {
+    await render();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => {
+      await state.list!.onTogglePaid(find("p-1"));
+    });
+    act(() => vi.advanceTimersByTime(3000));
+    await act(async () => {
+      await state.list!.onTogglePaid(find("r-1"));
+    });
+    expect(state.toast?.text).toBe("Rent paid");
+    act(() => vi.advanceTimersByTime(3000));
+    expect((await toastShown())?.text).toBe("Rent paid");
+    await act(async () => state.toast!.onUndo());
+    expect(put).toHaveBeenLastCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", is_paid: false });
+  });
+});
+
+describe("Payments team filter and detail sheet", () => {
+  const base = {
+    user_id: "u1", amount: 1200, currency: "TRY", start_date: "2026-01-15", day_of_month: 15,
+    total_installments: 12, paid_installments: 0, created_at: "",
+  };
+  const mine: Payment = { ...base, id: "p-1", name: "Mine", team_id: null };
+  const home: Payment = {
+    ...base, id: "p-2", name: "Home", team_id: "t-1",
+    overrides: [{
+      id: "o", payment_id: "p-2", installment_index: 2, due_date: null, amount: null, created_at: "",
+      amounts: [{ currency: "TRY", amount: 50 }, { currency: "USD", amount: 5 }],
+    }],
+  };
+  const team = { id: "t-1", name: "Ev", created_by: "u1", created_at: "", members: [] };
+  const original = { ...state.auth.api };
+
+  beforeEach(() => {
+    const replies: Record<string, unknown[]> = { "/api/payments?filter=all": [mine, home], "/api/teams": [team] };
+    Object.assign(state.auth.api, { get: async (url: string) => replies[url] ?? [] });
+  });
+
+  afterEach(() => {
+    Object.assign(state.auth.api, original);
+  });
+
+  const names = () => [...new Set(state.list!.occurrences.map((o) => o.name))];
+
+  it("shows everything, only personal, or one team's payments", async () => {
+    await render();
+    expect(state.pills!.options.map((o) => o.label)).toEqual(["All", "Personal", "Ev"]);
+    expect(names()).toEqual(["Mine", "Home"]);
+    await act(async () => state.pills!.onChange("personal"));
+    expect(names()).toEqual(["Mine"]);
+    await act(async () => state.pills!.onChange("t-1"));
+    expect(names()).toEqual(["Home"]);
+  });
+
+  it("falls back to every payment when the chosen team is gone after a reload", async () => {
+    await render();
+    await act(async () => state.pills!.onChange("t-1"));
+    expect(names()).toEqual(["Home"]);
+    Object.assign(state.auth.api, { get: async (url: string) => (url === "/api/payments?filter=all" ? [mine, home] : []) });
+    await act(async () => (state.sheet as unknown as { onChanged: () => Promise<void> }).onChanged());
+    await flush();
+    expect(names()).toEqual(["Mine", "Home"]);
+  });
+
+  it("shows the all pill when the chosen team is no longer listed", async () => {
+    await render();
+    await act(async () => state.pills!.onChange("t-1"));
+    const other = { ...team, id: "t-2", name: "Is" };
+    Object.assign(state.auth.api, {
+      get: async (url: string) => (url === "/api/teams" ? [other] : url === "/api/payments?filter=all" ? [mine, home] : []),
+    });
+    await act(async () => (state.sheet as unknown as { onChanged: () => Promise<void> }).onChanged());
+    await flush();
+    expect(state.pills!.value).toBe("all");
+    expect(names()).toEqual(["Mine", "Home"]);
+  });
+
+  it("opens a payment with every currency line it is paid in, its plan, team and owner", async () => {
+    await render();
+    const line = state.list!.occurrences.find((o) => o.name === "Home")!;
+    await act(async () => state.list!.onOpen(line));
+    expect(state.sheet!.target?.lines.map((o) => o.currency)).toEqual(["TRY", "USD"]);
+    expect(state.sheet!.target?.payment?.id).toBe("p-2");
+    expect(state.sheet!.subtitle).toBe("Ev, You");
+    await act(async () => state.sheet!.onClose());
+    expect(state.sheet!.target).toBeNull();
+  });
+
+  it("sends the sheet's edits to the occurrence and series screens", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    const line = state.list!.occurrences.find((o) => o.name === "Mine")!;
+    state.sheet!.onMoreOptions(line);
+    expect(router.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/occurrence-edit" }));
+    state.sheet!.onEditSeries(line);
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment/[id]", params: { id: "p-1" } });
+  });
+});
+
+describe("Payments add", () => {
+  it("starts on the day the calendar shows, even before one is tapped", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: {} });
+    await act(async () => state.toggleView("calendar"));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { date: "2026-03-01" } });
+    await act(async () => calendar().onSelectDay(new Date(2026, 2, 9)));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { date: "2026-03-09" } });
   });
 });
 

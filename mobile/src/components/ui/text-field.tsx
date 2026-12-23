@@ -12,18 +12,20 @@ export function TextField({
   placeholder,
   hint,
   numeric = false,
+  large = false,
   autoFocus = false,
   editable = true,
   maxLength,
   autoCapitalize,
   autoCorrect,
 }: {
-  label: string;
+  label?: string;
   value: string;
   onChangeText: (next: string) => void;
   placeholder?: string;
   hint?: string;
   numeric?: boolean;
+  large?: boolean; // the one amount a form is about
   autoFocus?: boolean;
   editable?: boolean;
   maxLength?: number;
@@ -33,11 +35,11 @@ export function TextField({
   return (
     <Field label={label} hint={hint}>
       <TextInput
-        className={`${inputBoxClass} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
+        className={`${inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#9ca3af"
+        placeholderTextColor="#6b7280"
         keyboardType={numeric ? "decimal-pad" : "default"}
         autoFocus={autoFocus}
         editable={editable}

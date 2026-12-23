@@ -1,12 +1,18 @@
-import { FIAT_CURRENCIES, assetTotalIn, filterAssets, formatPreferred, groupByBank } from "@ptracker/shared/economy";
+import { assetTotalIn, filterAssets, formatPreferred, groupByBank } from "@ptracker/shared/economy";
 import { useLang } from "@ptracker/shared/i18n";
 import type { Asset, ExchangeRates, FiatCurrency, Team } from "@ptracker/shared/types";
+import { fillTemplate } from "@ptracker/shared/word-game";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { BankGroup } from "@/components/bank-group";
 import { EconomyGate } from "@/components/lock/economy-gate";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Pills } from "@/components/ui/pills";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { TabScreen } from "@/components/tab-screen";
 import { useAuth } from "@/lib/auth-context";
@@ -17,6 +23,8 @@ import {
   setCachedRates,
   setPreferredCurrency,
 } from "@/lib/economy-storage";
+
+const DISPLAY_CURRENCIES: FiatCurrency[] = ["TRY", "USD", "EUR", "GBP"];
 
 function EconomyContent() {
   const { t } = useLang();
@@ -109,53 +117,45 @@ function EconomyContent() {
 
   return (
     <TabScreen>
+      <ScreenHeader title={t.economy}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.refreshRates}
+          disabled={ratesLoading}
+          onPress={refreshRates}
+          className="h-11 flex-row items-center gap-2 px-2.5 active:opacity-60">
+          <Text className="text-sm text-gray-600">
+            {banner.kind === "updated" ? fillTemplate(t.ratesAt, { time: banner.time ?? "" }) : t.refreshRates}
+          </Text>
+          {ratesLoading ? <ActivityIndicator size="small" /> : <Icon name="refresh" size={20} />}
+        </Pressable>
+        <IconButton icon="add" label={t.addAsset} filled="green" onPress={() => router.push("/asset-form")} />
+      </ScreenHeader>
       <ScrollView
+        className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {error ? (
-          <View className="rounded-lg bg-red-50 p-3">
-            <Text className="text-red-700">{error}</Text>
-            <Pressable onPress={load} className="mt-2">
-              <Text className="text-brand">{t.tryAgain}</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
 
-        <View className="gap-2 rounded-xl bg-emerald-50 p-4">
-          <Text className="text-xs font-medium text-emerald-700">{t.totalAssets}</Text>
-          <Text className="text-3xl font-semibold text-emerald-900">
-            {total == null ? "—" : formatPreferred(total, preferred, t.numberLocale)}
-          </Text>
-
-          <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-emerald-700">
-              {banner.kind === "updated"
-                ? `${t.ratesLastUpdated} ${banner.time}`
-                : banner.kind === "error"
-                  ? t.ratesError
-                  : t.refreshRates}
+        <View className="gap-3">
+          <View>
+            <Text className="text-sm text-gray-600">{t.totalAssets}</Text>
+            <Text className="text-[34px] font-bold leading-10 text-gray-900" adjustsFontSizeToFit numberOfLines={1}>
+              {total == null ? "—" : formatPreferred(total, preferred, t.numberLocale)}
             </Text>
-            <Pressable onPress={refreshRates} disabled={ratesLoading} className={ratesLoading ? "opacity-50" : ""}>
-              {ratesLoading ? <ActivityIndicator size="small" /> : <Text className="text-brand">↻ {t.refreshRates}</Text>}
-            </Pressable>
+            {banner.kind === "error" ? <Text className="text-[13px] text-red-700">{t.ratesError}</Text> : null}
+            {banner.goldError ? <Text className="text-[13px] text-amber-800">{t.goldError}</Text> : null}
           </View>
-
-          <View className="flex-row items-center justify-between">
-            <Text className="flex-1 text-xs text-amber-700">{banner.goldError ? t.goldError : ""}</Text>
-            <Pressable onPress={() => router.push("/manual-gold")}>
-              <Text className="text-amber-700">✎ {t.enterGoldManually}</Text>
-            </Pressable>
-          </View>
+          <SegmentedToggle
+            value={preferred}
+            options={DISPLAY_CURRENCIES.map((currency) => ({ value: currency, label: currency }))}
+            onChange={(next) => choosePreferred(next as FiatCurrency)}
+          />
         </View>
 
-        <SegmentedToggle
-          value={preferred}
-          options={FIAT_CURRENCIES.map((currency) => ({ value: currency, label: currency }))}
-          onChange={(next) => choosePreferred(next as FiatCurrency)}
-        />
-
         {teams.length > 0 ? (
-          <SegmentedToggle
+          <Pills
+            tone="green"
             value={activeFilter}
             options={[
               { value: "all", label: t.all },
@@ -167,10 +167,7 @@ function EconomyContent() {
         ) : null}
 
         {groups.length === 0 ? (
-          <View className="items-center gap-1 p-6">
-            <Text className="text-gray-500">{t.noAssets}</Text>
-            <Text className="text-xs text-gray-400">{t.noAssetsHint}</Text>
-          </View>
+          <Text className="py-6 text-center text-[15px] text-gray-600">{t.noAssets}</Text>
         ) : (
           groups.map((group) => (
             <BankGroup
@@ -181,20 +178,19 @@ function EconomyContent() {
               preferredCurrency={preferred}
               currentUserId={user?.id}
               teams={teams}
-              accountsLabel={t.accountsCount.replace("{count}", String(group.assets.length))}
-              goldErrorLabel={t.goldError}
               onEdit={(asset) => router.push({ pathname: "/asset/[id]", params: { id: asset.id } })}
               onAdd={(bankName) => router.push({ pathname: "/asset-form", params: { bankName } })}
             />
           ))
         )}
-      </ScrollView>
 
-      <Pressable
-        onPress={() => router.push("/asset-form")}
-        className="absolute bottom-20 right-5 h-14 w-14 items-center justify-center rounded-full bg-brand shadow-lg">
-        <Text className="text-2xl leading-7 text-brand-fg">+</Text>
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-11 justify-center self-start active:opacity-60"
+          onPress={() => router.push("/manual-gold")}>
+          <Text className="text-[15px] font-medium text-blue-700">{t.enterGoldPrice}</Text>
+        </Pressable>
+      </ScrollView>
     </TabScreen>
   );
 }

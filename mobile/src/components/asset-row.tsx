@@ -1,4 +1,5 @@
 import {
+  GOLD_TYPES,
   formatAmount,
   formatPreferred,
   fromUSD,
@@ -6,28 +7,32 @@ import {
   isGoldType,
   toUSD,
 } from "@ptracker/shared/economy";
-import type { Asset, ExchangeRates, FiatCurrency } from "@ptracker/shared/types";
-import { useLang } from "@ptracker/shared/i18n";
+import type { Asset, Currency, ExchangeRates, FiatCurrency } from "@ptracker/shared/types";
+import { useLang, type Translations } from "@ptracker/shared/i18n";
 import { Pressable, Text, View } from "react-native";
+
+const FIAT_NAMES = { TRY: "currencyTRY", USD: "currencyUSD", EUR: "currencyEUR", GBP: "currencyGBP" } as const;
+
+function currencyName(currency: Currency, t: Translations): string {
+  const gold = GOLD_TYPES.find((g) => g.value === currency);
+  return gold ? t[gold.labelKey] : t[FIAT_NAMES[currency as FiatCurrency]];
+}
 
 export function AssetRow({
   asset,
   rates,
   preferredCurrency,
-  canManage,
-  goldErrorLabel,
+  mine,
   onEdit,
 }: {
   asset: Asset;
   rates: ExchangeRates | null;
   preferredCurrency: FiatCurrency;
-  canManage: boolean;
-  goldErrorLabel: string;
-  onEdit: (asset: Asset) => void;
+  mine: boolean;
+  onEdit?: (asset: Asset) => void; // absent when the asset is someone else's to manage
 }) {
   const { t } = useLang();
-  const isGold = isGoldType(asset.currency);
-  const goldUnpriced = isGold && !!rates?.goldError;
+  const goldUnpriced = isGoldType(asset.currency) && !!rates?.goldError;
 
   // The converted line is redundant when the asset is already in the display currency,
   // and impossible when the gold price is missing.
@@ -37,38 +42,39 @@ export function AssetRow({
       : null;
 
   const ownerName = asset.user?.name || asset.user?.email || "";
-
-  return (
-    <View className="flex-row items-center gap-3 border-t border-gray-50 px-3 py-2.5">
+  const row = (
+    <>
       <View
         className="h-7 w-7 items-center justify-center rounded-full"
         style={{ backgroundColor: asset.user?.color ?? hashColor(asset.user_id) }}>
-        <Text className="text-xs font-semibold text-white">
-          {(ownerName || "?").charAt(0).toUpperCase()}
+        <Text className="text-[13px] font-bold text-white">{(ownerName || "?").charAt(0).toUpperCase()}</Text>
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text className="text-[15px] font-medium text-gray-900" numberOfLines={1}>
+          {currencyName(asset.currency, t)}
+        </Text>
+        <Text className="text-[13px] text-gray-600" numberOfLines={1}>
+          {mine ? t.you : ownerName}
         </Text>
       </View>
-
-      <View className="flex-1">
-        <Text className="text-sm text-gray-800" numberOfLines={1}>
-          {ownerName}
+      <View className="items-end gap-0.5">
+        <Text className="text-[15px] font-semibold text-gray-900">
+          {formatAmount(asset.amount, asset.currency, t.numberLocale)}
         </Text>
-        <Text className="text-xs text-amber-600">{asset.currency}</Text>
-      </View>
-
-      <View className="items-end">
-        <Text className="font-semibold text-gray-900">{formatAmount(asset.amount, asset.currency, t.numberLocale)}</Text>
         {goldUnpriced ? (
-          <Text className="text-xs text-amber-600">{goldErrorLabel}</Text>
+          <Text className="text-[13px] text-amber-800">{t.goldError}</Text>
         ) : converted ? (
-          <Text className="text-xs text-gray-400">{converted}</Text>
+          <Text className="text-[13px] text-gray-600">{converted}</Text>
         ) : null}
       </View>
+    </>
+  );
 
-      {canManage ? (
-        <Pressable onPress={() => onEdit(asset)} className="pl-1">
-          <Text className="text-gray-300">✎</Text>
-        </Pressable>
-      ) : null}
-    </View>
+  const box = "min-h-[60px] flex-row items-center gap-3 border-t border-gray-100 px-4 py-2";
+  if (!onEdit) return <View className={box}>{row}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint={t.editAsset} className={`${box} active:opacity-60`} onPress={() => onEdit(asset)}>
+      {row}
+    </Pressable>
   );
 }

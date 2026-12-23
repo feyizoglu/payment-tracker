@@ -1,36 +1,45 @@
 import { describe, it, expect } from "vitest";
-import { defaultRangeDates, defaultPayUntilDate } from "@/lib/report-view";
+import { presetOf, presetRanges } from "@/lib/report-view";
 
-describe("defaultRangeDates", () => {
-  it("spans today to the same day one month later", () => {
-    expect(defaultRangeDates(new Date(2026, 7, 13))).toEqual({ start: "2026-08-13", end: "2026-09-13" });
+describe("presetRanges", () => {
+  it("covers the whole month, 30 days from today, and three months from today", () => {
+    expect(presetRanges(new Date(2026, 11, 22))).toEqual({
+      month: { start: "2026-12-01", end: "2026-12-31" },
+      days: { start: "2026-12-22", end: "2027-01-21" },
+      quarter: { start: "2026-12-22", end: "2027-03-21" },
+    });
   });
 
-  it("rolls the year over in December", () => {
-    expect(defaultRangeDates(new Date(2026, 11, 20))).toEqual({ start: "2026-12-20", end: "2027-01-20" });
+  it("ends the month preset on the real last day of February", () => {
+    expect(presetRanges(new Date(2026, 1, 10)).month.end).toBe("2026-02-28");
+    expect(presetRanges(new Date(2028, 1, 10)).month.end).toBe("2028-02-29");
   });
 
-  it("overflows into the following month when the day does not exist", () => {
-    // 31 Jan + 1 month has no 31 Feb; Date normalises it forward rather than clamping.
-    expect(defaultRangeDates(new Date(2026, 0, 31)).end).toBe("2026-03-03");
+  it("ends the month preset on the last day of a 30-day month and of December", () => {
+    expect(presetRanges(new Date(2026, 3, 1)).month.end).toBe("2026-04-30");
+    expect(presetRanges(new Date(2026, 11, 5)).month).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+  });
+
+  it("counts the 30 days across a short February", () => {
+    expect(presetRanges(new Date(2026, 0, 31)).days).toEqual({ start: "2026-01-31", end: "2026-03-02" });
+  });
+
+  it("does not run past a shorter target month", () => {
+    // 29 Feb 2027 does not exist and would roll into March.
+    expect(presetRanges(new Date(2026, 10, 30)).quarter.end).toBe("2027-02-28");
   });
 });
 
-describe("defaultPayUntilDate", () => {
-  it("lands on the last day of the current month", () => {
-    expect(defaultPayUntilDate(new Date(2026, 7, 13))).toBe("2026-08-31");
-    expect(defaultPayUntilDate(new Date(2026, 3, 1))).toBe("2026-04-30");
+describe("presetOf", () => {
+  const today = new Date(2026, 11, 22);
+
+  it("names the preset a range equals", () => {
+    const presets = presetRanges(today);
+    expect(presetOf(presets.month, today)).toBe("month");
+    expect(presetOf(presets.quarter, today)).toBe("quarter");
   });
 
-  it("handles February in a non-leap year", () => {
-    expect(defaultPayUntilDate(new Date(2026, 1, 10))).toBe("2026-02-28");
-  });
-
-  it("handles February in a leap year", () => {
-    expect(defaultPayUntilDate(new Date(2028, 1, 10))).toBe("2028-02-29");
-  });
-
-  it("handles December without rolling the year", () => {
-    expect(defaultPayUntilDate(new Date(2026, 11, 5))).toBe("2026-12-31");
+  it("names none for hand-picked dates", () => {
+    expect(presetOf({ start: "2026-12-05", end: "2026-12-31" }, today)).toBeNull();
   });
 });

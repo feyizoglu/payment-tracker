@@ -19,6 +19,7 @@ import {
 } from "@ptracker/shared/word-race";
 import { TabScreen } from "@/components/tab-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { useAuth } from "@/lib/auth-context";
 import { sessionUserId } from "@/lib/session-user";
 import { useSoloBest } from "@/lib/use-solo-best";
@@ -97,21 +98,16 @@ export default function WordRaceScreen() {
 
   return (
     <TabScreen>
-      <View className="flex-row items-center gap-2 border-b border-gray-100 px-4 py-3">
-        <Pressable onPress={() => router.back()} className="pr-2" accessibilityLabel={t.wordsBack}>
-          <Text className="text-xl text-gray-600">‹</Text>
-        </Pressable>
-        <Text className="text-lg font-semibold text-gray-900">{t.wordRaceTitle}</Text>
-      </View>
-      <ScrollView contentContainerClassName="gap-4 p-4">
+      <ScreenHeader title={t.wordRaceTitle} onBack={() => router.back()} backLabel={t.wordsBack} />
+      <ScrollView className="flex-1 bg-gray-50" contentContainerClassName="gap-4 p-4">
         {loadFailed ? (
           <Pressable onPress={() => void start()}>
             <Text className="text-sm text-gray-700">{t.wordsLoadFailed} <Text className="font-semibold text-emerald-700">{t.wordsRetry}</Text></Text>
           </Pressable>
         ) : null}
-        {tooFew ? <Text className="text-gray-700">{t.wordRaceNeedWords}</Text> : null}
+        {tooFew ? <Text className="text-base text-gray-700">{t.wordRaceNeedWords}</Text> : null}
         {race && playing ? (
-          <View className="gap-4 rounded-xl bg-surface p-6">
+          <View className="gap-4 rounded-[14px] border border-gray-200 bg-surface p-6">
             <View className="flex-row items-center justify-between">
               <Text className="text-sm font-semibold text-gray-900">{fillTemplate(t.wordRaceTime, { s: String(Math.ceil(raceTimeLeft(race, now) / 1000)) })}</Text>
               {race.combo >= RACE_COMBO_SHOWN ? <Text className="text-sm font-semibold text-orange-600">{fillTemplate(t.wordRaceCombo, { n: String(race.combo) })}</Text> : null}
@@ -124,7 +120,7 @@ export default function WordRaceScreen() {
                   {row.map((c) => {
                     const tone = choiceTone(c);
                     return (
-                      <Pressable key={c.id} onPress={() => pick(c.id, Date.now())} className={`flex-1 items-center rounded-lg px-3 py-4 ${tone.box}`}>
+                      <Pressable key={c.id} onPress={() => pick(c.id, Date.now())} className={`min-h-14 flex-1 items-center justify-center rounded-xl px-3 py-4 ${tone.box}`}>
                         <Text className={`text-center text-sm font-semibold ${tone.label}`}>{c.word}</Text>
                       </Pressable>
                     );
@@ -135,7 +131,7 @@ export default function WordRaceScreen() {
           </View>
         ) : null}
         {race && over ? (
-          <View className="items-center gap-3 rounded-xl bg-surface p-6">
+          <View className="items-center gap-3 rounded-[14px] border border-gray-200 bg-surface p-6">
             <Text className="text-2xl font-bold text-gray-900">{fillTemplate(t.wordRaceScore, { n: String(race.score) })}</Text>
             {newBest ? <Text className="font-semibold text-emerald-700">{t.wordRaceNewBest}</Text> : null}
             {best !== null ? <Text className="text-sm text-gray-700">{fillTemplate(t.wordRaceBest, { n: String(best) })}</Text> : null}
@@ -149,8 +145,8 @@ export default function WordRaceScreen() {
               ))}
             </View>
             <View className="w-full flex-row gap-2 pt-2">
-              <Pressable onPress={() => router.back()} className="flex-1 items-center rounded-lg border border-gray-200 py-3">
-                <Text className="text-sm text-gray-900">{t.wordsBack}</Text>
+              <Pressable onPress={() => router.back()} className="flex-1 items-center min-h-[52px] justify-center rounded-xl border border-gray-300 bg-surface py-3">
+                <Text className="text-base font-semibold text-gray-900">{t.wordsBack}</Text>
               </Pressable>
               <View className="flex-1">
                 <PrimaryButton label={t.wordRacePlayAgain} onPress={() => void start()} />

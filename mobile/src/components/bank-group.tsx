@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { AssetRow } from "@/components/asset-row";
+import { Icon } from "@/components/ui/icon";
 
 // One collapsible card per bank, with the bank's own subtotal in the display currency.
 export function BankGroup({
@@ -14,8 +15,6 @@ export function BankGroup({
   preferredCurrency,
   currentUserId,
   teams,
-  accountsLabel,
-  goldErrorLabel,
   onEdit,
   onAdd,
 }: {
@@ -25,8 +24,6 @@ export function BankGroup({
   preferredCurrency: FiatCurrency;
   currentUserId: string | undefined;
   teams: Team[];
-  accountsLabel: string;
-  goldErrorLabel: string;
   onEdit: (asset: Asset) => void;
   onAdd: (bankName: string) => void;
 }) {
@@ -35,36 +32,43 @@ export function BankGroup({
   const subtotal = assetTotalIn(assets, preferredCurrency, rates);
 
   return (
-    <View className="overflow-hidden rounded-xl border border-gray-100 bg-surface">
-      <Pressable className="flex-row items-center gap-3 p-3" onPress={() => setExpanded((prev) => !prev)}>
-        <View className="flex-1">
-          <Text className="font-semibold text-gray-900">{bankName}</Text>
-          <Text className="text-xs text-gray-400">{accountsLabel}</Text>
-        </View>
-
+    <View className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        className="min-h-14 flex-row items-center gap-2.5 px-4 active:opacity-60"
+        onPress={() => setExpanded((prev) => !prev)}>
+        <Text className="flex-1 text-base font-semibold text-gray-900" numberOfLines={1}>
+          {bankName}
+        </Text>
         {subtotal != null ? (
-          <Text className="font-semibold text-gray-900">{formatPreferred(subtotal, preferredCurrency, t.numberLocale)}</Text>
+          <Text className="text-[15px] font-semibold text-gray-900">
+            {formatPreferred(subtotal, preferredCurrency, t.numberLocale)}
+          </Text>
         ) : null}
-
-        <Pressable className="px-2" onPress={() => onAdd(bankName)}>
-          <Text className="text-lg text-brand">+</Text>
-        </Pressable>
-        <Text className="text-xs text-gray-400">{expanded ? "▴" : "▾"}</Text>
+        <Icon name={expanded ? "up" : "down"} size={20} />
       </Pressable>
 
-      {expanded
-        ? assets.map((asset) => (
+      {expanded ? (
+        <>
+          {assets.map((asset) => (
             <AssetRow
               key={asset.id}
               asset={asset}
               rates={rates}
               preferredCurrency={preferredCurrency}
-              canManage={canManageAsset(asset, currentUserId, teams)}
-              goldErrorLabel={goldErrorLabel}
-              onEdit={onEdit}
+              mine={asset.user_id === currentUserId}
+              onEdit={canManageAsset(asset, currentUserId, teams) ? onEdit : undefined}
             />
-          ))
-        : null}
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-11 justify-center border-t border-gray-100 px-4 active:opacity-60"
+            onPress={() => onAdd(bankName)}>
+            <Text className="text-sm font-semibold text-blue-700">+ {t.addAsset}</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }

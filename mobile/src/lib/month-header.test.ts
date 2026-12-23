@@ -1,28 +1,25 @@
 import { describe, it, expect, vi } from "vitest";
 import type { ReactElement } from "react";
 
-vi.mock("react-native", () => ({ Pressable: () => null, Text: () => null, View: () => null }));
-vi.mock("expo-symbols", () => ({ SymbolView: () => null }));
-vi.mock("@ptracker/shared/i18n", () => ({ useLang: () => ({ t: { games: "GAMES", wordsTitle: "WORDS" }, lang: "tr" }) }));
+vi.mock("react-native", () => ({ Text: () => null, View: () => null }));
+vi.mock("@/components/ui/icon-button", () => ({ IconButton: () => null }));
+vi.mock("@ptracker/shared/i18n", () => ({
+  useLang: () => ({
+    t: { games: "GAMES", wordsTitle: "WORDS", addPayment: "ADD", previousMonth: "PREV", nextMonth: "NEXT" },
+    lang: "tr",
+  }),
+}));
 vi.mock("@/lib/calendar", () => ({ formatMonthYear: () => "March 2026" }));
 
-import { Pressable } from "react-native";
+import { IconButton } from "@/components/ui/icon-button";
 import { MonthHeader } from "@/components/month-header";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
 
-function render(onOpenGames?: () => void, onOpenWords?: () => void): Node {
-  return MonthHeader({
-    year: 2026,
-    month: 2,
-    view: "list",
-    onPrev: vi.fn(),
-    onNext: vi.fn(),
-    onToggleView: vi.fn(),
-    onOpenGames,
-    onOpenWords,
-  }) as Node;
+function render(over: { onOpenGames?: () => void; onOpenWords?: () => void } = {}) {
+  const calls = { onPrev: vi.fn(), onNext: vi.fn(), onAdd: vi.fn() };
+  return { tree: MonthHeader({ year: 2026, month: 2, ...calls, ...over }) as Node, calls };
 }
 
 function nodes(node: unknown): Node[] {
@@ -32,41 +29,43 @@ function nodes(node: unknown): Node[] {
   return [el, ...nodes(el.props.children)];
 }
 
-function gamesButton(tree: Node) {
-  return nodes(tree).find((n) => n.type === Pressable && n.props.accessibilityLabel === "GAMES");
-}
+const button = (tree: Node, label: string) => nodes(tree).find((n) => n.type === IconButton && n.props.label === label);
+const press = (tree: Node, label: string) => (button(tree, label)!.props.onPress as () => void)();
 
-describe("MonthHeader games button", () => {
-  it("shows no games button without onOpenGames", () => {
-    expect(gamesButton(render())).toBeUndefined();
+describe("MonthHeader", () => {
+  it("moves between months and adds a payment", () => {
+    const { tree, calls } = render();
+    press(tree, "PREV");
+    press(tree, "NEXT");
+    press(tree, "ADD");
+    expect(calls.onPrev).toHaveBeenCalledTimes(1);
+    expect(calls.onNext).toHaveBeenCalledTimes(1);
+    expect(calls.onAdd).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the games from the button", () => {
+  it("shows games and words only when they can be opened", () => {
+    const { tree } = render();
+    expect(button(tree, "GAMES")).toBeUndefined();
+    expect(button(tree, "WORDS")).toBeUndefined();
+  });
+
+  it("opens games and My Words from their own buttons", () => {
     const onOpenGames = vi.fn();
-    const button = gamesButton(render(onOpenGames))!;
-    (button.props.onPress as () => void)();
-    expect(onOpenGames).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("MonthHeader words button", () => {
-  const wordsButton = (tree: Node) => nodes(tree).find((n) => n.type === Pressable && n.props.accessibilityLabel === "WORDS");
-
-  it("shows no words button without onOpenWords", () => {
-    expect(wordsButton(render(vi.fn()))).toBeUndefined();
-  });
-
-  it("opens My Words from the button, beside the games button", () => {
     const onOpenWords = vi.fn();
-    const tree = render(vi.fn(), onOpenWords);
-    expect(gamesButton(tree)).toBeDefined();
-    (wordsButton(tree)!.props.onPress as () => void)();
+    const { tree } = render({ onOpenGames, onOpenWords });
+    press(tree, "GAMES");
+    expect(onOpenGames).toHaveBeenCalledTimes(1);
+    expect(onOpenWords).not.toHaveBeenCalled();
+    press(tree, "WORDS");
     expect(onOpenWords).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the words button on its own", () => {
-    const tree = render(undefined, vi.fn());
-    expect(wordsButton(tree)).toBeDefined();
-    expect(gamesButton(tree)).toBeUndefined();
+  it("shows the games and words buttons each without the other", () => {
+    const words = render({ onOpenWords: vi.fn() }).tree;
+    expect(button(words, "WORDS")).toBeDefined();
+    expect(button(words, "GAMES")).toBeUndefined();
+    const games = render({ onOpenGames: vi.fn() }).tree;
+    expect(button(games, "GAMES")).toBeDefined();
+    expect(button(games, "WORDS")).toBeUndefined();
   });
 });
