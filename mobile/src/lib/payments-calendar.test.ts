@@ -65,7 +65,7 @@ async function renderCalendar(year: number, month: number, occurrences: Occurren
         people,
         selectedDay: null,
         onSelectDay,
-        busyKey: null,
+        busyKeys: [],
         onTogglePaid: () => undefined,
         onOpen: () => undefined,
       })

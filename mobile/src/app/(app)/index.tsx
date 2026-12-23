@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
-import { occurrenceKey } from "@/lib/occurrences";
+import { savingKey } from "@/lib/occurrences";
 import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
 import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
 import { fillTemplate } from "@ptracker/shared/word-game";
@@ -42,7 +42,7 @@ export default function Payments() {
   const { year, month } = cursor; // month is 0-indexed
   const [view, setView] = useState<PaymentsView>("list");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const inFlight = useRef(new Set<string>());
   const [filter, setFilter] = useState("all");
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
@@ -79,20 +79,32 @@ export default function Payments() {
     }
   }, [api]);
 
+  const showToast = useCallback((next: typeof toast) => {
+    clearTimeout(toastTimer.current);
+    setToast(next);
+    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  // An undo holds the counts from before; after any other change it would put back too much.
+  const reload = useCallback(() => {
+    showToast(null);
+    return load();
+  }, [load, showToast]);
+
   // Reloads on mount and every time a form modal closes and this tab regains focus,
   // which is how edits made in those modals show up here. Mark-paid edits the lists
   // in place instead (see onTogglePaid).
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      void reload();
+    }, [reload])
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await reload();
     setRefreshing(false);
-  }, [load]);
+  }, [reload]);
 
   const people = useMemo(() => buildPeople(teams, user), [teams, user]);
 
@@ -118,17 +130,11 @@ export default function Payments() {
     if (edit.recurrings) setRecurrings(edit.recurrings);
   }, []);
 
-  const showToast = useCallback((next: typeof toast) => {
-    clearTimeout(toastTimer.current);
-    setToast(next);
-    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
-  }, []);
-
   // Resolves to whether the server took the change.
   const runPlan = useCallback(
     async (key: string, plan: MarkPaidPlan) => {
       inFlight.current.add(key);
-      setBusyKey(key);
+      setBusyKeys([...inFlight.current]);
       applyEdit(plan.optimistic);
       try {
         const req = plan.request;
@@ -144,7 +150,7 @@ export default function Payments() {
         return false;
       } finally {
         inFlight.current.delete(key);
-        setBusyKey(null);
+        setBusyKeys([...inFlight.current]);
       }
     },
     [api, load, applyEdit, t.updateFailed]
@@ -152,7 +158,7 @@ export default function Payments() {
 
   const onTogglePaid = useCallback(
     async (o: Occurrence) => {
-      const key = occurrenceKey(o);
+      const key = savingKey(o);
       if (inFlight.current.has(key)) return;
       const undo = planUndoPaid(o, payments);
       showToast(null);
@@ -226,7 +232,7 @@ export default function Payments() {
         className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4 pb-24"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={reload} /> : null}
         <PaidSummary label={t.remaining} summary={summarizePaid(occurrences)} />
         <View className="flex-row items-center gap-3">
           <View className="flex-1">
@@ -251,7 +257,7 @@ export default function Payments() {
             occurrences={occurrences}
             people={people}
             meId={user?.id}
-            busyKey={busyKey}
+            busyKeys={busyKeys}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -264,7 +270,7 @@ export default function Payments() {
             meId={user?.id}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
-            busyKey={busyKey}
+            busyKeys={busyKeys}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -274,10 +280,10 @@ export default function Payments() {
       <PaymentSheet
         target={sheet}
         subtitle={sheetSubtitle}
-        toggling={busyKey !== null}
+        toggling={busyKeys.length > 0}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}
-        onChanged={load}
+        onChanged={reload}
         onEditSeries={onEditSeries}
         onMoreOptions={onMoreOptions}
       />

@@ -9,7 +9,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { OccurrenceRow } from "@/components/occurrence-row";
 import { Icon } from "@/components/ui/icon";
-import { occurrenceKey } from "@/lib/occurrences";
+import { occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 
 const TITLE_KEYS = {
@@ -28,7 +28,7 @@ export function MonthList({
   occurrences,
   people,
   meId,
-  busyKey,
+  busyKeys,
   onTogglePaid,
   onOpen,
 }: {
@@ -37,7 +37,7 @@ export function MonthList({
   occurrences: Occurrence[];
   people: People;
   meId?: string;
-  busyKey: string | null;
+  busyKeys: string[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -46,13 +46,13 @@ export function MonthList({
   const { groups, paid } = groupByUrgency(occurrences, year, month, new Date());
   const sum = (items: Occurrence[]) => formatMoneyTotals(sumByCurrency(items), t.numberLocale);
   const rows = (items: Occurrence[]) =>
-    items.map((o) => (
+    items.map((o, i) => (
       <OccurrenceRow
-        key={occurrenceKey(o)}
+        key={`${occurrenceKey(o)}-${i}`}
         occurrence={o}
         people={people}
         meId={meId}
-        busy={busyKey === occurrenceKey(o)}
+        busy={busyKeys.includes(savingKey(o))}
         onTogglePaid={onTogglePaid}
         onOpen={onOpen}
       />

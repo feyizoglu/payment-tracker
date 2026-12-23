@@ -15,12 +15,14 @@ const state = vi.hoisted(() => ({
     subtitle: string;
     toggling: boolean;
     onClose: () => void;
+    onChanged: () => void;
     onMoreOptions: (o: Occurrence) => void;
     onEditSeries: (o: Occurrence) => void;
   },
   calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void },
   list: null as null | {
     occurrences: Occurrence[];
+    busyKeys: string[];
     onTogglePaid: (o: Occurrence) => Promise<void>;
     onOpen: (o: Occurrence) => void;
   },
@@ -116,6 +118,7 @@ vi.mock("@/components/payments-calendar", () => ({
 }));
 
 import Payments from "@/app/(app)/index";
+import { savingKey } from "@/lib/occurrences";
 import { refreshWidget } from "@/lib/widget-refresh";
 
 interface Root {
@@ -323,6 +326,45 @@ describe("Payments mark paid", () => {
       await second;
     });
     expect(patch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a payment busy until its own change is stored, and holds the rest of its plan", async () => {
+    const other = { ...loan, id: "p-2" };
+    get.mockImplementation(async (url: string) => (url === "/api/payments?filter=all" ? [loan, other] : []));
+    const finish: Record<string, (v: unknown) => void> = {};
+    const patch = vi.fn((url: string) => new Promise((r) => (finish[url] = r)));
+    Object.assign(state.auth.api, { patch });
+    await render();
+    const second = () => list().occurrences.find((o) => o.sourceId === "p-2")!;
+    let changes: Promise<void>[] = [];
+    await act(async () => {
+      changes = [list().onTogglePaid(march()), list().onTogglePaid(second())];
+    });
+    await act(async () => {
+      finish["/api/payments/p-1"]({ ...loan, paid_installments: 3 });
+      await changes[0];
+    });
+    expect(list().busyKeys).toEqual([savingKey(second())]);
+    await act(async () => header().onNext());
+    await act(async () => list().onTogglePaid(second()));
+    expect(patch).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      finish["/api/payments/p-2"]({ ...other, paid_installments: 3 });
+      await changes[1];
+    });
+    expect(list().busyKeys).toEqual([]);
+    get.mockImplementation(async (url: string) => (url === "/api/payments?filter=all" ? [loan] : []));
+  });
+
+  it("takes the undo away once the lists are loaded again", async () => {
+    Object.assign(state.auth.api, { patch: vi.fn(async () => ({ ...loan, paid_installments: 3 })) });
+    await render();
+    await act(async () => list().onTogglePaid(march()));
+    expect(state.toast?.text).toBe("Loan paid");
+    state.toast = null;
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(state.toast).toBeNull();
   });
 
   it("refetches and drops the tick when the request fails", async () => {

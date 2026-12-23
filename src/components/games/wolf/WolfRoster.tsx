@@ -2,13 +2,13 @@
 
 import { useLang } from "@/lib/i18n";
 import { GAME_THEME, ROLE_NAME_KEYS, playerColor, type GameState } from "@/lib/wolf-game";
-import { action } from "../styles";
+import { action, screen } from "../styles";
 
 // The narrator's list of every player's role, shown once after the deal.
 export default function WolfRoster({ state, onStart }: { state: GameState; onStart: () => void }) {
   const { t } = useLang();
   return (
-    <div className="space-y-4 text-left">
+    <div className={`${screen} text-left`}>
       <p className="pt-2 text-center text-[26px] font-bold leading-8">{t.wolfAllRoles}</p>
       <ul className="space-y-2">
         {state.setup.players.map((name, seat) => (

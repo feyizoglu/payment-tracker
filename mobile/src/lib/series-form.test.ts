@@ -53,6 +53,12 @@ describe("initial state", () => {
     });
   });
 
+  it("keeps a three-decimal total the same when it is saved unchanged", () => {
+    for (const amount of [12.345, 999.999, 1200]) {
+      expect(installmentSeriesToBody(installmentSeriesState({ ...payment, amount })).amount).toBe(amount);
+    }
+  });
+
   it("trims the stored end_month down to the picker's 'yyyy-MM'", () => {
     expect(recurringSeriesState(recurring).endMonth).toBe("2026-12");
     expect(recurringSeriesState({ ...recurring, end_month: null }).endMonth).toBe("");

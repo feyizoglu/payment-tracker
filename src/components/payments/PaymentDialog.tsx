@@ -75,7 +75,8 @@ export default function PaymentDialog({
   // A reminder with no amount yet opens on the amount, the one thing it is waiting for.
   const noAmount = o.amount == null;
   const [step, setStep] = useState<"view" | "edit" | "delete">(noAmount ? "edit" : "view");
-  const [amount, setAmount] = useState(o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 }));
+  const initialAmount = o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 });
+  const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(initialDate);
   const [scope, setScope] = useState<Scope>("one");
   const [busy, setBusy] = useState(false);
@@ -93,7 +94,8 @@ export default function PaymentDialog({
 
   function save(e: FormEvent) {
     e.preventDefault();
-    const value = parseAmount(amount);
+    // The field shows two decimals; left alone, the stored amount stays exact.
+    const value = o.amount != null && amount === initialAmount ? o.amount : parseAmount(amount);
     if (!(value > 0)) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({
       occurrence: o,

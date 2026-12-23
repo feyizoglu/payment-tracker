@@ -92,7 +92,8 @@ function SheetBody({
 
   // A reminder with no amount yet opens on the amount, the one thing it is waiting for.
   const [step, setStep] = useState<"view" | "edit" | "delete">(o.amount == null ? "edit" : "view");
-  const [amount, setAmount] = useState(o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 }));
+  const initialAmount = o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 });
+  const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(initialDate);
   const [scope, setScope] = useState<"one" | "forward">("one");
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +113,8 @@ function SheetBody({
   }
 
   function save() {
-    const value = parseAmount(amount);
+    // The field shows two decimals; left alone, the stored amount stays exact.
+    const value = o.amount != null && amount === initialAmount ? o.amount : parseAmount(amount);
     if (!(value > 0)) {
       setError(t.amountPositive);
       return;

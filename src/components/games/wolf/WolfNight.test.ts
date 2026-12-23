@@ -218,6 +218,7 @@ describe("WolfRoster", () => {
   it("lists every player with their role and starts the night", () => {
     const s = game(["wolf", "seer", "villager", "villager", "doctor"], { phase: "deal", turn: 5 }, { night: "narrator" });
     const tree = WolfRoster({ state: s, onStart }) as Node;
+    expect(String(tree.props.className)).toContain("flex-col");
     expect(nodes(tree).filter((n) => n.type === "li").map(text)).toEqual([
       "AnnwolfRoleWolf",
       "BobwolfRoleSeer",

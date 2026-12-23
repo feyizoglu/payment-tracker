@@ -192,6 +192,7 @@ describe("WolfDay", () => {
   it("lets the phone holder enter the table's vote: a living player or Nobody, or go back", () => {
     const tree = render(day({ dayStep: "vote" }));
     expect(text(tree)).toContain("wolfVoteQuestion");
+    expect(String(tree.props.className)).toContain("flex-col");
     const picker = find(tree, WolfPicker)!;
     expect(picker.props.options).toEqual([0, 2, 3].map((seat) => ({ seat, enabled: true })));
     expect(picker.props.onPick).toBe(onVoteOut);

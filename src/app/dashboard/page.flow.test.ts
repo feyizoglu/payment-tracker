@@ -90,6 +90,18 @@ describe("Dashboard", () => {
     await run(() => finish(null));
   });
 
+  it("takes the undo away once a payment is changed another way", async () => {
+    const fetch = serve();
+    await render();
+    await click("Loan: mark as paid");
+    expect(nodes("button").some((n) => textOf(n.props.children) === "Undo")).toBe(true);
+    await click("All series");
+    await click("Loan: Number of Installments");
+    await click("10 Dec 2026: mark as paid");
+    expect(sent(fetch)?.body).toEqual({ paid_installments: 4 });
+    expect(nodes("button").some((n) => textOf(n.props.children) === "Undo")).toBe(false);
+  });
+
   it("filters the month by team", async () => {
     serve();
     await render();

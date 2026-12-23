@@ -60,6 +60,16 @@ describe("PaymentDialog", () => {
     expect(calls.onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the exact amount when only the date is changed", async () => {
+    const fetch = stubFetch(() => ({}));
+    const third = { ...installment, amount: 12.345 };
+    await open({ occurrence: third, lines: [third], payment: loan });
+    await click("Edit this installment");
+    await type({ type: "date" }, "2026-04-02");
+    await submit();
+    expect(sent(fetch)?.body).toMatchObject({ due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 12.345 }] });
+  });
+
   it("asks about the later installments only for a day change", async () => {
     const fetch = stubFetch(() => ({}));
     await open({ occurrence: installment, lines: [installment], payment: loan });

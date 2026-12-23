@@ -53,7 +53,7 @@ export default function WolfDay({
 
   if (state.dayStep === "vote") {
     return (
-      <div className="space-y-5 text-center">
+      <div className={`${screen} text-center`}>
         <p className="pt-2 text-[26px] font-bold leading-8 text-gray-900">{t.wolfVoteQuestion}</p>
         <WolfPicker
           options={living.map((seat) => ({ seat, enabled: true }))}

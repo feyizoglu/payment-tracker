@@ -170,6 +170,18 @@ describe("PaymentSheet", () => {
     expect(state.texts).toContain("15 March 2026, Personal, You");
   });
 
+  it("keeps the exact amount when only the date is changed", async () => {
+    const third = { ...installment, amount: 12.345 };
+    await show({ occurrence: third, lines: [third], payment: loan });
+    await press("Edit this installment");
+    await act(async () => state.date!.onChange("2026-04-02"));
+    await press("Save");
+    expect(state.api.put).toHaveBeenCalledWith(
+      "/api/payments/p-1/override",
+      expect.objectContaining({ due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 12.345 }] })
+    );
+  });
+
   it("closes and marks the payment paid", async () => {
     await show({ occurrence: installment, lines: [installment], payment: loan });
     await press("Mark as paid");

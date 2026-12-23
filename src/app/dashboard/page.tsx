@@ -27,7 +27,7 @@ import { useLang } from "@/lib/i18n";
 import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@/lib/mark-paid";
 import { parseMonthParam } from "@/lib/month-param";
 import { filterByTeam, summarizePaid } from "@/lib/month-view";
-import { occurrenceKey } from "@/lib/occurrences";
+import { savingKey } from "@/lib/occurrences";
 import { getOccurrencesForMonth } from "@/lib/payments";
 import { buildPeople } from "@/lib/people";
 import { myColorFromTeams } from "@/lib/teams";
@@ -132,6 +132,12 @@ function Dashboard() {
     if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }, []);
 
+  // An undo holds the counts from before; after any other change it would put back too much.
+  const reload = useCallback(() => {
+    showToast(null);
+    return loadPayments();
+  }, [loadPayments, showToast]);
+
   // Resolves to whether the server took the change.
   const runPlan = useCallback(
     async (key: string, plan: MarkPaidPlan) => {
@@ -160,7 +166,7 @@ function Dashboard() {
 
   const togglePaid = useCallback(
     async (o: Occurrence) => {
-      const key = occurrenceKey(o);
+      const key = savingKey(o);
       if (inFlight.current.has(key)) return;
       const undo = planUndoPaid(o, payments);
       showToast(null);
@@ -275,7 +281,7 @@ function Dashboard() {
           </div>
         </div>
 
-        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={() => void loadPayments()} /> : null}
+        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={() => void reload()} /> : null}
 
         {!ready ? null : allSeries ? (
           <>
@@ -287,7 +293,7 @@ function Dashboard() {
               teams={teams}
               people={people}
               meId={meId}
-              onChanged={() => void loadPayments()}
+              onChanged={() => void reload()}
             />
           </>
         ) : (
@@ -345,7 +351,7 @@ function Dashboard() {
           defaultTeamId={activeFilter === "all" || activeFilter === "personal" ? "" : activeFilter}
           defaultDate={toIsoDate(day)}
           onClose={close}
-          onCreated={() => void loadPayments()}
+          onCreated={() => void reload()}
         />
       ) : null}
       {open?.kind === "reports" ? <DateRangeReport payments={shownPayments} recurrings={shownRecurrings} onClose={close} /> : null}
@@ -359,7 +365,7 @@ function Dashboard() {
           toggling={busyKeys.length > 0}
           onClose={close}
           onTogglePaid={togglePaid}
-          onChanged={() => void loadPayments()}
+          onChanged={() => void reload()}
           onEditSeries={(occurrence) => setOpen({ kind: "series", occurrence })}
           onMoreOptions={(occurrence) => setOpen({ kind: "amounts", occurrence })}
         />
@@ -370,11 +376,11 @@ function Dashboard() {
           payments={payments}
           recurrings={recurrings}
           onClose={close}
-          onSaved={() => void loadPayments()}
+          onSaved={() => void reload()}
         />
       ) : null}
-      {seriesPayment ? <EditPaymentDialog payment={seriesPayment} onClose={close} onSaved={() => void loadPayments()} /> : null}
-      {seriesRecurring ? <EditRecurringDialog recurring={seriesRecurring} onClose={close} onSaved={() => void loadPayments()} /> : null}
+      {seriesPayment ? <EditPaymentDialog payment={seriesPayment} onClose={close} onSaved={() => void reload()} /> : null}
+      {seriesRecurring ? <EditRecurringDialog recurring={seriesRecurring} onClose={close} onSaved={() => void reload()} /> : null}
     </div>
   );
 }

@@ -8,6 +8,12 @@ export function occurrenceKey(o: Occurrence): string {
   return `${o.kind}-${o.sourceId}-${o.installmentIndex ?? o.period}-${o.currency}`;
 }
 
+// Changes under the same key overwrite each other on the server, so they go one at a time: every
+// tick of an instalment plan stores its paid count, a reminder is stored month by month.
+export function savingKey(o: Occurrence): string {
+  return o.kind === "installment" ? `installment-${o.sourceId}` : `recurring-${o.sourceId}-${o.period}`;
+}
+
 // Short type badge: the caller's "monthly" label for a recurring reminder, else the
 // 1-indexed installment position "N/M" (e.g. index 2 of 12 -> "3/12"). The label is a
 // parameter because this is a pure function — it cannot read the dictionary itself.

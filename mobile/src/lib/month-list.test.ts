@@ -70,7 +70,7 @@ async function render(occurrences: Occurrence[], month = 11) {
   await act(async () =>
     root?.render(
       createElement(MonthList, {
-        year: 2026, month, occurrences, people: {}, busyKey: null, onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month, occurrences, people: {}, busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );
@@ -102,6 +102,13 @@ describe("MonthList urgency groups", () => {
   it("titles the current month's groups by urgency, each with its own sum", async () => {
     await render(month);
     expect(children()).toEqual(["Overdue", "₺100.00", "This week", "₺200.00", "By month end", "₺300.00 + $10.00"]);
+  });
+
+  it("draws two amounts in the same currency as two rows", async () => {
+    const problems = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await render([occ("Phone", 26), occ("Phone", 26, { amount: 50 })]);
+    expect(problems).not.toHaveBeenCalled();
+    problems.mockRestore();
   });
 
   it("colours the late group red and the others dark", async () => {

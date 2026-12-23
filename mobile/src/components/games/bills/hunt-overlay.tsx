@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLang } from "@ptracker/shared/i18n";
 import type { HuntPhase } from "@ptracker/shared/bill-hunt";
@@ -39,6 +40,7 @@ export function HuntOverlay({
   onBack: () => void;
 }) {
   const { t } = useLang();
+  const { bottom } = useSafeAreaInsets();
   const bestLine = best !== null ? fillTemplate(t.soloBest, { n: String(best) }) : " ";
   if (phase === "ready") {
     return (
@@ -67,7 +69,7 @@ export function HuntOverlay({
           ink={ink}
         />
         {phase === "throwing" ? (
-          <View style={{ position: "absolute", bottom: 16, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 8 }}>
+          <View style={{ position: "absolute", bottom: bottom + 16, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
               onPress={onSpeedUp}
@@ -80,7 +82,7 @@ export function HuntOverlay({
             </Pressable>
           </View>
         ) : (
-          <View pointerEvents="none" style={{ position: "absolute", bottom: 20, left: 16, right: 16 }}>
+          <View pointerEvents="none" style={{ position: "absolute", bottom: bottom + 20, left: 16, right: 16 }}>
             <Text className="text-center text-base" style={{ color: ink }}>
               {t.huntHint}
             </Text>

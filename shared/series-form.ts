@@ -1,4 +1,4 @@
-import { parseAmount } from "./money";
+import { amountInput, parseAmount } from "./money";
 import type { Payment, RecurringPayment } from "./types";
 
 // Pure form logic for the two "edit series" screens (an installment payment and a
@@ -30,7 +30,7 @@ export interface SeriesMessages {
 export function installmentSeriesState(payment: Payment): InstallmentSeriesState {
   return {
     name: payment.name,
-    amount: String(payment.amount),
+    amount: amountInput(payment.amount),
     currency: payment.currency ?? "TRY",
     totalInstallments: String(payment.total_installments),
   };

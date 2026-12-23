@@ -15,6 +15,7 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@ptracker/shared/i18n")>();
   return { ...actual, useLang: () => ({ t: actual.translationsFor("en"), lang: "en" }) };
 });
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 48, left: 0, right: 0 }) }));
 vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }));
 
 import { Pressable, Text, View } from "react-native";
@@ -156,6 +157,13 @@ describe("HuntOverlay", () => {
     (back.props.onPress as () => void)();
     expect(base.onCallBack).toHaveBeenCalled();
     expect(words(throwing)).toEqual(expect.arrayContaining(["Speed up", "Call back"]));
+  });
+
+  it("keeps the hint and the throw buttons above the system bar", () => {
+    const bottom = (phase: "aiming" | "throwing") =>
+      render({ phase }).filter((n) => n.type === View).map((n) => styleOf(n)?.bottom).find((b) => b !== undefined);
+    expect(bottom("aiming")).toBe(68);
+    expect(bottom("throwing")).toBe(64);
   });
 
   it("shows the months lasted and a new best on the score card, with guarded buttons", () => {

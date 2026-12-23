@@ -7,7 +7,7 @@ import { card } from "@/components/ui/styles";
 import { useLang } from "@/lib/i18n";
 import { formatMoneyTotals } from "@/lib/money";
 import { groupByUrgency, type UrgencyGroupId } from "@/lib/month-view";
-import { occurrenceKey } from "@/lib/occurrences";
+import { occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { fillTemplate } from "@/lib/word-game";
@@ -52,7 +52,7 @@ export default function MonthList({
         occurrence={o}
         people={people}
         meId={meId}
-        busy={busyKeys.includes(occurrenceKey(o))}
+        busy={busyKeys.includes(savingKey(o))}
         onTogglePaid={onTogglePaid}
         onOpen={onOpen}
       />
