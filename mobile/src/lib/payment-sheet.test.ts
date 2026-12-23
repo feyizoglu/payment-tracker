@@ -207,6 +207,18 @@ describe("PaymentSheet", () => {
     });
   });
 
+  it("takes what was typed to the full form", async () => {
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    await press("Edit this installment");
+    await act(async () => state.date!.onChange("2026-04-02"));
+    await press("Add another currency or reset");
+    expect(calls.onMoreOptions).toHaveBeenLastCalledWith(installment, { date: "2026-04-02" });
+    await show({ occurrence: bill, lines: [bill] });
+    await act(async () => state.amount!.onChangeText("500"));
+    await press("Add another currency or reset");
+    expect(calls.onMoreOptions).toHaveBeenLastCalledWith(bill, expect.objectContaining({ amount: "500" }));
+  });
+
   it("closes and marks the payment paid", async () => {
     await show({ occurrence: installment, lines: [installment], payment: loan });
     await press("Mark as paid");

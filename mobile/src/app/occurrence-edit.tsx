@@ -20,6 +20,7 @@ import {
   initialAmountLines,
   parseOccurrenceRef,
   shouldShowScope,
+  withDraft,
   type AmountLine,
 } from "@/lib/occurrence-edit";
 
@@ -37,6 +38,8 @@ export default function OccurrenceEditScreen() {
     installmentIndex?: string;
     period?: string;
     dueDate?: string; // 'yyyy-MM-dd' — identifies which month to rebuild
+    date?: string; // typed in the short form, as is `amount`
+    amount?: string;
   }>();
 
   const [occurrence, setOccurrence] = useState<Occurrence | null>(null);
@@ -83,9 +86,9 @@ export default function OccurrenceEditScreen() {
         const iso = toIsoDate(found.dueDate);
         setOccurrence(found);
         setInitialDate(iso);
-        setDate(iso);
+        setDate(params.date ?? iso);
         const filled = initialAmountLines(found, payments ?? [], recurrings ?? []);
-        setLines(filled);
+        setLines(withDraft(filled, { date: params.date ?? iso, amount: params.amount }));
         setInitial({ payment: payments?.find((p) => p.id === found.sourceId), lines: filled });
       })
       .catch((e) => {

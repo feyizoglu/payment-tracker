@@ -18,6 +18,7 @@ export interface RecurringSeriesState {
   dayOfMonth: string;
   currency: string;
   endMonth: string; // 'yyyy-MM' | ''
+  shownDay: number; // the day the form opened on
 }
 
 export interface SeriesMessages {
@@ -43,9 +44,11 @@ export function recurringDay(recurring: RecurringPayment, today = new Date()): n
 }
 
 export function recurringSeriesState(recurring: RecurringPayment): RecurringSeriesState {
+  const shownDay = recurringDay(recurring);
   return {
     name: recurring.name,
-    dayOfMonth: String(recurringDay(recurring)),
+    dayOfMonth: String(shownDay),
+    shownDay,
     currency: recurring.currency ?? "TRY",
     // end_month is stored as a full 'yyyy-MM-01' date; the picker speaks 'yyyy-MM'.
     endMonth: recurring.end_month ? recurring.end_month.slice(0, 7) : "",
@@ -92,10 +95,11 @@ export function installmentSeriesToBody(state: InstallmentSeriesState): Record<s
   };
 }
 
-// A new day is for the whole series, so it replaces the earlier "this and following" changes.
+// A new day is for the whole series, so it replaces the earlier "this and following" changes,
+// coming ones included. A day left alone keeps them.
 export function recurringSeriesToBody(state: RecurringSeriesState, recurring: RecurringPayment): Record<string, unknown> {
   const day = parseInt(state.dayOfMonth, 10);
-  const dayEdited = day !== recurringDay(recurring);
+  const dayEdited = day !== state.shownDay;
   return {
     name: state.name.trim(),
     day_of_month: dayEdited ? day : recurring.day_of_month,

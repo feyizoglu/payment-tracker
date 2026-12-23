@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, List, Plus } from "lucide-react";
+import { WIDE } from "@/components/AppNav";
 import DateRangeReport from "@/components/DateRangeReport";
 import PaymentForm from "@/components/PaymentForm";
 import PayUntil from "@/components/PayUntil";
@@ -21,6 +22,7 @@ import Pills from "@/components/ui/Pills";
 import Segmented from "@/components/ui/Segmented";
 import UndoToast from "@/components/ui/UndoToast";
 import { button, toolSize } from "@/components/ui/styles";
+import type { EditDraft } from "@/lib/amount-lines";
 import { formatMonthYear, shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
@@ -55,7 +57,8 @@ export default function DashboardPage() {
 type Open =
   | { kind: "add" | "reports" | "teams" }
   | { kind: "payment"; target: DialogTarget }
-  | { kind: "amounts" | "series"; occurrence: Occurrence };
+  | { kind: "series"; occurrence: Occurrence }
+  | { kind: "amounts"; occurrence: Occurrence; draft?: EditDraft };
 
 function Dashboard() {
   const { data: session, status } = useSession();
@@ -208,7 +211,7 @@ function Dashboard() {
   };
   // A new payment starts on the calendar's day while the calendar is on the screen, else on the tapped day or today.
   const newPaymentDay = () => {
-    const calendarShown = !allSeries && (view === "calendar" || window.matchMedia("(min-width: 1024px)").matches);
+    const calendarShown = !allSeries && (view === "calendar" || window.matchMedia(WIDE).matches);
     return calendarShown ? day : (selectedDay ?? new Date());
   };
   const openPayment = (o: Occurrence) => {
@@ -377,7 +380,7 @@ function Dashboard() {
           onTogglePaid={togglePaid}
           onChanged={() => void reload()}
           onEditSeries={(occurrence) => setOpen({ kind: "series", occurrence })}
-          onMoreOptions={(occurrence) => setOpen({ kind: "amounts", occurrence })}
+          onMoreOptions={(occurrence, draft) => setOpen({ kind: "amounts", occurrence, draft })}
         />
       ) : null}
       {open?.kind === "amounts" ? (
@@ -385,6 +388,7 @@ function Dashboard() {
           occurrence={open.occurrence}
           payments={payments}
           recurrings={recurrings}
+          draft={open.draft}
           onClose={close}
           onSaved={() => void reload()}
         />

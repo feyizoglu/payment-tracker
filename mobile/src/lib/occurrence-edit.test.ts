@@ -265,6 +265,15 @@ describe("reset path", () => {
 });
 
 describe("routes", () => {
+  it("carries what was typed in the short form", () => {
+    expect(occurrenceEditRoute(installmentOcc, "2026-08-10", { date: "2026-08-20", amount: "" }).params).toMatchObject({
+      dueDate: "2026-08-10",
+      date: "2026-08-20",
+      amount: "",
+    });
+    expect(occurrenceEditRoute(installmentOcc, "2026-08-10").params).not.toHaveProperty("amount");
+  });
+
   it("round-trips an installment occurrence through parseOccurrenceRef", () => {
     const { params } = occurrenceEditRoute(installmentOcc, "2026-08-10");
     expect(params.dueDate).toBe("2026-08-10");

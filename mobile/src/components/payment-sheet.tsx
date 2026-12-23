@@ -1,4 +1,4 @@
-import { quickEditAmounts } from "@ptracker/shared/amount-lines";
+import { quickEditAmounts, type EditDraft } from "@ptracker/shared/amount-lines";
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
@@ -33,7 +33,7 @@ interface SheetActions {
   onTogglePaid: (o: Occurrence) => void;
   onChanged: () => void; // something was saved or deleted; the lists are stale
   onEditSeries: (o: Occurrence) => void;
-  onMoreOptions: (o: Occurrence) => void;
+  onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
 }
 
 function ActionRow({ title, hint, danger = false, onPress }: { title: string; hint?: string; danger?: boolean; onPress: () => void }) {
@@ -136,6 +136,8 @@ function SheetBody({
   // The short form holds one amount; an occurrence paid in several currencies needs the full one.
   const editOne = () => (lines.length > 1 ? leave(() => onMoreOptions(o)) : setStep("edit"));
 
+  // What was typed goes along to the full form.
+  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount } : undefined;
   const paidButton = (tone?: "outline") => (
     <PrimaryButton
       label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
@@ -208,7 +210,7 @@ function SheetBody({
           <PrimaryButton label={busy ? t.saving : t.save} onPress={save} busy={busy} />
           {o.amount == null ? paidButton("outline") : null}
           <View>
-            <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o))} />
+            <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o, draft))} />
             {o.amount == null ? (
               <>
                 <ActionRow title={t.editSeries} hint={t.editSeriesHintRecurring} onPress={() => leave(() => onEditSeries(o))} />

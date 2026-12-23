@@ -6,6 +6,7 @@ import type { Occurrence } from "./types";
 // groups and the "3 days overdue" labels. Shared by the web dashboard and the mobile app.
 
 const DAY_MS = 86_400_000;
+// "This week" is the next five days on purpose, not the rest of the calendar week.
 const WEEK_DAYS = 5;
 
 // `filter` is "all", "personal", or a team id, like filterAssets.

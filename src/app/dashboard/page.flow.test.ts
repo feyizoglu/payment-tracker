@@ -213,6 +213,19 @@ describe("Dashboard", () => {
     expect(shows("Edit Payment")).toBe(true);
   });
 
+  it("takes what was typed in the short form to the full one", async () => {
+    const fetch = serve();
+    await render();
+    await click("Loan10 Nov Tue");
+    await click("Edit this installment");
+    await type({ inputMode: "decimal" }, "90");
+    await type({ type: "date" }, "2026-11-12", 1);
+    await click("Add another currency or reset");
+    expect(field({ inputMode: "decimal" }).props.value).toBe("90");
+    await submit();
+    expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: "2026-11-12", amounts: [{ currency: "TRY", amount: 90 }] });
+  });
+
   it("shows every series and comes back to the month", async () => {
     serve();
     await render();

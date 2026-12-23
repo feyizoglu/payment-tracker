@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { Payment, RecurringPayment } from "@ptracker/shared/types";
 import {
   installmentSeriesState,
@@ -127,8 +127,8 @@ describe("request bodies", () => {
   });
 
   it("clears the end month with null so the server unsets it", () => {
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "" }, recurring).end_month).toBeNull();
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03" }, recurring).end_month).toBe(
+    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "", shownDay: 5 }, recurring).end_month).toBeNull();
+    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03", shownDay: 5 }, recurring).end_month).toBe(
       "2027-03"
     );
   });
@@ -141,5 +141,19 @@ describe("request bodies", () => {
     expect(renamed).toMatchObject({ name: "New", day_of_month: 5 });
     expect(renamed).not.toHaveProperty("day_changes");
     expect(recurringSeriesToBody({ ...state, dayOfMonth: "15" }, moved)).toMatchObject({ day_of_month: 15, day_changes: [] });
+  });
+
+  it("compares the day with the one the form opened on, even when the month turned meanwhile", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const moved = { ...recurring, day_of_month: 5, day_changes: [{ from: "2026-12-01", day: 10 }] };
+      vi.setSystemTime(new Date(2026, 10, 30));
+      const state = recurringSeriesState(moved);
+      vi.setSystemTime(new Date(2026, 11, 1));
+      expect(state.dayOfMonth).toBe("5");
+      expect(recurringSeriesToBody({ ...state, name: "New" }, moved)).not.toHaveProperty("day_changes");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

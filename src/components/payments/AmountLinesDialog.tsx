@@ -7,7 +7,7 @@ import CurrencySelect from "@/components/ui/CurrencySelect";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
 import { button, dialogSize, input, label } from "@/components/ui/styles";
-import { formAmounts, initialAmountLines, type AmountLine } from "@/lib/amount-lines";
+import { formAmounts, initialAmountLines, withDraft, type AmountLine, type EditDraft } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
@@ -21,22 +21,24 @@ export default function AmountLinesDialog({
   occurrence: o,
   payments,
   recurrings,
+  draft,
   onClose,
   onSaved,
 }: {
   occurrence: Occurrence;
   payments: Payment[];
   recurrings: RecurringPayment[];
+  draft?: EditDraft;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t, lang } = useLang();
   const recurring = o.kind === "recurring";
   const initialDate = toIsoDate(o.dueDate);
-  const [date, setDate] = useState(initialDate);
+  const [date, setDate] = useState(draft?.date ?? initialDate);
   const [scope, setScope] = useState<Scope>("one");
   const [initialLines] = useState(() => initialAmountLines(o, payments, recurrings));
-  const [lines, setLines] = useState<AmountLine[]>(initialLines);
+  const [lines, setLines] = useState<AmountLine[]>(() => withDraft(initialLines, draft));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

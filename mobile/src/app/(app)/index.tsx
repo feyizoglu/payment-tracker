@@ -1,3 +1,4 @@
+import type { EditDraft } from "@ptracker/shared/amount-lines";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -188,8 +189,8 @@ export default function Payments() {
   );
   const closeSheet = useCallback(() => setSheet(null), []);
 
-  const onMoreOptions = useCallback((o: Occurrence) => {
-    router.push(occurrenceEditRoute(o, toIsoDate(o.dueDate)));
+  const onMoreOptions = useCallback((o: Occurrence, draft?: EditDraft) => {
+    router.push(occurrenceEditRoute(o, toIsoDate(o.dueDate), draft));
   }, []);
 
   const onEditSeries = useCallback((o: Occurrence) => {

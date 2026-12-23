@@ -1,4 +1,4 @@
-import { isGoldType } from "./economy";
+import { goldUnit, isGoldType } from "./economy";
 import { amountInput, parseAmount, parseQuantity } from "./money";
 import type { Asset, Currency } from "./types";
 
@@ -41,7 +41,7 @@ export function assetEditState(asset: Asset): AssetEditState {
 
 // Weighed in grams; the other gold types are coins, counted in pieces.
 function isWeighedGold(currency: Currency): boolean {
-  return currency === "BILEZIK" || currency === "GRAM_ALTIN";
+  return isGoldType(currency) && goldUnit(currency) === "gr";
 }
 
 function readAmount(state: { amount: string; currency: Currency }): number {

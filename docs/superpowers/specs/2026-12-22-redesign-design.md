@@ -25,6 +25,7 @@ The owner supplied 22 HTML screens ("PayTrack iyileştirme") and asked for the p
 
 ## Differences from the supplied screens
 
+- "This week" means today and the next five days, whatever day it is. The owner chose this over the calendar week on 2026-12-23.
 - The web "All" view stays, as an "All series" button beside Reports. The three stat cards go.
 - Dark colours are ours; the design has only light ones. Colours still come from the CSS variables in `mobile/tailwind.css` and `src/app/globals.css`.
 - The mobile asset row opens the existing asset screen instead of an inline amount field, because that screen also changes the bank and deletes.

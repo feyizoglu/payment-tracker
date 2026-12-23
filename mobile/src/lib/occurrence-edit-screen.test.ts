@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import type { Payment } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
+  draft: {} as { date?: string; amount?: string },
   form: null as null | { onSubmit: () => void },
   date: null as null | { value: string; onChange: (v: string) => void },
   lines: null as null | { lines: { currency: string; amount: string }[]; onChange: (v: { currency: string; amount: string }[]) => void },
@@ -18,7 +19,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("expo-router", () => ({
   router: { back: vi.fn() },
-  useLocalSearchParams: () => ({ kind: "installment", sourceId: "p1", installmentIndex: "2", period: "", dueDate: "2026-08-10" }),
+  useLocalSearchParams: () => ({ kind: "installment", sourceId: "p1", installmentIndex: "2", period: "", dueDate: "2026-08-10", ...state.draft }),
 }));
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@ptracker/shared/i18n")>();
@@ -99,6 +100,7 @@ beforeEach(() => {
   state.lines = null;
   state.put.mockClear();
   state.payments = [plan];
+  state.draft = {};
 });
 
 afterEach(async () => {
@@ -119,6 +121,20 @@ describe("OccurrenceEditScreen submit", () => {
       installment_index: 2,
       due_date: "2026-08-20",
       amounts: [],
+    });
+  });
+
+  it("opens on what was typed in the short form", async () => {
+    state.draft = { date: "2026-08-20", amount: "90" };
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    expect(state.date?.value).toBe("2026-08-20");
+    expect(state.lines?.lines).toEqual([{ currency: "TRY", amount: "90" }]);
+    await act(async () => state.form!.onSubmit());
+    expect(state.put).toHaveBeenCalledWith("/api/payments/p1/override", {
+      installment_index: 2,
+      due_date: "2026-08-20",
+      amounts: [{ currency: "TRY", amount: 90 }],
     });
   });
 

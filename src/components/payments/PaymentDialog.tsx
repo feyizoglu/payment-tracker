@@ -7,7 +7,7 @@ import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/PaidSummary";
 import { amountInput, button, dialogSize, input, label } from "@/components/ui/styles";
-import { quickEditAmounts } from "@/lib/amount-lines";
+import { quickEditAmounts, type EditDraft } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
@@ -69,7 +69,7 @@ export default function PaymentDialog({
   onTogglePaid: (o: Occurrence) => void;
   onChanged: () => void; // something was saved or deleted; the lists are stale
   onEditSeries: (o: Occurrence) => void;
-  onMoreOptions: (o: Occurrence) => void;
+  onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
 }) {
   const { t, lang } = useLang();
   const { occurrence: o, lines, payment } = target;
@@ -117,6 +117,8 @@ export default function PaymentDialog({
     onClose();
     action(o);
   };
+  // What was typed goes along to the full form.
+  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount } : undefined;
   const paidButton = (look: string) => (
     <button
       type="button"
@@ -192,7 +194,7 @@ export default function PaymentDialog({
           </button>
           {noAmount ? paidButton(button.outline) : null}
           <div>
-            <ActionRow title={t.moreEditOptions} onClick={leave(onMoreOptions)} />
+            <ActionRow title={t.moreEditOptions} onClick={leave((opened) => onMoreOptions(opened, draft))} />
             {noAmount ? seriesRows : null}
           </div>
         </form>

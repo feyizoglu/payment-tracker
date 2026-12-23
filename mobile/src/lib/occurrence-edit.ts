@@ -1,4 +1,5 @@
 import { isPureDayChange } from "@ptracker/shared/payments";
+import type { EditDraft } from "@ptracker/shared/amount-lines";
 import type { Occurrence } from "@ptracker/shared/types";
 
 export * from "@ptracker/shared/amount-lines";
@@ -66,7 +67,7 @@ export function shouldShowScope(
 
 // Route targets for the two edit entry points on an occurrence row. Built here rather
 // than inline in the screens so the param names stay in sync with parseOccurrenceRef.
-export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string) {
+export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string, draft?: EditDraft) {
   return {
     pathname: "/occurrence-edit" as const,
     params: {
@@ -75,6 +76,8 @@ export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string) {
       installmentIndex: occurrence.installmentIndex != null ? String(occurrence.installmentIndex) : "",
       period: occurrence.period ?? "",
       dueDate,
+      ...(draft ? { date: draft.date } : {}),
+      ...(draft?.amount !== undefined ? { amount: draft.amount } : {}),
     },
   };
 }

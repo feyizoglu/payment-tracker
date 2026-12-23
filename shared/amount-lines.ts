@@ -53,6 +53,17 @@ export function initialAmountLines(
   return amounts.map((a) => ({ currency: a.currency, amount: a.amount ? amountInput(a.amount) : "" }));
 }
 
+// What was typed in the short form before the full one was opened from it.
+export interface EditDraft {
+  date: string; // 'yyyy-MM-dd'
+  amount?: string; // only when it was changed
+}
+
+export function withDraft(lines: AmountLine[], draft?: EditDraft): AmountLine[] {
+  const { amount } = draft ?? {};
+  return amount === undefined ? lines : lines.map((line, i) => (i === 0 ? { ...line, amount } : line));
+}
+
 // Blank rows are dropped; anything else must be a positive number. Returns null on the
 // first invalid row so the caller can show its own message.
 export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
