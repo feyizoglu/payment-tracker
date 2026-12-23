@@ -8,7 +8,7 @@ interface Rec {
   props: Record<string, unknown>;
 }
 
-const rendered = vi.hoisted(() => ({ records: [] as Rec[] }));
+const rendered = vi.hoisted(() => ({ records: [] as Rec[], rows: [] as [string, boolean][] }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -24,9 +24,15 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
   useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments" }, lang: "en" }),
 }));
-vi.mock("@/components/occurrence-row", () => ({ OccurrenceRow: () => null }));
+vi.mock("@/components/occurrence-row", () => ({
+  OccurrenceRow: ({ occurrence, busy }: { occurrence: Occurrence; busy: boolean }) => {
+    rendered.rows.push([occurrence.name, busy]);
+    return null;
+  },
+}));
 
 import { PaymentsCalendar } from "@/components/payments-calendar";
+import { savingKey } from "@/lib/occurrences";
 import type { People } from "./people";
 
 interface Root {
@@ -53,8 +59,15 @@ function container() {
   return { nodeType: 1, nodeName: "DIV", tagName: "DIV", ownerDocument: { nodeType: 9, ...listeners }, ...listeners };
 }
 
-async function renderCalendar(year: number, month: number, occurrences: Occurrence[], people: People = {}) {
+async function renderCalendar(
+  year: number,
+  month: number,
+  occurrences: Occurrence[],
+  people: People = {},
+  busyKeys: string[] = []
+) {
   rendered.records = [];
+  rendered.rows = [];
   root = createRoot(container());
   await act(async () =>
     root?.render(
@@ -65,7 +78,7 @@ async function renderCalendar(year: number, month: number, occurrences: Occurren
         people,
         selectedDay: null,
         onSelectDay,
-        busyKeys: [],
+        busyKeys,
         onTogglePaid: () => undefined,
         onOpen: () => undefined,
       })
@@ -183,6 +196,20 @@ describe("PaymentsCalendar shown day", () => {
   it("shows the 1st of a month that is not the current one", async () => {
     await renderCalendar(2026, 8, []);
     expect(shown()).toContain("1 September");
+  });
+});
+
+describe("PaymentsCalendar busy rows", () => {
+  it("holds the day's instalment whose plan is being saved and leaves the reminder free", async () => {
+    const day = new Date(2026, 6, 2);
+    const loan: Occurrence = { ...occ("Loan", day, "u1", false), kind: "installment", period: undefined, installmentIndex: 3, totalInstallments: 12 };
+    const power = occ("Power", day, "u1", false);
+    const nextLoan: Occurrence = { ...loan, installmentIndex: 4 };
+    await renderCalendar(2026, 6, [loan, power], {}, [savingKey(nextLoan)]);
+    expect(rendered.rows).toEqual([
+      ["Loan", true],
+      ["Power", false],
+    ]);
   });
 });
 

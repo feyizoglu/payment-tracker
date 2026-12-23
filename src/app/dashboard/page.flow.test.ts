@@ -90,6 +90,28 @@ describe("Dashboard", () => {
     await run(() => finish(null));
   });
 
+  it("holds another month of the same plan while its first change is running", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    const fetch = serve(() => new Promise((r) => (finish = r)));
+    const patches = () => fetch.mock.calls.filter(([, init]) => init?.method === "PATCH").map(([url]) => url);
+    await render();
+    await run(() => {
+      (tick()!.props.onClick as () => void)();
+    });
+    await click("Next month");
+    expect(shows("December 2026")).toBe(true);
+    await run(() => {
+      (tick()!.props.onClick as () => void)();
+    });
+    expect(patches()).toEqual(["/api/payments/p-1"]);
+    await run(() => finish(null));
+    await run(() => {
+      (tick()!.props.onClick as () => void)();
+    });
+    expect(patches()).toEqual(["/api/payments/p-1", "/api/payments/p-1"]);
+    await run(() => finish(null));
+  });
+
   it("takes the undo away once a payment is changed another way", async () => {
     const fetch = serve();
     await render();

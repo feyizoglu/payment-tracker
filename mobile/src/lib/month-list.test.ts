@@ -6,6 +6,7 @@ import type { Occurrence } from "@ptracker/shared/types";
 const state = vi.hoisted(() => ({
   texts: [] as { className?: string; children?: unknown }[],
   rows: [] as string[],
+  busy: [] as [string, string, boolean][],
   toggle: null as null | { accessibilityState: { expanded: boolean }; onPress: () => void },
 }));
 
@@ -30,13 +31,15 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
 });
 vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/occurrence-row", () => ({
-  OccurrenceRow: ({ occurrence }: { occurrence: Occurrence }) => {
+  OccurrenceRow: ({ occurrence, busy }: { occurrence: Occurrence; busy: boolean }) => {
     state.rows.push(occurrence.name);
+    state.busy.push([occurrence.name, occurrence.currency, busy]);
     return null;
   },
 }));
 
 import { MonthList } from "@/components/month-list";
+import { savingKey } from "@/lib/occurrences";
 
 interface Root {
   render(node: unknown): void;
@@ -62,15 +65,16 @@ function occ(name: string, day: number, over: Partial<Occurrence> = {}): Occurre
   };
 }
 
-async function render(occurrences: Occurrence[], month = 11) {
+async function render(occurrences: Occurrence[], month = 11, busyKeys: string[] = []) {
   state.texts = [];
   state.rows = [];
+  state.busy = [];
   state.toggle = null;
   if (!root) root = createRoot(container());
   await act(async () =>
     root?.render(
       createElement(MonthList, {
-        year: 2026, month, occurrences, people: {}, busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month, occurrences, people: {}, busyKeys, onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );
@@ -123,6 +127,20 @@ describe("MonthList urgency groups", () => {
     await render([occ("Gym", 15, { dueDate: new Date(2026, 10, 15) })], 10);
     const unpaid = state.texts.find((t) => t.children === "Unpaid");
     expect(unpaid?.className).toContain("text-red-700");
+  });
+});
+
+describe("MonthList busy rows", () => {
+  it("holds every row of the plan being saved and leaves the other plans free", async () => {
+    const loan = occ("Loan", 26, { kind: "installment", sourceId: "p-1", period: undefined, installmentIndex: 2, totalInstallments: 12 });
+    const loanUsd = { ...loan, currency: "USD", amount: 5 };
+    const car = occ("Car", 28, { kind: "installment", sourceId: "p-2", period: undefined, installmentIndex: 0, totalInstallments: 6 });
+    await render([loan, loanUsd, car], 11, [savingKey(loan)]);
+    expect(state.busy).toEqual([
+      ["Loan", "TRY", true],
+      ["Loan", "USD", true],
+      ["Car", "TRY", false],
+    ]);
   });
 });
 
