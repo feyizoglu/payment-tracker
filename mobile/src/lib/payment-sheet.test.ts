@@ -131,13 +131,13 @@ const bill: Occurrence = {
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
 
-async function show(target: SheetTarget | null, toggling = false) {
+async function show(target: SheetTarget | null, toggling = false, canManage = true) {
   state.texts = [];
   state.presses = [];
   state.amount = null;
   state.scope = null;
   root ??= createRoot(container());
-  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", toggling, ...calls })));
+  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", toggling, canManage, ...calls })));
 }
 
 async function press(label: string) {
@@ -183,7 +183,7 @@ describe("PaymentSheet", () => {
     );
   });
 
-  it("saves an uneven share rounded to cents when only the date is changed", async () => {
+  it("leaves the share to the plan when only the date is changed", async () => {
     const uneven = { ...installment, amount: 1000 / 3 };
     await show({ occurrence: uneven, lines: [uneven], payment: { ...loan, amount: 1000, total_installments: 3 } });
     await press("Edit this installment");
@@ -191,7 +191,7 @@ describe("PaymentSheet", () => {
     await press("Save");
     expect(state.api.put).toHaveBeenCalledWith(
       "/api/payments/p-1/override",
-      expect.objectContaining({ amounts: [{ currency: "TRY", amount: 333.33 }] })
+      { installment_index: 2, due_date: "2026-04-02", amounts: [] }
     );
   });
 
@@ -254,6 +254,24 @@ describe("PaymentSheet", () => {
     await press("Mark as paid");
     expect(calls.onTogglePaid).toHaveBeenCalledWith(bill);
     expect(calls.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not mark a month paid over an amount that is not saved yet", async () => {
+    await show({ occurrence: bill, lines: [bill] });
+    state.presses = [];
+    await act(async () => state.amount!.onChangeText("1.250"));
+    expect(state.presses.findLast((p) => p.label === "Mark as paid")?.disabled).toBe(true);
+  });
+
+  it("only shows someone else's payment", async () => {
+    await show({ occurrence: installment, lines: [installment], payment: loan }, false, false);
+    expect(state.texts).toContain("Installment 3 of 12");
+    expect(state.presses.map((p) => p.label)).toEqual(["Close"]);
+    await act(async () => root?.unmount());
+    root = null;
+    await show({ occurrence: bill, lines: [bill] }, false, false);
+    expect(state.amount).toBeNull();
+    expect(state.presses.map((p) => p.label)).toEqual(["Close"]);
   });
 
   it("sends a payment in several currencies to the full form", async () => {

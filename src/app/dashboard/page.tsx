@@ -30,7 +30,7 @@ import { filterByTeam, summarizePaid } from "@/lib/month-view";
 import { savingKey } from "@/lib/occurrences";
 import { getOccurrencesForMonth } from "@/lib/payments";
 import { buildPeople } from "@/lib/people";
-import { myColorFromTeams } from "@/lib/teams";
+import { canManage, myColorFromTeams } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
 
@@ -293,6 +293,8 @@ function Dashboard() {
               teams={teams}
               people={people}
               meId={meId}
+              busyKeys={busyKeys}
+              onTogglePaid={togglePaid}
               onChanged={() => void reload()}
             />
           </>
@@ -363,6 +365,7 @@ function Dashboard() {
           target={open.target}
           place={placeOf(open.target.occurrence)}
           toggling={busyKeys.length > 0}
+          canManage={canManage(open.target.occurrence, meId, teams)}
           onClose={close}
           onTogglePaid={togglePaid}
           onChanged={() => void reload()}

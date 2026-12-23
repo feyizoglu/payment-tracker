@@ -12,6 +12,7 @@ import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
 import { savingKey } from "@/lib/occurrences";
 import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
 import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
+import { canManage } from "@ptracker/shared/teams";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { buildPeople } from "@/lib/people";
 import { refreshWidget } from "@/lib/widget-refresh";
@@ -281,6 +282,7 @@ export default function Payments() {
         target={sheet}
         subtitle={sheetSubtitle}
         toggling={busyKeys.length > 0}
+        canManage={sheet !== null && canManage(sheet.occurrence, user?.id, teams)}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}
         onChanged={reload}

@@ -112,7 +112,7 @@ describe("Dashboard", () => {
     await run(() => finish(null));
   });
 
-  it("takes the undo away once a payment is changed another way", async () => {
+  it("keeps the undo on the last change, whichever list it was made in", async () => {
     const fetch = serve();
     await render();
     await click("Loan: mark as paid");
@@ -121,7 +121,20 @@ describe("Dashboard", () => {
     await click("Loan: Number of Installments");
     await click("10 Dec 2026: mark as paid");
     expect(sent(fetch)?.body).toEqual({ paid_installments: 4 });
+    await click("Undo");
+    expect(sent(fetch)?.body).toEqual({ paid_installments: 3 });
+    await click("10 Dec 2026: mark as paid");
+    await click("Loan: Edit the whole series");
+    await submit();
     expect(nodes("button").some((n) => textOf(n.props.children) === "Undo")).toBe(false);
+  });
+
+  it("shows a teammate's payment without the actions a member cannot use", async () => {
+    serve();
+    await render();
+    await click("Power");
+    expect(nodes("form")).toHaveLength(0);
+    expect(nodes("button").some((n) => textOf(n.props.children) === "Delete series")).toBe(false);
   });
 
   it("filters the month by team", async () => {

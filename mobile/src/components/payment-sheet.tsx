@@ -76,6 +76,7 @@ function SheetBody({
   target,
   subtitle,
   toggling,
+  canManage,
   busy,
   setBusy,
   leave,
@@ -84,7 +85,7 @@ function SheetBody({
   onChanged,
   onEditSeries,
   onMoreOptions,
-}: SheetActions & { target: SheetTarget; subtitle: string; toggling: boolean; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
+}: SheetActions & { target: SheetTarget; subtitle: string; toggling: boolean; canManage: boolean; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
   const { t, lang } = useLang();
   const { api } = useAuth();
   const { occurrence: o, lines, payment } = target;
@@ -92,10 +93,11 @@ function SheetBody({
   const initialDate = toIsoDate(o.dueDate);
 
   // A reminder with no amount yet opens on the amount, the one thing it is waiting for.
-  const [step, setStep] = useState<"view" | "edit" | "delete">(o.amount == null ? "edit" : "view");
+  const [step, setStep] = useState<"view" | "edit" | "delete">(o.amount == null && canManage ? "edit" : "view");
   const initialAmount = o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 });
   const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(initialDate);
+  const unsaved = step === "edit" && (amount !== initialAmount || date !== initialDate);
   const [scope, setScope] = useState<"one" | "forward">("one");
   const [error, setError] = useState<string | null>(null);
 
@@ -137,7 +139,7 @@ function SheetBody({
     <PrimaryButton
       label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
       tone={tone}
-      disabled={toggling || busy}
+      disabled={toggling || busy || unsaved}
       onPress={() => {
         onClose();
         onTogglePaid(o);
@@ -162,19 +164,23 @@ function SheetBody({
       {step === "view" ? (
         <>
           <Text className="text-[32px] font-bold leading-[38px] text-gray-900" adjustsFontSizeToFit numberOfLines={1}>
-            {formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
+            {o.amount == null ? t.noAmountYet : formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </Text>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
-          {paidButton()}
-          <View>
-            <ActionRow title={recurring ? t.editThisMonth : t.editThisInstallment} hint={t.editThisHint} onPress={editOne} />
-            <ActionRow
-              title={t.editSeries}
-              hint={recurring ? t.editSeriesHintRecurring : t.editSeriesHint}
-              onPress={() => leave(() => onEditSeries(o))}
-            />
-            <ActionRow title={t.deleteSeries} danger onPress={() => setStep("delete")} />
-          </View>
+          {canManage ? (
+            <>
+              {paidButton()}
+              <View>
+                <ActionRow title={recurring ? t.editThisMonth : t.editThisInstallment} hint={t.editThisHint} onPress={editOne} />
+                <ActionRow
+                  title={t.editSeries}
+                  hint={recurring ? t.editSeriesHintRecurring : t.editSeriesHint}
+                  onPress={() => leave(() => onEditSeries(o))}
+                />
+                <ActionRow title={t.deleteSeries} danger onPress={() => setStep("delete")} />
+              </View>
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -240,15 +246,17 @@ export function PaymentSheet({
   target,
   subtitle,
   toggling,
+  canManage,
   ...actions
 }: SheetActions & {
   target: SheetTarget | null;
   subtitle: string;
   toggling: boolean; // a paid tick is still being saved
+  canManage: boolean; // someone else's payment is only shown
 }) {
   const { t } = useLang();
-  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; opened: number } | null>(null);
-  if (target && target !== shown?.target) setShown({ target, subtitle, opened: (shown?.opened ?? 0) + 1 });
+  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; canManage: boolean; opened: number } | null>(null);
+  if (target && target !== shown?.target) setShown({ target, subtitle, canManage, opened: (shown?.opened ?? 0) + 1 });
 
   // iOS cannot present the next screen while this one is still leaving, so there the action waits.
   const [busy, setBusy] = useState(false);
@@ -271,7 +279,7 @@ export function PaymentSheet({
         pending.current = null;
         action?.();
       }}>
-      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} toggling={toggling} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
+      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} toggling={toggling} canManage={shown.canManage} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
     </BottomSheet>
   );
 }

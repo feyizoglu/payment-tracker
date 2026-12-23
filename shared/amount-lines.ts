@@ -67,7 +67,8 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
 }
 
 // What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
-// alone is taken from the stored one. A month without an amount can still move to another day.
+// alone is taken from the stored one, and an instalment without its own amount keeps following the
+// plan's total. A month without an amount can still move to another day.
 // Returns null when the amount cannot be used.
 export function quickEditAmounts(params: {
   occurrence: Occurrence;
@@ -79,9 +80,9 @@ export function quickEditAmounts(params: {
   const { occurrence, payment, text, initialText, moved } = params;
   if (occurrence.amount == null && text.trim() === "") return moved ? [] : null;
   if (occurrence.amount != null && text === initialText) {
-    return occurrence.kind === "installment"
-      ? installmentInitialAmounts(occurrence, payment ? [payment] : [])
-      : [{ currency: occurrence.currency, amount: occurrence.amount }];
+    const override = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
+    const own = occurrence.kind === "recurring" || !!override?.amounts?.length || override?.amount != null;
+    return own ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
   }
   const amount = parseAmount(text);
   return amount > 0 ? [{ currency: occurrence.currency, amount }] : null;

@@ -12,19 +12,16 @@ import { formatDayMedium, formatMonthYear } from "@/lib/calendar";
 import { parseIsoMonth } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
 import { formatMoney, formatMoneyTotals } from "@/lib/money";
+import { savingKey } from "@/lib/occurrences";
 import { getInstallments, getTotalMonthly, installmentOccurrences } from "@/lib/payments";
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
+import { canManage } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
-import type { Payment, RecurringPayment, Team } from "@/types";
+import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
 
 type Pending = { kind: "edit" | "delete"; payment: Payment } | { kind: "edit" | "delete"; recurring: RecurringPayment };
-
-function canManage(item: { user_id: string; team_id: string | null }, meId: string | undefined, teams: Team[]): boolean {
-  if (item.user_id === meId) return true;
-  return !!teams.find((team) => team.id === item.team_id)?.members?.some((m) => m.user_id === meId && m.role === "owner");
-}
 
 function Tools({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
   const { t } = useLang();
@@ -47,35 +44,23 @@ function PaymentRow({
   meId,
   manage,
   onAsk,
-  onSaving,
-  onChanged,
-  onFailed,
+  busyKeys,
+  onTogglePaid,
 }: {
   payment: Payment;
   people: People;
   meId?: string;
   manage: boolean;
   onAsk: (pending: Pending) => void;
-  onSaving: () => void;
-  onChanged: () => void;
-  onFailed: (message: string) => void;
+  busyKeys: string[];
+  onTogglePaid: (o: Occurrence) => void;
 }) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const money = (amount: number, currency = payment.currency) => formatMoney(amount, currency ?? "TRY", t.numberLocale);
 
-  const unpaid = installmentOccurrences(payment).filter((o) => !o.isPaid);
-  const left = formatMoneyTotals(sumByCurrency(unpaid), t.numberLocale) || money(0);
-
-  async function setPaid(count: number) {
-    setBusy(true);
-    onSaving();
-    const problem = await sendJson(`/api/payments/${payment.id}`, "PATCH", { paid_installments: count }, t.updateFailed);
-    setBusy(false);
-    if (problem) onFailed(problem);
-    else onChanged();
-  }
+  const occurrences = installmentOccurrences(payment);
+  const left = formatMoneyTotals(sumByCurrency(occurrences.filter((o) => !o.isPaid)), t.numberLocale) || money(0);
 
   return (
     <div className="border-t border-gray-100 first:border-t-0">
@@ -116,6 +101,7 @@ function PaymentRow({
         ? getInstallments(payment).map((inst) => {
             const day = formatDayMedium(inst.dueDate, lang);
             const lines = inst.amounts?.length ? inst.amounts : [{ currency: payment.currency ?? "TRY", amount: inst.amount }];
+            const occurrence = occurrences.find((o) => o.installmentIndex === inst.index)!;
             return (
               <div key={inst.index} className={`flex items-center border-t border-gray-100 pr-5 text-sm ${inst.isPaid ? "text-gray-600" : "text-gray-900"}`}>
                 <button
@@ -123,8 +109,8 @@ function PaymentRow({
                   role="checkbox"
                   aria-checked={inst.isPaid}
                   aria-label={fillTemplate(inst.isPaid ? t.markUnpaidLabel : t.markPaidLabel, { name: day })}
-                  disabled={busy}
-                  onClick={() => void setPaid(inst.isPaid ? inst.index : inst.index + 1)}
+                  disabled={busyKeys.includes(savingKey(occurrence))}
+                  onClick={() => onTogglePaid(occurrence)}
                   className="flex h-11 w-[52px] shrink-0 items-center justify-center disabled:opacity-50"
                 >
                   <span
@@ -187,6 +173,8 @@ export default function SeriesList({
   teams,
   people,
   meId,
+  busyKeys,
+  onTogglePaid,
   onChanged,
 }: {
   payments: Payment[];
@@ -194,6 +182,8 @@ export default function SeriesList({
   teams: Team[];
   people: People;
   meId?: string;
+  busyKeys: string[];
+  onTogglePaid: (o: Occurrence) => void;
   onChanged: () => void;
 }) {
   const { t } = useLang();
@@ -213,11 +203,6 @@ export default function SeriesList({
     else onChanged();
   }
 
-  const failed = (message: string) => {
-    setError(message);
-    onChanged();
-  };
-
   return (
     <div className="space-y-5">
       {error ? <ErrorBanner message={error} /> : null}
@@ -235,9 +220,8 @@ export default function SeriesList({
               meId={meId}
               manage={canManage(p, meId, teams)}
               onAsk={setPending}
-              onSaving={() => setError(null)}
-              onChanged={onChanged}
-              onFailed={failed}
+              busyKeys={busyKeys}
+              onTogglePaid={onTogglePaid}
             />
           ))}
         </section>

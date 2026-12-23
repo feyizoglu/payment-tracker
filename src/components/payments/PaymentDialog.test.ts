@@ -23,8 +23,8 @@ const bill: Occurrence = {
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
 const calls = { onClose: vi.fn(), onTogglePaid: vi.fn(), onChanged: vi.fn(), onEditSeries: vi.fn(), onMoreOptions: vi.fn() };
-const open = (target: DialogTarget, toggling = false) =>
-  mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(PaymentDialog, { target, place: "Personal, You", toggling, ...calls })));
+const open = (target: DialogTarget, toggling = false, canManage = true) =>
+  mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(PaymentDialog, { target, place: "Personal, You", toggling, canManage, ...calls })));
 const AMOUNT = { inputMode: "decimal" };
 
 beforeEach(() => vi.clearAllMocks());
@@ -71,14 +71,14 @@ describe("PaymentDialog", () => {
     expect(sent(fetch)?.body).toMatchObject({ due_date: "2026-04-02", amounts: [{ currency: "TRY", amount: 12.345 }] });
   });
 
-  it("saves an uneven share rounded to cents when only the date is changed", async () => {
+  it("leaves the share to the plan when only the date is changed", async () => {
     const fetch = stubFetch(() => ({}));
     const uneven = { ...installment, amount: 1000 / 3 };
     await open({ occurrence: uneven, lines: [uneven], payment: { ...loan, amount: 1000, total_installments: 3 } });
     await click("Edit this installment");
     await type({ type: "date" }, "2026-04-02");
     await submit();
-    expect(sent(fetch)?.body).toMatchObject({ amounts: [{ currency: "TRY", amount: 333.33 }] });
+    expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: "2026-04-02", amounts: [] });
   });
 
   it("asks about the later installments only for a day change", async () => {
@@ -130,6 +130,24 @@ describe("PaymentDialog", () => {
     const paid = { ...bill, isPaid: true };
     await open({ occurrence: paid, lines: [paid] });
     expect(button("Mark as unpaid").props.disabled).toBe(false);
+  });
+
+  it("does not mark a month paid over an amount that is not saved yet", async () => {
+    await open({ occurrence: bill, lines: [bill] });
+    await type(AMOUNT, "1.250");
+    expect(button("Mark as paid").props.disabled).toBe(true);
+    await type(AMOUNT, "");
+    expect(button("Mark as paid").props.disabled).toBe(false);
+  });
+
+  it("only shows someone else's payment", async () => {
+    const actions = () => nodes("button").map((n) => n.props["aria-label"] ?? "");
+    await open({ occurrence: installment, lines: [installment], payment: loan }, false, false);
+    expect(shows("Installment 3 of 12")).toBe(true);
+    expect(actions()).toEqual(["Close"]);
+    await open({ occurrence: bill, lines: [bill] }, false, false);
+    expect(nodes("form")).toHaveLength(0);
+    expect(actions()).toEqual(["Close"]);
   });
 
   it("sends a payment in several currencies to the full form", async () => {

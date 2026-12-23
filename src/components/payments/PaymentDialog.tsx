@@ -54,6 +54,7 @@ export default function PaymentDialog({
   target,
   place,
   toggling,
+  canManage,
   onClose,
   onTogglePaid,
   onChanged,
@@ -63,6 +64,7 @@ export default function PaymentDialog({
   target: DialogTarget;
   place: string;
   toggling: boolean; // a paid tick is still being saved
+  canManage: boolean; // someone else's payment is only shown
   onClose: () => void;
   onTogglePaid: (o: Occurrence) => void;
   onChanged: () => void; // something was saved or deleted; the lists are stale
@@ -75,12 +77,13 @@ export default function PaymentDialog({
   const initialDate = toIsoDate(o.dueDate);
   // A reminder with no amount yet opens on the amount, the one thing it is waiting for.
   const noAmount = o.amount == null;
-  const [step, setStep] = useState<"view" | "edit" | "delete">(noAmount ? "edit" : "view");
+  const [step, setStep] = useState<"view" | "edit" | "delete">(noAmount && canManage ? "edit" : "view");
   const initialAmount = o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 });
   const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(initialDate);
   const [scope, setScope] = useState<Scope>("one");
   const [busy, setBusy] = useState(false);
+  const unsaved = step === "edit" && (amount !== initialAmount || date !== initialDate);
   const [error, setError] = useState<string | null>(null);
 
   async function send(url: string, method: "PUT" | "DELETE", body?: unknown) {
@@ -116,7 +119,7 @@ export default function PaymentDialog({
   const paidButton = (look: string) => (
     <button
       type="button"
-      disabled={toggling || busy}
+      disabled={toggling || busy || unsaved}
       onClick={() => {
         onClose();
         onTogglePaid(o);
@@ -144,19 +147,23 @@ export default function PaymentDialog({
       {step === "view" ? (
         <>
           <p className="text-[32px] font-bold leading-[38px] tabular-nums text-gray-900">
-            {formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
+            {noAmount ? t.noAmountYet : formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </p>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
-          {paidButton(button.primary)}
-          <div>
-            {/* The short form holds one amount; an occurrence paid in several currencies needs the full one. */}
-            <ActionRow
-              title={recurring ? t.editThisMonth : t.editThisInstallment}
-              hint={t.editThisHint}
-              onClick={lines.length > 1 ? leave(onMoreOptions) : () => setStep("edit")}
-            />
-            {seriesRows}
-          </div>
+          {canManage ? (
+            <>
+              {paidButton(button.primary)}
+              <div>
+                {/* The short form holds one amount; an occurrence paid in several currencies needs the full one. */}
+                <ActionRow
+                  title={recurring ? t.editThisMonth : t.editThisInstallment}
+                  hint={t.editThisHint}
+                  onClick={lines.length > 1 ? leave(onMoreOptions) : () => setStep("edit")}
+                />
+                {seriesRows}
+              </div>
+            </>
+          ) : null}
         </>
       ) : null}
 

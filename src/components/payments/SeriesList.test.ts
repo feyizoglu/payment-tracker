@@ -7,8 +7,9 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import SeriesList from "@/components/payments/SeriesList";
 import { LanguageProvider } from "@/lib/i18n";
+import { savingKey } from "@/lib/occurrences";
 import { click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
-import type { Payment, RecurringPayment, Team } from "@/types";
+import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
 
 const loan: Payment = {
   id: "p-1", team_id: null, user_id: "u-1", name: "Loan", amount: 1200, currency: "TRY",
@@ -20,12 +21,13 @@ const power: RecurringPayment = {
 };
 const home = (role: string) => ({ id: "home", name: "Home", members: [{ team_id: "home", user_id: "u-1", role }] }) as unknown as Team;
 const onChanged = vi.fn();
-const render = (over: { payments?: Payment[]; recurrings?: RecurringPayment[]; teams?: Team[] } = {}) =>
+const onTogglePaid = vi.fn<(o: Occurrence) => void>();
+const render = (over: { payments?: Payment[]; recurrings?: RecurringPayment[]; teams?: Team[]; busyKeys?: string[] } = {}) =>
   mount(
     createElement(
       LanguageProvider,
       { initialLang: "en" },
-      createElement(SeriesList, { payments: [loan], recurrings: [power], teams: [home("member")], people: {}, meId: "u-1", onChanged, ...over })
+      createElement(SeriesList, { payments: [loan], recurrings: [power], teams: [home("member")], people: {}, meId: "u-1", busyKeys: [], onTogglePaid, onChanged, ...over })
     )
   );
 const canEdit = (name: string) => nodes("button").some((n) => n.props["aria-label"] === `${name}: Edit the whole series`);
@@ -41,34 +43,14 @@ describe("SeriesList", () => {
     expect(canEdit("Power")).toBe(true);
   });
 
-  it("ticks one installment from the opened plan", async () => {
-    const fetch = stubFetch(() => ({}));
+  it("ticks one installment from the opened plan, and waits while the plan is being saved", async () => {
+    const tick = () => nodes("button").find((n) => n.props["aria-label"] === "15 Mar 2026: mark as paid")!;
     await render();
     await click("Loan: Number of Installments");
     await click("15 Mar 2026: mark as paid");
-    expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1", body: { paid_installments: 3 } });
-    expect(onChanged).toHaveBeenCalledTimes(1);
-  });
-
-  it("says when an installment tick is refused and reloads", async () => {
-    stubFetch(() => new Refused({ error: "Forbidden" }));
-    await render();
-    await click("Loan: Number of Installments");
-    await click("15 Mar 2026: mark as paid");
-    expect(shows("Forbidden")).toBe(true);
-    expect(onChanged).toHaveBeenCalledTimes(1);
-  });
-
-  it("clears the reason once the next tick is saved", async () => {
-    let refuse = true;
-    stubFetch(() => (refuse ? new Refused({ error: "Forbidden" }) : {}));
-    await render();
-    await click("Loan: Number of Installments");
-    await click("15 Mar 2026: mark as paid");
-    expect(shows("Forbidden")).toBe(true);
-    refuse = false;
-    await click("15 Mar 2026: mark as paid");
-    expect(shows("Forbidden")).toBe(false);
+    expect(onTogglePaid).toHaveBeenCalledWith(expect.objectContaining({ sourceId: "p-1", installmentIndex: 2, isPaid: false }));
+    await render({ busyKeys: [savingKey(onTogglePaid.mock.calls[0][0])] });
+    expect(tick().props.disabled).toBe(true);
   });
 
   it("shows what is left of a plan in each currency", async () => {
