@@ -240,7 +240,8 @@ function Dashboard() {
     const owner = o.user_id === meId ? t.you : people[o.user_id]?.name;
     return owner ? `${place}, ${owner}` : place;
   };
-  const series = open?.kind === "series" ? open.occurrence.sourceId : null;
+  const seriesOccurrence = open?.kind === "series" ? open.occurrence : null;
+  const series = seriesOccurrence?.sourceId;
   const seriesPayment = series ? payments.find((p) => p.id === series) : undefined;
   const seriesRecurring = series ? recurrings.find((r) => r.id === series) : undefined;
   const monthButton = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-700 transition hover:bg-gray-100";
@@ -381,7 +382,9 @@ function Dashboard() {
           onCreated={() => void reload()}
         />
       ) : null}
-      {open?.kind === "reports" ? <DateRangeReport payments={shownPayments} recurrings={shownRecurrings} onClose={close} /> : null}
+      {open?.kind === "reports" ? (
+        <DateRangeReport payments={shownPayments} recurrings={shownRecurrings} people={people} meId={meId} onClose={close} />
+      ) : null}
       {open?.kind === "teams" ? (
         <TeamsDialog teams={teams} currentUserColor={myColor} onClose={close} onCreated={() => void loadTeams()} onColorChanged={setPickedColor} />
       ) : null}
@@ -409,7 +412,7 @@ function Dashboard() {
         />
       ) : null}
       {seriesPayment ? <EditPaymentDialog payment={seriesPayment} onClose={close} onSaved={() => void reload()} /> : null}
-      {seriesRecurring ? <EditRecurringDialog recurring={seriesRecurring} onClose={close} onSaved={() => void reload()} /> : null}
+      {seriesRecurring ? <EditRecurringDialog recurring={seriesRecurring} period={seriesOccurrence?.period} onClose={close} onSaved={() => void reload()} /> : null}
     </div>
   );
 }

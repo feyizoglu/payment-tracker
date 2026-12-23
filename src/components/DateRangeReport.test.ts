@@ -66,4 +66,13 @@ describe("DateRangeReport", () => {
     await render([rent(false)], "tr");
     expect(shows("₺0,00 ödendi, toplam ₺500,00")).toBe(true);
   });
+
+  it("names whose payment each row is, and the viewer as You", async () => {
+    const people = { u1: { name: "Ada", color: "#10B981" }, u2: { name: "Zeynep", color: "#EF4444" } };
+    const recurrings = [rent(false), { ...rent(false), id: "r2", user_id: "u2" }];
+    await mount(
+      createElement(LanguageProvider, { initialLang: "en" }, createElement(DateRangeReport, { payments: [], recurrings, people, meId: "u1", onClose: vi.fn() }))
+    );
+    expect([shows("You"), shows("Zeynep"), shows("Ada")]).toEqual([true, true, false]);
+  });
 });

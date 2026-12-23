@@ -296,7 +296,7 @@ describe("routes", () => {
 
   it("points at the matching series screen", () => {
     expect(seriesEditRoute(installmentOcc)).toEqual({ pathname: "/payment/[id]", params: { id: "p1" } });
-    expect(seriesEditRoute(recurringOcc)).toEqual({ pathname: "/recurring/[id]", params: { id: "r1" } });
+    expect(seriesEditRoute(recurringOcc)).toEqual({ pathname: "/recurring/[id]", params: { id: "r1", period: "2026-08-01" } });
   });
 });
 

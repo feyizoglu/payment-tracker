@@ -117,9 +117,9 @@ export function EditPaymentDialog({ payment, ...actions }: Props & { payment: Pa
   );
 }
 
-export function EditRecurringDialog({ recurring, ...actions }: Props & { recurring: RecurringPayment }) {
+export function EditRecurringDialog({ recurring, period, ...actions }: Props & { recurring: RecurringPayment; period?: string }) {
   const { t, busy, error, messages, save } = useSeriesSave(`/api/recurring/${recurring.id}`, actions);
-  const [form, setForm] = useState(() => recurringSeriesState(recurring));
+  const [form, setForm] = useState(() => recurringSeriesState(recurring, period));
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
 
   function submit(e: FormEvent) {

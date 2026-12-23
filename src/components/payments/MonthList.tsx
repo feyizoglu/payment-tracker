@@ -6,7 +6,7 @@ import OccurrenceRow from "@/components/payments/OccurrenceRow";
 import { card } from "@/components/ui/styles";
 import { useLang } from "@/lib/i18n";
 import { formatMoneyTotals } from "@/lib/money";
-import { groupByUrgency, type UrgencyGroupId } from "@/lib/month-view";
+import { countPayments, groupByUrgency, type UrgencyGroupId } from "@/lib/month-view";
 import { occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
@@ -84,7 +84,7 @@ export default function MonthList({
             onClick={() => setPaidOpen((open) => !open)}
             className="flex min-h-[52px] w-full items-center gap-2.5 px-4 text-left transition hover:bg-gray-50 sm:px-5"
           >
-            <span className="flex-1 font-semibold text-done">{fillTemplate(t.groupPaid, { n: String(paid.length) })}</span>
+            <span className="flex-1 font-semibold text-done">{fillTemplate(t.groupPaid, { n: String(countPayments(paid)) })}</span>
             <span className="text-sm tabular-nums text-gray-600">{sum(paid)}</span>
             <ChevronDown className={`h-[18px] w-[18px] text-gray-600 transition-transform ${paidOpen ? "rotate-180" : ""}`} />
           </button>

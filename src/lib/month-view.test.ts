@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysUntil, dueStatus, filterByTeam, groupByUrgency, paidSummaryText, summarizePaid } from "./month-view";
+import { countPayments, daysUntil, dueStatus, filterByTeam, groupByUrgency, paidSummaryText, summarizePaid } from "./month-view";
 import type { Occurrence } from "@/types";
 
 const today = new Date(2026, 11, 22, 15, 30);
@@ -60,6 +60,17 @@ describe("groupByUrgency", () => {
   it("keeps a past or future month in one group, over a year end", () => {
     expect(groupByUrgency([occ(1)], 2026, 10, today).groups.map((g) => g.id)).toEqual(["unpaid"]);
     expect(groupByUrgency([occ(1)], 2027, 0, today).groups.map((g) => g.id)).toEqual(["due"]);
+  });
+});
+
+describe("countPayments", () => {
+  it("counts a payment made in two currencies once, and every month of a series", () => {
+    const usd = { currency: "USD", amount: 5 };
+    expect(countPayments([occ(1), occ(1, usd), occ(2)])).toBe(2);
+    expect(countPayments([occ(1), occ(1, { period: "2027-01-01" })])).toBe(2);
+    const loan = occ(3, { kind: "installment", period: undefined, installmentIndex: 0 });
+    expect(countPayments([loan, { ...loan, ...usd }, { ...loan, installmentIndex: 1 }])).toBe(2);
+    expect(countPayments([])).toBe(0);
   });
 });
 

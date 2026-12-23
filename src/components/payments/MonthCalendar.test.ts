@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import MonthCalendar from "@/components/payments/MonthCalendar";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, mount, shows, unmount } from "@/test-utils/host";
+import { click, mount, nodes, shows, unmount } from "@/test-utils/host";
 import type { Occurrence } from "@/types";
 
 const loan: Occurrence = {
@@ -19,12 +19,12 @@ const bill: Occurrence = {
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
 const calls = { onSelectDay: vi.fn(), onOpen: vi.fn() };
-const render = (day: Date) =>
+const render = (day: Date, occurrences = [loan, bill]) =>
   mount(
     createElement(
       LanguageProvider,
       { initialLang: "en" },
-      createElement(MonthCalendar, { year: 2026, month: 2, occurrences: [loan, bill], day, ...calls })
+      createElement(MonthCalendar, { year: 2026, month: 2, occurrences, day, ...calls })
     )
   );
 
@@ -47,5 +47,10 @@ describe("MonthCalendar", () => {
     await render(new Date(2026, 2, 24));
     expect(shows("Enter amount")).toBe(true);
     expect(shows("No payments on this day")).toBe(false);
+  });
+
+  it("counts a payment made in two currencies once", async () => {
+    await render(new Date(2026, 2, 15), [loan, { ...loan, currency: "USD", amount: 5 }]);
+    expect(nodes("button").map((n) => n.props["aria-label"])).toContain("15 March, 1 payments");
   });
 });

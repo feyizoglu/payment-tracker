@@ -16,7 +16,7 @@ vi.mock("@/components/PushToggle", () => ({ default: () => null }));
 
 import DashboardPage from "./page";
 import { LanguageProvider } from "@/lib/i18n";
-import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, submit, textOf, type, unmount } from "@/test-utils/host";
+import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, submit, textOf, texts, type, unmount } from "@/test-utils/host";
 import type { Payment, RecurringPayment, Team } from "@/types";
 
 const loan: Payment = {
@@ -279,6 +279,30 @@ describe("Dashboard", () => {
     await click("Loan10 Nov Tue");
     await click("Edit the whole series");
     expect(shows("Edit Payment")).toBe(true);
+  });
+
+  it("opens a reminder's series on the day of the month being looked at", async () => {
+    const owned = { ...power, user_id: "u-1", day_changes: [{ from: "2026-12-01", day: 10 }] };
+    const fetch = stubFetch((url, init) => (init?.method ? null : url === "/api/recurring?filter=all" ? [owned] : lists[url]));
+    await render();
+    await click("Next month");
+    await click("Power10 Dec Thu");
+    await click("Edit the whole series");
+    expect(field({ type: "number" }).props.value).toBe("10");
+    await type({ type: "number" }, "24");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1", body: { day_of_month: 24, day_changes: [] } });
+  });
+
+  it("says whose payment each report row is", async () => {
+    const zeynep = { id: "u-2", name: "Zeynep", email: "z@example.com", color: null };
+    const members = [{ team_id: "home", user_id: "u-2", role: "member", joined_at: "", user: zeynep }];
+    stubFetch((url) => (url === "/api/teams" ? [{ ...home, members }] : lists[url]));
+    await render();
+    const named = (name: string) => texts().filter((text) => text === name).length;
+    const before = [named("You"), named("Zeynep")];
+    await click("Reports");
+    expect([named("You"), named("Zeynep")]).toEqual(before.map((n) => n + 1));
   });
 
   it("takes what was typed in the short form to the full one", async () => {

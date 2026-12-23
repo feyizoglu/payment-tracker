@@ -62,6 +62,11 @@ export function groupByUrgency(
   return { groups: groups.filter((g) => g.items.length > 0), paid };
 }
 
+// A payment made in several currencies has one occurrence for each, and is still one payment.
+export function countPayments(occurrences: Occurrence[]): number {
+  return new Set(occurrences.map((o) => `${o.kind}-${o.sourceId}-${o.installmentIndex ?? o.period}`)).size;
+}
+
 export interface PaidSummary {
   currency: string; // the headline currency: lira when there is any, else the first one found
   left: number;
@@ -83,16 +88,14 @@ export function summarizePaid(occurrences: Occurrence[]): PaidSummary {
   const { [currency]: mainLeft = 0, ...otherLeft } = left;
   const { [currency]: mainDue = 0, ...otherDue } = due;
   const { [currency]: mainPaid = 0, ...otherPaid } = paid;
-  // A payment made in several currencies has one occurrence for each.
-  const countPayments = (items: Occurrence[]) =>
-    new Set(items.filter((o) => o.amount != null).map((o) => `${o.kind}-${o.sourceId}-${o.installmentIndex ?? o.period}`)).size;
+  const known = occurrences.filter((o) => o.amount != null);
   const byCount = Object.keys(due).length > 1;
   return {
     currency,
     left: mainLeft,
     paid: mainPaid,
     due: mainDue,
-    ratio: byCount ? countPayments(occurrences.filter((o) => o.isPaid)) / countPayments(occurrences) : mainDue ? mainPaid / mainDue : 0,
+    ratio: byCount ? countPayments(known.filter((o) => o.isPaid)) / countPayments(known) : mainDue ? mainPaid / mainDue : 0,
     otherLeft,
     otherPaid,
     otherDue,

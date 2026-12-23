@@ -143,6 +143,20 @@ describe("request bodies", () => {
     expect(recurringSeriesToBody({ ...state, dayOfMonth: "15" }, moved)).toMatchObject({ day_of_month: 15, day_changes: [] });
   });
 
+  it("shows the day of the month it was opened from, so a coming change can be taken back there", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 23));
+      const moved = { ...recurring, day_of_month: 5, day_changes: [{ from: "2027-01-01", day: 10 }] };
+      expect(recurringSeriesState(moved).dayOfMonth).toBe("5");
+      const january = recurringSeriesState(moved, "2027-01-01");
+      expect(january.dayOfMonth).toBe("10");
+      expect(recurringSeriesToBody({ ...january, dayOfMonth: "5" }, moved)).toMatchObject({ day_of_month: 5, day_changes: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("compares the day with the one the form opened on, even when the month turned meanwhile", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

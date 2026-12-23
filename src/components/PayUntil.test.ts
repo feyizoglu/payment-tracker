@@ -51,4 +51,12 @@ describe("PayUntil", () => {
     await render([power]);
     expect(shows("2 payments, 1 without an amount")).toBe(true);
   });
+
+  it("counts a payment made in two currencies once", async () => {
+    const amounts = [{ currency: "TRY", amount: 50 }, { currency: "USD", amount: 5 }];
+    const entry = { id: "e-1", recurring_id: "r-1", period: "2026-12-01", amount: null, amounts, is_paid: false, paid_at: null, due_date: null, created_at: "" };
+    await render([{ ...power, entries: [entry] }]);
+    expect(shows("₺150.00 + $5.00")).toBe(true);
+    expect(shows("2 payments")).toBe(true);
+  });
 });

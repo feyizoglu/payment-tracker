@@ -5,6 +5,7 @@ import { card, smallInput } from "@/components/ui/styles";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
 import { formatMoney, formatMoneyTotals } from "@/lib/money";
+import { countPayments } from "@/lib/month-view";
 import { endOfDay, payUntilReport, startOfDay } from "@/lib/reports";
 import { fillTemplate } from "@/lib/word-game";
 import type { Payment, RecurringPayment } from "@/types";
@@ -26,7 +27,7 @@ export default function PayUntil({ payments, recurrings }: { payments: Payment[]
   const note =
     occurrences.length === 0
       ? t.payUntilEmpty
-      : fillTemplate(missing ? t.payUntilMissing : t.payUntilCount, { n: String(occurrences.length), m: String(missing) });
+      : fillTemplate(missing ? t.payUntilMissing : t.payUntilCount, { n: String(countPayments(occurrences)), m: String(missing) });
 
   return (
     <section className={`${card} space-y-3 p-[18px]`}>

@@ -189,6 +189,11 @@ describe("MonthList paid group", () => {
     expect(state.toggle?.accessibilityState.expanded).toBe(false);
   });
 
+  it("counts a payment made in two currencies once", async () => {
+    await render([...month, occ("Power", 10, { amount: 5, currency: "USD", isPaid: true })]);
+    expect(children()).toContain("Paid (2)");
+  });
+
   it("opens the paid rows on press", async () => {
     await render(month);
     state.rows = [];

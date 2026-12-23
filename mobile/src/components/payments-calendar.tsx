@@ -1,5 +1,5 @@
 import { useLang } from "@ptracker/shared/i18n";
-import { dueStatus } from "@ptracker/shared/month-view";
+import { countPayments, dueStatus } from "@ptracker/shared/month-view";
 import { canManage } from "@ptracker/shared/teams";
 import type { Occurrence, Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
@@ -81,7 +81,7 @@ export function PaymentsCalendar({
                   accessibilityRole="button"
                   accessibilityState={{ selected, disabled: !inMonth }}
                   accessibilityLabel={
-                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(items.length) }) : name
+                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(countPayments(items)) }) : name
                   }
                   onPress={() => onSelectDay(day)}
                   className={`h-[50px] flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${

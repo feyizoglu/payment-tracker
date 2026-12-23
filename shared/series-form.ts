@@ -1,3 +1,4 @@
+import { fromIsoDate } from "./dates";
 import { amountInput, parseAmount } from "./money";
 import { effectiveDayForMonth } from "./payments";
 import type { Payment, RecurringPayment } from "./types";
@@ -38,13 +39,14 @@ export function installmentSeriesState(payment: Payment): InstallmentSeriesState
   };
 }
 
-// The day a reminder falls on this month. "This and following" changes leave day_of_month as it was.
+// The day a reminder falls on in a month, this one by default. "This and following" changes leave day_of_month as it was.
 export function recurringDay(recurring: RecurringPayment, today = new Date()): number {
   return effectiveDayForMonth(recurring, today.getFullYear(), today.getMonth());
 }
 
-export function recurringSeriesState(recurring: RecurringPayment): RecurringSeriesState {
-  const shownDay = recurringDay(recurring);
+// `period` ('yyyy-MM-01') is the month the form was opened from; without one it is this month.
+export function recurringSeriesState(recurring: RecurringPayment, period = ""): RecurringSeriesState {
+  const shownDay = recurringDay(recurring, fromIsoDate(period));
   return {
     name: recurring.name,
     dayOfMonth: String(shownDay),

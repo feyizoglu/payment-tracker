@@ -8,7 +8,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 import MonthList from "@/components/payments/MonthList";
 import { LanguageProvider } from "@/lib/i18n";
 import { savingKey } from "@/lib/occurrences";
-import { mount, nodes, unmount } from "@/test-utils/host";
+import { mount, nodes, shows, unmount } from "@/test-utils/host";
 import type { Occurrence } from "@/types";
 
 const loan: Occurrence = {
@@ -49,5 +49,19 @@ describe("MonthList", () => {
   it("holds every row of the plan being saved and leaves the other plans free", async () => {
     await render([savingKey(loan)]);
     expect([disabled("Loan"), disabled("Loan USD"), disabled("Car")]).toEqual([true, true, false]);
+  });
+
+  it("counts a paid payment made in two currencies once", async () => {
+    const paid = [loan, loanUsd].map((o) => ({ ...o, isPaid: true }));
+    await mount(
+      createElement(
+        LanguageProvider,
+        { initialLang: "en" },
+        createElement(MonthList, {
+          year: 2026, month: 2, occurrences: paid, people: {}, meId: "u-1", busyKeys: [], teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        })
+      )
+    );
+    expect(shows("Paid (1)")).toBe(true);
   });
 });

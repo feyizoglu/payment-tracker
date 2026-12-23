@@ -169,6 +169,15 @@ describe("PaymentsCalendar today highlight", () => {
   });
 });
 
+describe("PaymentsCalendar day label", () => {
+  it("counts a payment made in two currencies once", async () => {
+    const bill = occ("s1", new Date(2026, 6, 10), "u2", false);
+    await renderCalendar(2026, 6, [bill, { ...bill, currency: "USD" }]);
+    const labels = rendered.records.filter((r) => r.type === "Pressable").map((r) => r.props.accessibilityLabel);
+    expect(labels).toContain("10 July, 1 payments");
+  });
+});
+
 describe("PaymentsCalendar dots", () => {
   const dotOf = async (day: Date, isPaid: boolean) => {
     const all = await renderCalendar(2026, 6, [occ("s1", day, "u2", isPaid)]);

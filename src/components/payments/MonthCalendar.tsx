@@ -4,7 +4,7 @@ import { card } from "@/components/ui/styles";
 import { buildCalendarWeeks, formatDayMonth, weekdayLabels } from "@/lib/calendar";
 import { useLang } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
-import { dueStatus } from "@/lib/month-view";
+import { countPayments, dueStatus } from "@/lib/month-view";
 import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence } from "@/types";
@@ -59,7 +59,7 @@ export default function MonthCalendar({
                   key={dayKey(date)}
                   type="button"
                   disabled={!inside}
-                  aria-label={items.length ? fillTemplate(t.paymentsOnDay, { day: name, n: String(items.length) }) : name}
+                  aria-label={items.length ? fillTemplate(t.paymentsOnDay, { day: name, n: String(countPayments(items)) }) : name}
                   aria-pressed={selected}
                   onClick={() => onSelectDay(date)}
                   className={`flex h-[50px] flex-col items-center justify-center gap-1 rounded-[10px] ${

@@ -1,6 +1,6 @@
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
-import { groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
+import { countPayments, groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
 import { sumByCurrency } from "@ptracker/shared/reports";
 import { canManage } from "@ptracker/shared/teams";
 import type { Occurrence, Team } from "@ptracker/shared/types";
@@ -86,7 +86,7 @@ export function MonthList({
             onPress={() => setPaidOpen((open) => !open)}
             className="min-h-[52px] flex-row items-center gap-2.5 px-4 active:opacity-60">
             <Text className="flex-1 text-[15px] font-semibold text-green-700">
-              {fillTemplate(t.groupPaid, { n: String(paid.length) })}
+              {fillTemplate(t.groupPaid, { n: String(countPayments(paid)) })}
             </Text>
             <Text className="shrink text-right text-[13px] text-gray-600">{sum(paid)}</Text>
             <Icon name={paidOpen ? "up" : "down"} size={20} />

@@ -85,6 +85,6 @@ export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string, dra
 
 export function seriesEditRoute(occurrence: Occurrence) {
   return occurrence.kind === "recurring"
-    ? { pathname: "/recurring/[id]" as const, params: { id: occurrence.sourceId } }
+    ? { pathname: "/recurring/[id]" as const, params: { id: occurrence.sourceId, period: occurrence.period ?? "" } }
     : { pathname: "/payment/[id]" as const, params: { id: occurrence.sourceId } };
 }

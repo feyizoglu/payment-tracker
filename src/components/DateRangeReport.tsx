@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import PersonTag from "@/components/payments/PersonTag";
 import Modal from "@/components/ui/Modal";
 import PaidSummary from "@/components/ui/PaidSummary";
 import Pills from "@/components/ui/Pills";
@@ -11,6 +12,7 @@ import { useLang } from "@/lib/i18n";
 import { formatMoney, formatMoneyTotals } from "@/lib/money";
 import { summarizePaid } from "@/lib/month-view";
 import { groupOccurrencesByMonth, occurrenceKey, occurrenceTypeBadge } from "@/lib/occurrences";
+import type { People } from "@/lib/people";
 import { presetOf, presetRanges, type PresetId } from "@/lib/report-view";
 import { endOfDay, rangeReport, sumByCurrency } from "@/lib/reports";
 import type { Payment, RecurringPayment } from "@/types";
@@ -18,10 +20,14 @@ import type { Payment, RecurringPayment } from "@/types";
 export default function DateRangeReport({
   payments,
   recurrings = [],
+  people = {},
+  meId,
   onClose,
 }: {
   payments: Payment[];
   recurrings?: RecurringPayment[];
+  people?: People;
+  meId?: string;
   onClose: () => void;
 }) {
   const { t, lang } = useLang();
@@ -70,10 +76,11 @@ export default function DateRangeReport({
             <div key={`${occurrenceKey(o)}-${i}`} className="flex items-center gap-3 border-t border-gray-100 px-4 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-base font-medium ${o.isPaid ? "text-gray-600" : "text-gray-900"}`}>{o.name}</p>
-                <p className="flex gap-2 text-[13px] text-gray-600">
+                <p className="flex items-center gap-2 whitespace-nowrap text-[13px] text-gray-600">
                   <span>{formatDayWithWeekday(o.dueDate, lang)}</span>
                   <span>{occurrenceTypeBadge(o, t.everyMonth)}</span>
                   {o.isPaid ? <span className="font-semibold text-done">{t.paidShort}</span> : null}
+                  <PersonTag people={people} userId={o.user_id} meId={meId} you={t.you} />
                 </p>
               </div>
               <span className={`shrink-0 tabular-nums ${o.amount == null ? "text-sm text-gray-600" : `text-base font-semibold ${o.isPaid ? "text-gray-600" : "text-gray-900"}`}`}>
