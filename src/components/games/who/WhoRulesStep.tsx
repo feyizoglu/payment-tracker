@@ -3,6 +3,7 @@
 import { useLang } from "@/lib/i18n";
 import { WHO_ROUND_CHOICES, WHO_TURN_SECONDS, fillTemplate, type WhoSetup } from "@/lib/who-game";
 import WhoChoice from "./WhoChoice";
+import { screen } from "../styles";
 
 export default function WhoRulesStep({
   value,
@@ -13,7 +14,7 @@ export default function WhoRulesStep({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <WhoChoice
         label={t.whoTurnTime}
         options={WHO_TURN_SECONDS.map((n) => ({ value: n, label: fillTemplate(t.whoSeconds, { n: String(n) }) }))}

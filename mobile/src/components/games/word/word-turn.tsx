@@ -9,6 +9,7 @@ import {
   WORD_COLORS,
   WORD_TIME_UP_MS,
   WORD_WARN_SECONDS,
+  fillTemplate,
   formatCountdown,
   remainingSeconds,
   type WordCard,
@@ -23,6 +24,7 @@ import { useGameOnScreen } from "@/lib/use-game-on-screen";
 export function WordTurn({
   card,
   teamName,
+  describer,
   mode,
   endsAt,
   pausedAt,
@@ -35,6 +37,7 @@ export function WordTurn({
 }: {
   card: WordCard;
   teamName: string;
+  describer: string;
   mode: WordMode;
   endsAt: number;
   pausedAt: number | null;
@@ -87,7 +90,7 @@ export function WordTurn({
   const clock = (
     <Text
       accessibilityRole="timer"
-      className="text-5xl font-bold"
+      className="text-[34px] font-bold leading-10"
       style={{ color: warn ? WORD_COLORS.warn : GAME_THEME.text, fontVariant: ["tabular-nums"] }}>
       {formatCountdown(left)}
     </Text>
@@ -101,21 +104,26 @@ export function WordTurn({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={() => onAnswer(result)}
-      className={`flex-1 items-center rounded-xl border-2 py-5 ${disabled ? "opacity-40" : ""}`}
+      className={`min-h-[72px] flex-1 items-center justify-center rounded-2xl border-2 px-1 active:opacity-80 ${disabled ? "opacity-40" : ""}`}
       style={{ backgroundColor: WORD_ANSWER_LOOK[result].fill, borderColor: GAME_THEME.bg }}>
-      <Text className="text-lg font-bold" style={{ color: WORD_ANSWER_LOOK[result].text }}>
+      <Text className="text-center text-[19px] font-bold" style={{ color: WORD_ANSWER_LOOK[result].text }}>
         {label}
       </Text>
     </Pressable>
   );
 
   return (
-    <View className="flex-1 justify-between gap-4 py-2">
-      <View className="items-center gap-2">
-        <Text className="text-base font-semibold" style={{ color: GAME_THEME.ink }}>
-          {teamName}
-        </Text>
-        <View className="rounded-full px-6 py-1" style={{ backgroundColor: GAME_THEME.bg }}>
+    <View className="flex-1 gap-4">
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1">
+          <Text numberOfLines={1} className="text-lg font-bold leading-6" style={{ color: GAME_THEME.ink }}>
+            {teamName}
+          </Text>
+          <Text numberOfLines={1} className="text-[15px] leading-5" style={{ color: GAME_THEME.ink }}>
+            {fillTemplate(t.wordDescribes, { name: describer })}
+          </Text>
+        </View>
+        <View className="rounded-[26px] px-5 py-1.5" style={{ backgroundColor: GAME_THEME.bg }}>
           {warn && !over ? (
             <Animated.View key={left} entering={ZoomIn.duration(200)}>
               {clock}
@@ -126,24 +134,24 @@ export function WordTurn({
         </View>
       </View>
       <View
-        className="min-h-64 flex-1 items-center justify-center gap-4 rounded-3xl p-6"
+        className="min-h-[260px] flex-1 items-center justify-center gap-5 rounded-[26px] p-5"
         style={{ backgroundColor: GAME_THEME.bg }}>
         {over ? (
-          <Text className="text-center text-4xl font-bold" style={{ color: GAME_THEME.text }}>
+          <Text className="text-center text-[42px] font-bold leading-[50px]" style={{ color: GAME_THEME.text }}>
             {t.wordTimeUp}
           </Text>
         ) : (
           <>
-            <Text className="text-center text-4xl font-bold" style={{ color: GAME_THEME.text }}>
+            <Text className="text-center text-[42px] font-bold leading-[50px]" style={{ color: GAME_THEME.text }}>
               {card.word}
             </Text>
             {mode === "forbidden" ? (
-              <View className="items-center gap-1">
-                <Text className="text-xs uppercase" style={{ color: GAME_THEME.muted }}>
+              <View className="items-center gap-1.5">
+                <Text className="text-[15px]" style={{ color: GAME_THEME.muted }}>
                   {t.wordForbiddenLabel}
                 </Text>
                 {card.forbidden.map((word) => (
-                  <Text key={word} className="text-xl font-semibold" style={{ color: WORD_COLORS.warn }}>
+                  <Text key={word} className="text-[23px] font-semibold leading-[30px]" style={{ color: WORD_COLORS.warn }}>
                     {word}
                   </Text>
                 ))}

@@ -14,6 +14,7 @@ import {
 } from "@/lib/clue-game";
 import SetupPlayersStep from "../SetupPlayersStep";
 import ClueRulesStep from "./ClueRulesStep";
+import { action, screen } from "../styles";
 
 // The setup, one step at a time, like the other games'. The step lives in the parent.
 export default function ClueSetupWizard({
@@ -41,12 +42,11 @@ export default function ClueSetupWizard({
   // The last step shows everything that still blocks Start, whichever step it belongs to.
   const errors = last ? allErrors : clueStepErrors(value, name, locale);
   const titles = { players: t.clueStepPlayers, rules: t.clueStepRules };
-  const primary = "flex-1 rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50";
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-gray-900">{titles[name]}</h2>
+        <h2 className="text-[22px] font-bold leading-7 text-gray-900">{titles[name]}</h2>
         <div
           className="flex gap-1.5"
           role="img"
@@ -74,17 +74,17 @@ export default function ClueSetupWizard({
           <button
             type="button"
             onClick={() => onStep(step - 1)}
-            className="flex-1 rounded-lg border border-gray-200 py-3 text-gray-600 hover:bg-gray-100"
+            className={`${action.outline} flex-1`}
           >
             {t.back}
           </button>
         )}
         {last ? (
-          <button type="button" disabled={allErrors.length > 0} onClick={onStart} className={primary}>
+          <button type="button" disabled={allErrors.length > 0} onClick={onStart} className={`${action.primary} flex-1`}>
             {t.wordStart}
           </button>
         ) : (
-          <button type="button" disabled={errors.length > 0} onClick={() => onStep(step + 1)} className={primary}>
+          <button type="button" disabled={errors.length > 0} onClick={() => onStep(step + 1)} className={`${action.primary} flex-1`}>
             {t.wordNext}
           </button>
         )}
@@ -94,7 +94,7 @@ export default function ClueSetupWizard({
         <button
           type="button"
           onClick={onStart}
-          className="w-full rounded-lg py-3 font-semibold"
+          className="min-h-[54px] rounded-[14px] text-[17px] font-semibold"
           style={{ backgroundColor: playerColor(2), color: GAME_THEME.ink }}
         >
           {t.wordQuickStart}

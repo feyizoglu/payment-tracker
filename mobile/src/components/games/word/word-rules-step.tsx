@@ -13,7 +13,7 @@ import {
   type WordSetup,
 } from "@ptracker/shared/word-game";
 import { Field } from "@/components/ui/field";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 const UNLIMITED = "unlimited";
 
@@ -40,7 +40,7 @@ export function WordRulesStep({
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 onPress={() => set({ mode })}
-                className={`rounded-xl border-2 bg-surface p-3 ${active ? "border-white" : "border-gray-100 opacity-60"}`}>
+                className={`rounded-[14px] border-2 bg-gray-100 px-4 py-3 ${active ? "border-white" : "border-gray-100 opacity-60"}`}>
                 <Text className="text-base font-semibold text-gray-900">{t[WORD_MODE_KEYS[mode].label]}</Text>
                 <Text className="text-sm text-gray-500">{t[WORD_MODE_KEYS[mode].rule]}</Text>
               </Pressable>
@@ -48,13 +48,13 @@ export function WordRulesStep({
           })}
         </View>
       </Field>
-      <SegmentedToggle
+      <GameChoice
         label={t.wordTurnTime}
         value={String(value.turnSeconds)}
         options={TURN_SECONDS.map((n) => ({ value: String(n), label: t.wordSeconds.replace("{n}", String(n)) }))}
         onChange={(n) => set({ turnSeconds: Number(n) })}
       />
-      <SegmentedToggle
+      <GameChoice
         label={t.wordPasses}
         value={value.passLimit === null ? UNLIMITED : String(value.passLimit)}
         options={PASS_LIMITS.map((n) =>
@@ -62,7 +62,7 @@ export function WordRulesStep({
         )}
         onChange={(n) => set({ passLimit: n === UNLIMITED ? null : Number(n) })}
       />
-      <SegmentedToggle
+      <GameChoice
         label={t.wordEndBy}
         value={value.endBy}
         options={WORD_END_BYS.map((endBy) => ({
@@ -72,14 +72,14 @@ export function WordRulesStep({
         onChange={(endBy) => set({ endBy: endBy as WordEndBy })}
       />
       {value.endBy === "rounds" ? (
-        <SegmentedToggle
+        <GameChoice
           label={t.wordRounds}
           value={String(value.rounds)}
           options={numbers(ROUND_CHOICES)}
           onChange={(n) => set({ rounds: Number(n) })}
         />
       ) : (
-        <SegmentedToggle
+        <GameChoice
           label={t.wordTarget}
           value={String(value.target)}
           options={numbers(TARGET_CHOICES)}

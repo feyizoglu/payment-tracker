@@ -155,18 +155,18 @@ describe("PlaneGame", () => {
     await tap();
     await frame();
     expect(text()).not.toContain("Tap to start");
-    expect(text()).toBe("0");
+    expect(text()).toMatch(/^0 \| Best: \d+$/);
   });
 
   it("flaps on Space, and pauses when the tab is hidden until a tap", async () => {
     await mount();
     await act(async () => listeners.get("keydown")!({ code: "Space", repeat: false, preventDefault() {} }));
-    expect(text()).toBe("0");
+    expect(text()).toMatch(/^0 \| Best: \d+$/);
     (document as { hidden: boolean }).hidden = true;
     await act(async () => listeners.get("visibilitychange")!());
     expect(text()).toContain("Tap to continue");
     await tap();
-    expect(text()).toBe("0");
+    expect(text()).toMatch(/^0 \| Best: \d+$/);
   });
 
   it("ends when the plane falls, and keeps the best score that was not beaten", async () => {
@@ -237,7 +237,7 @@ describe("PlaneGame", () => {
     expect(text()).toContain("Best: 0");
     await tap();
     await frame();
-    expect(text()).toBe("0");
+    expect(text()).toMatch(/^0 \| Best: \d+$/);
   });
 
   it("claims no new best and saves nothing when the browser refuses to read storage", async () => {
@@ -414,7 +414,7 @@ describe("PlaneGame", () => {
     const ready = lastRender().find((n) => n.type === "div" && String(n.props.className).includes("flex-col"))!;
     expect((ready.props.style as { color: string }).color).toBe(PLANE_COLORS.dark.score);
     await tap();
-    const score = lastRender().find((n) => n.type === "p")!;
+    const score = lastRender().find((n) => n.type === "div" && n.props["data-hud"])!;
     expect((score.props.style as { color: string }).color).toBe(PLANE_COLORS.dark.score);
   });
 

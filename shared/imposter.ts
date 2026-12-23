@@ -1,4 +1,4 @@
-import type { Lang } from "./i18n";
+import type { Lang, Translations } from "./i18n";
 import { IMPOSTER_CATEGORIES, IMPOSTER_WORDS, type ImposterCategory } from "./imposter-words";
 
 export { IMPOSTER_CATEGORIES, IMPOSTER_WORDS };
@@ -106,18 +106,6 @@ export const SETUP_ERROR_KEYS = {
   scoreboardNeedsVoting: "imposterErrScoreboard",
 } as const satisfies Record<SetupError, string>;
 
-export const SETUP_STEPS = ["players", "category", "rules"] as const;
-export type SetupStep = (typeof SETUP_STEPS)[number];
-
-const ERROR_STEP = {
-  tooFewPlayers: "players",
-  tooManyPlayers: "players",
-  blankName: "players",
-  duplicateName: "players",
-  imposterCount: "rules",
-  scoreboardNeedsVoting: "rules",
-} as const satisfies Record<SetupError, SetupStep>;
-
 type Rng = () => number;
 
 // Imposters must stay a minority, and more than three stops being fun.
@@ -140,9 +128,22 @@ export function validateSetup(setup: ImposterSetup): SetupError[] {
   return errors;
 }
 
-/** The `validateSetup` errors the given wizard step can fix. */
-export function stepErrors(setup: ImposterSetup, step: SetupStep): SetupError[] {
-  return validateSetup(setup).filter((e) => ERROR_STEP[e] === step);
+const TIMER_CHOICES = [0, 1, 3, 5, MAX_TIMER_MINUTES];
+
+/** The timer lengths to offer: the usual ones, and a saved one that is not among them. */
+export function timerChoices(current: number): number[] {
+  return [...new Set([...TIMER_CHOICES, current])].sort((a, b) => a - b);
+}
+
+/** The rules in one line, for the closed rules panel of the setup. */
+export function setupSummary(setup: ImposterSetup, t: Translations): string {
+  return [
+    setup.category === "mixed" ? t.imposterSummaryMixed : t[CATEGORY_LABEL_KEYS[setup.category]],
+    setup.imposterCount === 1 ? t.imposterSummaryCountOne : t.imposterSummaryCount.replace("{n}", String(setup.imposterCount)),
+    setup.timerMinutes === 0 ? t.imposterSummaryNoTimer : t.imposterSummaryMinutes.replace("{n}", String(setup.timerMinutes)),
+    ...(setup.mode === "similar-word" ? [t.imposterModeSimilar.toLowerCase()] : []),
+    ...(setup.voting ? [t.imposterVoting.toLowerCase()] : []),
+  ].join(", ");
 }
 
 function pickIndex(length: number, rng: Rng): number {

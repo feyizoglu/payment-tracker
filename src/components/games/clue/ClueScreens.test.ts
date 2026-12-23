@@ -1,9 +1,9 @@
+import { action } from "../styles";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactElement } from "react";
 import {
   CLUE_MAX_LENGTH,
   CLUE_OUTCOME_LOOK,
-  GAME_THEME,
   type ClueEntry,
   type ClueRoundResult,
   type WordCard,
@@ -86,7 +86,6 @@ function everything(tree: Node): string {
 const click = (node: Node | undefined) => (node!.props.onClick as () => void)();
 const buttons = (tree: Node) => nodes(tree).filter((n) => n.type === "button");
 const button = (tree: Node, label: string) => buttons(tree).find((n) => text(n).includes(label));
-const style = (node: Node) => node.props.style as Record<string, string>;
 
 const MOON: WordCard = { id: "nature-1", word: "Moon", level: "easy", forbidden: ["a", "b", "c", "d"] };
 
@@ -204,7 +203,7 @@ describe("ClueGate", () => {
 
   it("uses the game's dark button on a player's colour", () => {
     const tree = ClueGate({ title: "To Ann", hint: "h", label: "Show", onReveal: vi.fn(), onColor: true }) as Node;
-    expect(style(button(tree, "Show")!)).toEqual({ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text });
+    expect(button(tree, "Show")!.props.className).toBe(action.dark);
   });
 });
 

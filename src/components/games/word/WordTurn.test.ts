@@ -48,7 +48,7 @@ function render(props: { mode?: WordMode; passLimit?: number | null; passesLeft?
   hooks.index = 0;
   hooks.effects = [];
   const { mode = "forbidden", passLimit = 3, passesLeft = passLimit } = props;
-  return WordTurn({ card, teamName: "Red", mode, endsAt: NOW + 60_000, passLimit, passesLeft, onAnswer, onTimeUp }) as Node;
+  return WordTurn({ card, teamName: "Red", describer: "Ann", mode, endsAt: NOW + 60_000, passLimit, passesLeft, onAnswer, onTimeUp }) as Node;
 }
 
 function runEffects() {

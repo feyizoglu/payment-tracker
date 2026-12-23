@@ -25,22 +25,22 @@ export function WhoHandoff({
     team === null ? fillTemplate(t.whoGuesses, { name: guesser }) : fillTemplate(t.whoTeamGuesses, { team, name: guesser });
 
   return (
-    <View className="flex-1 justify-center gap-6 py-6">
-      <Text className="text-center text-sm font-semibold" style={[ink, { opacity: 0.8 }]}>
+    <View className="flex-1 gap-4">
+      <Text className="pt-3 text-center text-[15px] font-semibold" style={ink}>
         {fillTemplate(t.whoRound, { n: String(round), total: String(rounds) })}
       </Text>
-      <Text className="text-center text-3xl font-bold" style={ink}>
+      <Text className="text-center text-[32px] font-bold leading-10" style={ink}>
         {title}
       </Text>
-      <Text className="text-center text-sm" style={[ink, { opacity: 0.8 }]}>
+      <Text className="text-center text-[15px] leading-[21px]" style={ink}>
         {t.whoHandoffHint}
       </Text>
       <Pressable
         accessibilityRole="button"
         onPress={onStart}
-        className="items-center rounded-3xl py-16"
+        className="min-h-[200px] flex-1 items-center justify-center rounded-[26px] active:opacity-80"
         style={{ backgroundColor: GAME_THEME.bg }}>
-        <Text className="text-3xl font-black" style={{ color: GAME_THEME.text }}>
+        <Text className="text-[40px] font-bold leading-[48px]" style={{ color: GAME_THEME.text }}>
           {t.whoStart}
         </Text>
       </Pressable>

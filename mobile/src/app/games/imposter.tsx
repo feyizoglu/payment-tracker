@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Text } from "react-native";
 
 import { useLang } from "@ptracker/shared/i18n";
 import {
@@ -8,7 +8,6 @@ import {
   gameReducer,
   initialGameState,
   playerColor,
-  validateSetup,
   type ImposterSetup,
 } from "@ptracker/shared/imposter";
 import { DealTurn } from "@/components/games/deal-turn";
@@ -16,8 +15,9 @@ import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mod
 import { GameScreen } from "@/components/games/game-screen";
 import { ImposterDiscuss } from "@/components/games/imposter-discuss";
 import { ImposterResult } from "@/components/games/imposter-result";
-import { ImposterSetupWizard } from "@/components/games/imposter-setup";
+import { ImposterSetupForm } from "@/components/games/imposter-setup";
 import { PassPhone } from "@/components/games/pass-phone";
+import { WolfPicker } from "@/components/games/wolf/wolf-picker";
 import { getStoredSetup, setStoredSetup } from "@/lib/imposter-storage";
 import { useConfirmLeave } from "@/lib/leave-game";
 
@@ -25,16 +25,10 @@ export default function ImposterScreen() {
   const { t, lang } = useLang();
   const [state, dispatch] = useReducer(gameReducer, undefined, () => initialGameState());
   const [draft, setDraft] = useState<ImposterSetup | null>(null);
-  const [step, setStep] = useState(0);
-  // A game was played on this device before: the wizard may offer to skip its steps.
-  const [played, setPlayed] = useState(false);
   const pinReady = useEnterGameModeOnce();
 
   useEffect(() => {
-    getStoredSetup().then((saved) => {
-      setDraft(saved);
-      setPlayed(validateSetup(saved).length === 0);
-    });
+    getStoredSetup().then(setDraft);
   }, []);
 
   // A round is played from the deal to the vote: no back or exit in the header, and back asks first.
@@ -52,16 +46,11 @@ export default function ImposterScreen() {
 
   if (phase === "setup") {
     body = draft ? (
-      <ImposterSetupWizard
+      <ImposterSetupForm
         value={draft}
         onChange={setDraft}
-        step={step}
-        onStep={setStep}
-        quickStart={played}
         onStart={() => {
           void setStoredSetup(draft);
-          setPlayed(true);
-          setStep(0);
           dispatch({ type: "start", setup: draft, lang, rng: Math.random, at: Date.now() });
         }}
       />
@@ -72,7 +61,7 @@ export default function ImposterScreen() {
     const card = round.cards[turn];
     // The card text is the same colour for every role: only the words differ.
     const label = (
-      <Text className="text-sm" style={{ color: GAME_THEME.muted }}>
+      <Text className="text-base" style={{ color: GAME_THEME.muted }}>
         {t.imposterYourWord}
       </Text>
     );
@@ -80,25 +69,27 @@ export default function ImposterScreen() {
       <DealTurn
         key={turn}
         name={names[turn]}
+        progress={`${turn + 1} / ${names.length}`}
+        nextLabel={turn === names.length - 1 ? t.imposterGoDiscuss : undefined}
         revealed={revealed}
         onReveal={() => dispatch({ type: "reveal", at: Date.now() })}
         onNext={() => dispatch({ type: "next", at: Date.now() })}>
         {card.kind === "word" ? (
           <>
             {label}
-            <Text className="text-center text-4xl font-bold" style={{ color: GAME_THEME.text }}>
+            <Text className="text-center text-[34px] font-bold leading-[42px]" style={{ color: GAME_THEME.text }}>
               {card.text}
             </Text>
           </>
         ) : (
           <>
-            <Text className="text-center text-3xl font-bold" style={{ color: GAME_THEME.text }}>
+            <Text className="text-center text-[34px] font-bold leading-[42px]" style={{ color: GAME_THEME.text }}>
               {t.imposterYouAre}
             </Text>
             {card.word ? (
               <>
                 {label}
-                <Text className="text-center text-4xl font-bold" style={{ color: GAME_THEME.text }}>
+                <Text className="text-center text-[34px] font-bold leading-[42px]" style={{ color: GAME_THEME.text }}>
                   {card.word}
                 </Text>
               </>
@@ -124,24 +115,16 @@ export default function ImposterScreen() {
   } else if (round && phase === "vote") {
     body = (
       <PassPhone name={names[turn]} revealed={revealed} revealLabel={t.imposterOpenBallot} onReveal={() => dispatch({ type: "reveal", at: Date.now() })}>
-        <Text className="text-center text-xl font-bold" style={{ color: GAME_THEME.ink }}>
+        <Text className="pt-2 text-center text-[26px] font-bold leading-8" style={{ color: GAME_THEME.ink }}>
           {t.imposterWhoIs}
         </Text>
-        <View className="gap-2">
-          {names.map((name, i) =>
-            i === turn ? null : (
-              <Pressable
-                key={name}
-                onPress={() => dispatch({ type: "vote", target: i, at: Date.now() })}
-                className="rounded-xl border-2 py-3"
-                style={{ backgroundColor: playerColor(i), borderColor: GAME_THEME.bg }}>
-                <Text className="text-center text-base font-semibold" style={{ color: GAME_THEME.ink }}>
-                  {name}
-                </Text>
-              </Pressable>
-            )
-          )}
-        </View>
+        <WolfPicker
+          options={names.flatMap((_, seat) => (seat === turn ? [] : [{ seat, enabled: true }]))}
+          names={names}
+          selected={null}
+          onPick={(target) => dispatch({ type: "vote", target, at: Date.now() })}
+          fill
+        />
       </PassPhone>
     );
   } else if (phase === "result") {

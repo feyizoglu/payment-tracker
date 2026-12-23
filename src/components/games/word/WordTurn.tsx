@@ -8,18 +8,21 @@ import {
   WORD_COLORS,
   WORD_TIME_UP_MS,
   WORD_WARN_SECONDS,
+  fillTemplate,
   formatCountdown,
   remainingSeconds,
   type WordCard,
   type WordMode,
   type WordResult,
 } from "@/lib/word-game";
+import { screen } from "../styles";
 
 // The describer's screen. Mount it with `key` per turn so the clock starts fresh; the
 // parent passes a stable `onTimeUp`, or the pause before it would restart on every render.
 export default function WordTurn({
   card,
   teamName,
+  describer,
   mode,
   endsAt,
   passLimit,
@@ -29,6 +32,7 @@ export default function WordTurn({
 }: {
   card: WordCard;
   teamName: string;
+  describer: string;
   mode: WordMode;
   endsAt: number;
   passLimit: number | null;
@@ -56,7 +60,7 @@ export default function WordTurn({
 
   // The text changes only twice per turn, so it is read out only then.
   const announcement = over ? t.wordTimeUp : warn ? t.wordSecondsLeft.replace("{n}", String(WORD_WARN_SECONDS)) : "";
-  const answer = "flex-1 rounded-xl border-2 py-4 text-lg font-bold disabled:opacity-40";
+  const answer = "min-h-[72px] flex-1 rounded-2xl border-2 px-1 text-[19px] font-bold disabled:opacity-40";
   const look = (result: WordResult) => ({
     backgroundColor: WORD_ANSWER_LOOK[result].fill,
     color: WORD_ANSWER_LOOK[result].text,
@@ -64,34 +68,39 @@ export default function WordTurn({
   });
 
   return (
-    <div className="space-y-4 text-center">
-      <p className="font-semibold">{teamName}</p>
-      <p
-        role="timer"
-        className={`mx-auto w-fit rounded-full px-6 py-1 font-mono text-5xl font-bold ${warn && !over ? "animate-pulse" : ""}`}
-        style={{ backgroundColor: GAME_THEME.bg, color: warn ? WORD_COLORS.warn : GAME_THEME.text }}
-      >
-        {formatCountdown(left)}
-      </p>
+    <div className={`${screen} text-center`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 text-left">
+          <p className="truncate text-lg font-bold leading-6">{teamName}</p>
+          <p className="truncate text-[15px] leading-5">{fillTemplate(t.wordDescribes, { name: describer })}</p>
+        </div>
+        <p
+          role="timer"
+          className={`shrink-0 rounded-[26px] px-5 py-1.5 text-[34px] font-bold leading-10 tabular-nums ${warn && !over ? "animate-pulse" : ""}`}
+          style={{ backgroundColor: GAME_THEME.bg, color: warn ? WORD_COLORS.warn : GAME_THEME.text }}
+        >
+          {formatCountdown(left)}
+        </p>
+      </div>
       <p aria-live="assertive" className="sr-only">
         {announcement}
       </p>
       <div
         data-card
-        className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl p-6"
+        className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-4 rounded-[26px] p-5"
         style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
       >
         {over ? (
           <p className="text-4xl font-bold">{t.wordTimeUp}</p>
         ) : (
-          <div key={card.id} className="animate-[game-fade_150ms_ease-out] space-y-4">
-            <p className="break-words text-4xl font-bold">{card.word}</p>
+          <div key={card.id} className="animate-[game-fade_150ms_ease-out] space-y-5">
+            <p className="break-words text-[42px] font-bold leading-[48px]">{card.word}</p>
             {mode === "forbidden" ? (
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wide" style={{ color: GAME_THEME.muted }}>
+              <div className="space-y-1.5">
+                <p className="text-[15px]" style={{ color: GAME_THEME.muted }}>
                   {t.wordForbiddenLabel}
                 </p>
-                <ul className="space-y-1 text-xl font-semibold" style={{ color: WORD_COLORS.warn }}>
+                <ul className="space-y-1.5 text-[23px] font-semibold leading-[30px]" style={{ color: WORD_COLORS.warn }}>
                   {card.forbidden.map((word) => (
                     <li key={word}>{word}</li>
                   ))}

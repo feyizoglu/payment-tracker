@@ -42,9 +42,9 @@ export function PotatoSetupWizard({
   const titles = { players: t.imposterPlayers, rules: t.imposterStepRules };
 
   return (
-    <View className="gap-5">
+    <View className="grow gap-5">
       <View className="flex-row items-center justify-between">
-        <Text className="text-xl font-bold text-gray-900">{titles[name]}</Text>
+        <Text accessibilityRole="header" className="text-[22px] font-bold leading-7 text-gray-900">{titles[name]}</Text>
         <View
           className="flex-row gap-1.5"
           accessible
@@ -72,13 +72,13 @@ export function PotatoSetupWizard({
         </View>
       ) : null}
 
-      <View className="flex-row items-center gap-3">
+      <View className="mt-auto flex-row items-center gap-3">
         {step > 0 ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => onStep(step - 1)}
-            className="flex-1 rounded-lg border border-gray-200 py-3">
-            <Text className="text-center text-base text-gray-600">{t.back}</Text>
+            className="min-h-[52px] flex-1 items-center justify-center rounded-xl border border-gray-300 active:opacity-60">
+            <Text className="text-center text-base font-semibold text-gray-700">{t.back}</Text>
           </Pressable>
         ) : null}
         <View className="flex-1">

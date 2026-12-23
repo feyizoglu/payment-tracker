@@ -124,7 +124,7 @@ const marks = () => lastRender().filter((n) => n.type === "span" && n.props["dat
 describe("SecretGame", () => {
   it("deals an unseen word with its category as a hint and saves it as seen", async () => {
     await mount();
-    expect(text()).toContain("Hint: 🐾 Animals");
+    expect(text()).toContain("Hint: Animals");
     expect(text()).toContain("Streak: 0");
     expect(JSON.parse(store.get("secret_word_seen_en")!)).toEqual([EN[0].id]);
   });
@@ -188,7 +188,7 @@ describe("SecretGame", () => {
     const missed = button(WRONG[0])!.props.style as Record<string, unknown>;
     expect(missed.textDecoration).toBeUndefined();
     expect(missed.opacity).toBeUndefined();
-    expect(missed.color).toBe(SECRET_COLORS.light.miss);
+    expect(missed.color).toBe(SECRET_COLORS.miss);
   });
 
   it("types a letter again after it was marked missing", async () => {
@@ -203,7 +203,7 @@ describe("SecretGame", () => {
     await click("💡 Reveal a letter (uses a try)");
     expect(marks().slice(0, 5)).toEqual(["hit", "empty", "empty", "empty", "empty"]);
     expect(button("💡 Reveal a letter (uses a try)")!.props.disabled).toBe(true);
-    expect(button(FIRST[0])!.props.style).toMatchObject({ backgroundColor: SECRET_COLORS.light.hit });
+    expect(button(FIRST[0])!.props.style).toMatchObject({ backgroundColor: SECRET_COLORS.hit });
     for (let i = 0; i < 4; i++) await typeWord(WRONG);
     await typeWord(FIRST);
     expect(text()).toContain("Got it on try 6!");
@@ -321,31 +321,5 @@ describe("SecretGame", () => {
     await act(async () => setLang("tr"));
     expect(marks()[0]).toBe("typed");
     expect(store.has("secret_word_seen_tr")).toBe(false);
-  });
-
-  it("follows the dark theme and its changes", async () => {
-    let dark = true;
-    let changed: () => void = () => undefined;
-    vi.stubGlobal("document", {
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      documentElement: { classList: { contains: (c: string) => c === "dark" && dark } },
-    });
-    vi.stubGlobal(
-      "MutationObserver",
-      class {
-        constructor(cb: () => void) {
-          changed = cb;
-        }
-        observe() {}
-        disconnect() {}
-      }
-    );
-    const emptyLine = () => lastRender().find((n) => n.type === "span" && n.props["data-mark"] === "empty")!.props.style;
-    await mount();
-    expect(emptyLine()).toMatchObject({ borderBottom: `2px solid ${SECRET_COLORS.dark.line}` });
-    dark = false;
-    await act(async () => changed());
-    expect(emptyLine()).toMatchObject({ borderBottom: `2px solid ${SECRET_COLORS.light.line}` });
   });
 });

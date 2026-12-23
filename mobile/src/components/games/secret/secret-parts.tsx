@@ -14,9 +14,9 @@ import {
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { PrimaryButton } from "@/components/ui/primary-button";
 
-export type SecretPalette = (typeof SECRET_COLORS)["light" | "dark"];
+const c = SECRET_COLORS;
 
-function slotStyle(mark: SecretSlot["mark"], c: SecretPalette): { box: ViewStyle; text: TextStyle } {
+function slotStyle(mark: SecretSlot["mark"]): { box: ViewStyle; text: TextStyle } {
   switch (mark) {
     case "hit":
       return { box: { backgroundColor: c.hit, borderRadius: 999 }, text: { color: c.onHit } };
@@ -27,15 +27,15 @@ function slotStyle(mark: SecretSlot["mark"], c: SecretPalette): { box: ViewStyle
     case "typed":
       return { box: {}, text: { color: c.ink } };
     case "empty":
-      return { box: { borderBottomWidth: 2, borderBottomColor: c.line }, text: { color: c.ink } };
+      return { box: { borderBottomWidth: 2, borderBottomColor: c.slot }, text: { color: c.ink } };
   }
 }
 
-export function SecretLetter({ slot, palette, size }: { slot: SecretSlot; palette: SecretPalette; size: number }) {
-  const { box, text } = slotStyle(slot.mark, palette);
+export function SecretLetter({ slot, size }: { slot: SecretSlot; size: number }) {
+  const { box, text } = slotStyle(slot.mark);
   return (
     <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, box]}>
-      <Text style={[{ fontSize: size * 0.55, fontWeight: "700" }, text]}>{slot.letter}</Text>
+      <Text className="font-bold" style={[{ fontSize: size * 0.55 }, text]}>{slot.letter}</Text>
     </View>
   );
 }
@@ -43,21 +43,18 @@ export function SecretLetter({ slot, palette, size }: { slot: SecretSlot; palett
 /** The notebook page; `height` is the space it may fill. */
 export function SecretBoard({
   round,
-  palette,
   width,
   height,
 }: {
   round: SecretRound;
-  palette: SecretPalette;
   width: number;
   height: number;
 }) {
   const lines = secretLines(round);
-  const lineH = Math.min(56, height / lines.length);
-  const size = Math.min(lineH, Math.max(16, Math.min(40, lineH - 10, (width - 64) / 5 - 8)));
+  const lineH = height / lines.length;
+  const size = Math.min(lineH, Math.max(16, Math.min(42, lineH - 10, (width - 24) / 5 - 12)));
   return (
-    <View style={{ backgroundColor: palette.paper, borderRadius: 16, paddingLeft: 36, paddingRight: 12 }}>
-      <View style={{ position: "absolute", top: 0, bottom: 0, left: 24, width: 1, backgroundColor: palette.margin }} />
+    <View style={{ backgroundColor: c.paper, borderRadius: 16, paddingHorizontal: 12 }}>
       {lines.map((line, i) => (
         <View
           key={i}
@@ -66,12 +63,12 @@ export function SecretBoard({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: 8,
-            borderBottomWidth: 1,
-            borderBottomColor: palette.line,
+            gap: 12,
+            borderBottomWidth: i < lines.length - 1 ? 1 : 0,
+            borderBottomColor: c.line,
           }}>
           {line.map((slot, j) => (
-            <SecretLetter key={j} slot={slot} palette={palette} size={size} />
+            <SecretLetter key={j} slot={slot} size={size} />
           ))}
         </View>
       ))}
@@ -79,16 +76,16 @@ export function SecretBoard({
   );
 }
 
-export function SecretLegend({ palette }: { palette: SecretPalette }) {
+export function SecretLegend() {
   const { t } = useLang();
   const item = (mark: SecretMark, label: string) => (
-    <View key={mark} className="flex-row items-center gap-1">
-      <SecretLetter slot={{ letter: "A", mark }} palette={palette} size={20} />
-      <Text className="text-xs text-gray-500">{label}</Text>
+    <View key={mark} className="flex-row items-center gap-1.5">
+      <SecretLetter slot={{ letter: "A", mark }} size={20} />
+      <Text className="text-sm text-gray-700">{label}</Text>
     </View>
   );
   return (
-    <View className="flex-row justify-center gap-4">
+    <View className="flex-row justify-center gap-[18px]">
       {item("hit", t.secretLegendHit)}
       {item("near", t.secretLegendNear)}
       {item("miss", t.secretLegendMiss)}
@@ -96,11 +93,11 @@ export function SecretLegend({ palette }: { palette: SecretPalette }) {
   );
 }
 
-function keyLook(mark: SecretMark | undefined, c: SecretPalette): { box: ViewStyle; text: TextStyle } {
+function keyLook(mark: SecretMark | undefined): { box: ViewStyle; text: TextStyle } {
   const box: ViewStyle = { backgroundColor: c.key };
   if (mark === "hit") return { box: { backgroundColor: c.hit }, text: { color: c.onHit } };
   if (mark === "near") return { box: { ...box, borderBottomWidth: 4, borderBottomColor: c.near }, text: { color: c.ink } };
-  if (mark === "miss") return { box, text: { color: c.miss } };
+  if (mark === "miss") return { box: { backgroundColor: c.keyMiss }, text: { color: c.miss } };
   return { box, text: { color: c.ink } };
 }
 
@@ -108,7 +105,6 @@ function Key({
   label,
   spoken,
   mark,
-  palette,
   grow = 1,
   onRelease = false,
   onPress,
@@ -116,21 +112,20 @@ function Key({
   label: string;
   spoken?: string;
   mark?: SecretMark;
-  palette: SecretPalette;
   grow?: number;
   /** Fire on release, so a thumb resting on the key does nothing. */
   onRelease?: boolean;
   onPress: () => void;
 }) {
-  const look = keyLook(mark, palette);
+  const look = keyLook(mark);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken ?? label}
       onPressIn={onRelease ? undefined : onPress}
       onPress={onRelease ? onPress : undefined}
-      style={[{ flex: grow, height: 46, borderRadius: 6, alignItems: "center", justifyContent: "center" }, look.box]}>
-      <Text style={[{ fontSize: 17, fontWeight: "600" }, look.text]}>{label}</Text>
+      style={[{ flex: grow, height: 50, borderRadius: 7, alignItems: "center", justifyContent: "center" }, look.box]}>
+      <Text className="font-semibold" style={[{ fontSize: 17 }, look.text]}>{label}</Text>
     </Pressable>
   );
 }
@@ -144,9 +139,9 @@ export function SecretReveal({ round, onReveal }: { round: SecretRound; onReveal
       accessibilityState={{ disabled: !can }}
       disabled={!can}
       onPress={onReveal}
-      className="self-center rounded-full border border-gray-200 px-3 py-1"
+      className="min-h-11 justify-center self-center rounded-xl border border-[#6B7280] px-4"
       style={{ opacity: can ? 1 : 0.4 }}>
-      <Text className="text-sm font-semibold text-indigo-300">{t.secretReveal}</Text>
+      <Text className="text-[15px] font-semibold text-indigo-300">{t.secretReveal}</Text>
     </Pressable>
   );
 }
@@ -154,12 +149,10 @@ export function SecretReveal({ round, onReveal }: { round: SecretRound; onReveal
 export function SecretKeyboard({
   round,
   marks,
-  palette,
   onKey,
 }: {
   round: SecretRound;
   marks: Record<string, SecretMark>;
-  palette: SecretPalette;
   onKey: (key: string) => void;
 }) {
   const { t } = useLang();
@@ -170,11 +163,11 @@ export function SecretKeyboard({
         const last = i === rows.length - 1;
         return (
           <View key={i} style={{ flexDirection: "row", gap: 4 }}>
-            {last ? <Key label="↵" spoken={t.secretEnter} palette={palette} grow={1.6} onRelease onPress={() => onKey("Enter")} /> : null}
+            {last ? <Key label={t.secretEnterKey} spoken={t.secretEnter} grow={1.6} onRelease onPress={() => onKey("Enter")} /> : null}
             {row.map((letter) => (
-              <Key key={letter} label={letter} mark={marks[letter]} palette={palette} onPress={() => onKey(letter)} />
+              <Key key={letter} label={letter} mark={marks[letter]} onPress={() => onKey(letter)} />
             ))}
-            {last ? <Key label="⌫" spoken={t.secretDelete} palette={palette} grow={1.6} onPress={() => onKey("Backspace")} /> : null}
+            {last ? <Key label={t.secretDeleteKey} spoken={t.secretDelete} grow={1.6} onPress={() => onKey("Backspace")} /> : null}
           </View>
         );
       })}
@@ -200,19 +193,19 @@ export function SecretResult({
   const { t } = useLang();
   const won = round.phase === "won";
   return (
-    <View className="gap-3 rounded-2xl bg-surface p-4">
-      <Text className="text-center text-lg font-semibold text-gray-900">
+    <View className="gap-2">
+      <Text className="text-center text-[19px] font-semibold leading-[26px] text-gray-900">
         {won ? fillTemplate(t.secretWon, { n: String(secretTriesUsed(round)) }) : fillTemplate(t.secretLost, { word: round.card.word })}
       </Text>
       {won ? <Text className="text-center text-sm text-gray-700">{fillTemplate(t.secretStreak, { n: String(streak) })}</Text> : null}
       {newBest ? (
-        <Text className="text-center font-semibold text-amber-700">{t.soloNewBest}</Text>
+        <Text className="text-center text-base font-semibold text-indigo-300">{t.soloNewBest}</Text>
       ) : (
         <Text className="text-center text-sm text-gray-500">{fillTemplate(t.soloBest, { n: String(best) })}</Text>
       )}
       <PrimaryButton label={won ? t.secretNext : t.soloAgain} onPress={onNext} />
-      <Pressable onPress={onBack} className="items-center py-2">
-        <Text className="text-sm text-gray-500">{t.soloBackToGames}</Text>
+      <Pressable accessibilityRole="button" onPress={onBack} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-[17px] font-semibold text-gray-700">{t.soloBackToGames}</Text>
       </Pressable>
     </View>
   );

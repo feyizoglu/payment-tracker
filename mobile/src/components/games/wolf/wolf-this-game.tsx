@@ -19,11 +19,11 @@ export function WolfThisGame({
 }) {
   const { t } = useLang();
   return (
-    <View className="gap-5">
-      <Text className="text-xl font-bold text-gray-900">{t.wolfThisGame}</Text>
+    <View className="grow gap-4">
+      <Text className="text-[22px] font-bold leading-7 text-gray-900">{t.wolfThisGame}</Text>
       <View className="gap-2">
         {rolesInPlay(setup).map(({ role, count }) => (
-          <View key={role} className="gap-1 rounded-xl border border-gray-100 p-3">
+          <View key={role} className="gap-1 rounded-[14px] bg-gray-100 p-3">
             <Text className="text-base font-semibold text-gray-900">{`${t[ROLE_NAME_KEYS[role]]} ×${count}`}</Text>
             <Text className="text-sm text-gray-500">{t[ROLE_DESC_KEYS[role]]}</Text>
           </View>
@@ -39,8 +39,8 @@ export function WolfThisGame({
       {onDeal ? <PrimaryButton label={t.wolfDeal} onPress={onDeal} /> : null}
       {onClose ? <PrimaryButton label={t.wolfClose} onPress={onClose} /> : null}
       {onBack ? (
-        <Pressable accessibilityRole="button" onPress={onBack} className="py-2">
-          <Text className="text-center text-sm text-gray-500">{t.back}</Text>
+        <Pressable accessibilityRole="button" onPress={onBack} className="min-h-12 items-center justify-center active:opacity-60">
+          <Text className="text-center text-[17px] font-semibold text-gray-700">{t.back}</Text>
         </Pressable>
       ) : null}
     </View>

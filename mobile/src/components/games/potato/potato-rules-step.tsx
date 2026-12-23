@@ -12,9 +12,9 @@ import {
   type PotatoSetup,
 } from "@ptracker/shared/hot-potato";
 import { Field } from "@/components/ui/field";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
-const card = (active: boolean) => `rounded-xl border-2 bg-surface p-3 ${active ? "border-white" : "border-gray-100 opacity-60"}`;
+const card = (active: boolean) => `rounded-[14px] border-2 bg-gray-100 px-4 py-3 ${active ? "border-white" : "border-gray-100 opacity-60"}`;
 
 export function PotatoRulesStep({
   value,
@@ -28,7 +28,7 @@ export function PotatoRulesStep({
 
   return (
     <View className="gap-5">
-      <SegmentedToggle
+      <GameChoice
         label={t.potatoLives}
         value={String(value.lives)}
         options={LIVES_CHOICES.map((n) => ({ value: String(n), label: String(n) }))}

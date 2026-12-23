@@ -4,6 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { GAME_THEME, ROLE_NAME_KEYS, livingSeats, pendingShot, playerColor, type GameState } from "@/lib/wolf-game";
 import WolfPicker from "./WolfPicker";
 import WolfRulesButton from "./WolfRulesButton";
+import { action, choiceLabel, screen } from "../styles";
 
 // Who the night (the morning) or the vote removed, and a removed hunter's shot.
 export default function WolfRemoval({
@@ -26,7 +27,7 @@ export default function WolfRemoval({
   const row = (seat: number) => (
     <li
       key={seat}
-      className="flex items-center justify-between rounded-xl px-3 py-2"
+      className="flex items-center justify-between min-h-[50px] rounded-[14px] px-4 py-2"
       style={{ backgroundColor: playerColor(seat), color: GAME_THEME.ink }}
     >
       <span className="font-semibold">{names[seat]}</span>
@@ -35,14 +36,14 @@ export default function WolfRemoval({
   );
 
   return (
-    <div className="space-y-5 text-center">
+    <div className={`${screen} text-center`}>
       {onRules && <WolfRulesButton onClick={onRules} />}
-      <p className="text-2xl font-bold text-gray-900">{morning ? t.wolfMorning : t.wolfVote}</p>
+      <p className="text-[28px] font-bold leading-[34px] text-gray-900">{morning ? t.wolfMorning : t.wolfVote}</p>
       {removal.removed.length === 0 ? (
         <p className="text-gray-900">{morning ? t.wolfNobodyRemoved : t.wolfNobodyVotedOut}</p>
       ) : (
         <section className="space-y-2 text-left">
-          <h3 className="text-sm font-medium text-gray-500">{morning ? t.wolfRemovedTonight : t.wolfVotedOut}</h3>
+          <h3 className={choiceLabel}>{morning ? t.wolfRemovedTonight : t.wolfVotedOut}</h3>
           <ul className="space-y-2">{removal.removed.map(row)}</ul>
         </section>
       )}
@@ -69,7 +70,7 @@ export default function WolfRemoval({
         <button
           type="button"
           onClick={onContinue}
-          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+          className={`${action.primary} mt-auto`}
         >
           {t.wolfContinue}
         </button>

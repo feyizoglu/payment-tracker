@@ -151,7 +151,7 @@ describe("HuntGame", () => {
     expect(text()).toContain("Best: 7");
     await press("Start");
     expect(text()).toContain("Month 1");
-    expect(text()).toContain("×1");
+    expect(text()).toContain("1 coin");
   });
 
   it("draws the aim line while pulling back, and throws when let go", async () => {

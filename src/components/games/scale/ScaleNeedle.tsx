@@ -1,12 +1,14 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useLang } from "@/lib/i18n";
 import { SCALE_MAX, SCALE_MIN, fillTemplate, needleAt } from "@/lib/scale-game";
 import { ScaleBar } from "./ScaleTrack";
+import { screen } from "../styles";
 
 // The line as a slider: press it to put the needle there, drag to follow, use the arrow keys,
-// or nudge by one with ◀ ▶.
+// or nudge by one with the arrow buttons.
 export default function ScaleNeedle({ value, onMove }: { value: number; onMove: (needle: number) => void }) {
   const { t } = useLang();
   const at = (e: PointerEvent<HTMLDivElement>) => {
@@ -23,10 +25,10 @@ export default function ScaleNeedle({ value, onMove }: { value: number; onMove: 
     Home: SCALE_MIN,
     End: SCALE_MAX,
   };
-  const nudge = "rounded-xl border border-gray-200 px-6 py-3 text-xl text-gray-900 hover:bg-gray-100 disabled:opacity-40";
+  const nudge = "flex h-14 w-14 items-center justify-center rounded-[14px] border border-[#6B7280] text-gray-900 hover:bg-gray-100 disabled:opacity-40";
 
   return (
-    <div className="space-y-3">
+    <div className={screen}>
       <div
         role="slider"
         tabIndex={0}
@@ -60,9 +62,9 @@ export default function ScaleNeedle({ value, onMove }: { value: number; onMove: 
           onClick={() => onMove(value - 1)}
           className={nudge}
         >
-          ◀
+          <ChevronLeft className="h-6 w-6" aria-hidden />
         </button>
-        <span aria-hidden="true" className="text-2xl font-bold text-gray-900">
+        <span aria-hidden="true" className="text-2xl font-bold tabular-nums text-gray-900">
           {value}
         </span>
         <button
@@ -72,7 +74,7 @@ export default function ScaleNeedle({ value, onMove }: { value: number; onMove: 
           onClick={() => onMove(value + 1)}
           className={nudge}
         >
-          ▶
+          <ChevronRight className="h-6 w-6" aria-hidden />
         </button>
       </div>
     </div>

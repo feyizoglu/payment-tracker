@@ -11,9 +11,7 @@ import {
   WORD_DIFFICULTY_KEYS,
   type WordSetup,
 } from "@/lib/word-game";
-
-const pill = (active: boolean) =>
-  `flex-1 rounded-md px-3 py-2 text-sm transition ${active ? "bg-surface font-semibold text-gray-900 shadow-sm" : "text-gray-500"}`;
+import { choice, choiceLabel, choices, screen } from "../styles";
 
 export default function WordWordsStep({
   value,
@@ -24,9 +22,9 @@ export default function WordWordsStep({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <div role="group" aria-label={t.wordCategory} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.wordCategory}</h3>
+        <h3 className={choiceLabel}>{t.wordCategory}</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {WORD_CATEGORY_CHOICES.map((c, i) => {
             const active = value.category === c;
@@ -51,14 +49,14 @@ export default function WordWordsStep({
         </div>
       </div>
       <div role="group" aria-label={t.wordDifficulty} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.wordDifficulty}</h3>
-        <div className="flex rounded-lg bg-gray-100 p-1">
+        <h3 className={choiceLabel}>{t.wordDifficulty}</h3>
+        <div className={choices}>
           {WORD_DIFFICULTIES.map((d) => (
             <button
               key={d}
               type="button"
               aria-pressed={value.difficulty === d}
-              className={pill(value.difficulty === d)}
+              className={choice(value.difficulty === d)}
               onClick={() => onChange({ ...value, difficulty: d })}
             >
               {t[WORD_DIFFICULTY_KEYS[d]]}

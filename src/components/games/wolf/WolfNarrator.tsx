@@ -13,6 +13,7 @@ import {
 import WolfPicker from "./WolfPicker";
 import WolfRulesButton from "./WolfRulesButton";
 import WolfWitch from "./WolfWitch";
+import { action, screen } from "../styles";
 
 // The narrator's night, one line at a time. The narrator does not play, so the player
 // buttons show every role.
@@ -42,10 +43,10 @@ export default function WolfNarrator({
   const nothing = line === "witch" && !removed && !night.heal && night.poison === null;
 
   return (
-    <div className="space-y-5 text-center">
+    <div className={`${screen} text-center`}>
       <WolfRulesButton onClick={onRules} />
       <p className="text-sm text-gray-500">{t.wolfNightN.replace("{n}", String(night.number))}</p>
-      <p className="text-2xl font-bold text-gray-900">{t[NARRATOR_LINE_KEYS[line]]}</p>
+      <p className="text-[26px] font-bold leading-8 text-gray-900">{t[NARRATOR_LINE_KEYS[line]]}</p>
       {removed && <p className="text-gray-500">{t.wolfLineRemoved}</p>}
       {line === "wolves" && picker(night.victim)}
       {line === "seer" && !removed && (
@@ -65,7 +66,7 @@ export default function WolfNarrator({
         type="button"
         disabled={!canGoOn(state)}
         onClick={onNext}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className={`${action.primary} mt-auto`}
       >
         {nothing ? t.wolfNothing : t.wolfNext}
       </button>

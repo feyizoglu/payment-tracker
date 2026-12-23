@@ -171,7 +171,7 @@ describe("DealTurn hold card", () => {
 
   it("gives the card the same height whatever it shows", () => {
     expect(String(card(render(true)).props.className)).toContain("flex-1");
-    expect(String(card(render(true)).props.className)).toContain("min-h-64");
+    expect(String(card(render(true)).props.className)).toContain("min-h-60");
   });
 
   it("labels the card only while it is closed, so a screen reader reads the content when open", () => {

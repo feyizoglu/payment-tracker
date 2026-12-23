@@ -5,11 +5,7 @@ import {
   GAME_THEME,
   MAX_PLAYERS,
   PLAYER_COLORS,
-  SETUP_ERROR_KEYS,
-  SETUP_STEPS,
   playerColor,
-  stepErrors,
-  type SetupError,
   DEFAULT_SETUP,
   IMPOSTER_WORDS,
   applyScore,
@@ -22,11 +18,14 @@ import {
   pickEntry,
   remainingSeconds,
   TAP_GUARD_MS,
+  setupSummary,
   tallyVotes,
+  timerChoices,
   validateSetup,
   type GameState,
   type ImposterSetup,
 } from "@/lib/imposter";
+import { translationsFor } from "@/lib/i18n";
 
 const zero = () => 0;
 // Returns the given values in order, then repeats the last one.
@@ -537,41 +536,6 @@ describe("category emoji", () => {
   });
 });
 
-describe("stepErrors", () => {
-  it("returns nothing on any step for a valid setup", () => {
-    for (const step of SETUP_STEPS) expect(stepErrors(setup(), step)).toEqual([]);
-  });
-
-  it("puts player errors on the players step", () => {
-    expect(stepErrors(setup({ players: ["Ayşe", "ayşe", ""] }), "players")).toEqual(["blankName", "duplicateName"]);
-    expect(stepErrors(setup({ players: ["A"] }), "players")).toEqual(["tooFewPlayers"]);
-    const thirteen = Array.from({ length: 13 }, (_, i) => `P${i}`);
-    expect(stepErrors(setup({ players: thirteen }), "players")).toEqual(["tooManyPlayers"]);
-  });
-
-  it("puts imposter count and scoreboard errors on the rules step", () => {
-    const s = setup({ imposterCount: 3, scoreboard: true, voting: false });
-    expect(stepErrors(s, "rules")).toEqual(["imposterCount", "scoreboardNeedsVoting"]);
-    expect(stepErrors(s, "players")).toEqual([]);
-  });
-
-  it("has no errors of its own on the category step", () => {
-    expect(stepErrors(setup({ players: [], imposterCount: 9, scoreboard: true }), "category")).toEqual([]);
-  });
-
-  it("assigns every setup error to exactly one step", () => {
-    const few = setup({ players: [""], imposterCount: 9, scoreboard: true });
-    const many = setup({ players: Array.from({ length: 13 }, (_, i) => (i < 2 ? "Same" : `P${i}`)) });
-    const seen = new Set<SetupError>();
-    for (const s of [few, many]) {
-      const perStep = SETUP_STEPS.flatMap((step) => stepErrors(s, step));
-      expect([...perStep].sort()).toEqual([...validateSetup(s)].sort());
-      perStep.forEach((e) => seen.add(e));
-    }
-    expect([...seen].sort()).toEqual(Object.keys(SETUP_ERROR_KEYS).sort());
-  });
-});
-
 describe("hold to see and the tap guard", () => {
   // No reducer change is needed for this; it pins the behaviour the hold card relies on.
   it("does not count a press inside the tap guard as seen, and counts the next one", () => {
@@ -580,5 +544,20 @@ describe("hold to see and the tap guard", () => {
     expect(early.revealed).toBe(false);
     const later = gameReducer(early, { type: "reveal", at: 1000 + TAP_GUARD_MS });
     expect(later.revealed).toBe(true);
+  });
+});
+
+describe("timerChoices", () => {
+  it("offers the usual lengths, and a saved one that is not among them", () => {
+    expect(timerChoices(3)).toEqual([0, 1, 3, 5, 10]);
+    expect(timerChoices(4)).toEqual([0, 1, 3, 4, 5, 10]);
+  });
+});
+
+describe("setupSummary", () => {
+  it("names the category, the imposters and the timer, and the rules that are switched on", () => {
+    expect(setupSummary(DEFAULT_SETUP, translationsFor("en"))).toBe("Mixed words, 1 imposter, no timer");
+    const setup: ImposterSetup = { ...DEFAULT_SETUP, category: "food", imposterCount: 2, timerMinutes: 5, mode: "similar-word", voting: true };
+    expect(setupSummary(setup, translationsFor("tr"))).toBe("Yiyecekler, 2 imposter, 5 dakika, benzer kelime, gizli oylama");
   });
 });

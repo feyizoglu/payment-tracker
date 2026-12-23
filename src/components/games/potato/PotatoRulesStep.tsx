@@ -11,12 +11,10 @@ import {
   fillTemplate,
   type PotatoSetup,
 } from "@/lib/hot-potato";
-
-const pill = (active: boolean) =>
-  `flex-1 rounded-md px-3 py-2 text-sm transition ${active ? "bg-surface font-semibold text-gray-900 shadow-sm" : "text-gray-500"}`;
+import { choice, choiceLabel, choices, screen } from "../styles";
 
 const card = (active: boolean) =>
-  `block w-full rounded-xl border-2 bg-surface p-3 text-left transition ${
+  `block w-full rounded-[14px] border-2 bg-gray-100 px-4 py-3 text-left transition ${
     active ? "border-white" : "border-gray-100 opacity-60 hover:opacity-90"
   }`;
 
@@ -31,16 +29,16 @@ export default function PotatoRulesStep({
   const set = (patch: Partial<PotatoSetup>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <div role="group" aria-label={t.potatoLives} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.potatoLives}</h3>
-        <div className="flex rounded-lg bg-gray-100 p-1">
+        <h3 className={choiceLabel}>{t.potatoLives}</h3>
+        <div className={choices}>
           {LIVES_CHOICES.map((lives) => (
             <button
               key={lives}
               type="button"
               aria-pressed={value.lives === lives}
-              className={pill(value.lives === lives)}
+              className={choice(value.lives === lives)}
               onClick={() => set({ lives })}
             >
               {lives}
@@ -49,7 +47,7 @@ export default function PotatoRulesStep({
         </div>
       </div>
       <div role="group" aria-label={t.potatoFuse} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.potatoFuse}</h3>
+        <h3 className={choiceLabel}>{t.potatoFuse}</h3>
         <div className="flex gap-2">
           {POTATO_FUSES.map((fuse) => {
             const [min, max] = FUSE_SECONDS[fuse];
@@ -71,7 +69,7 @@ export default function PotatoRulesStep({
         </div>
       </div>
       <div role="group" aria-label={t.potatoTasks} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.potatoTasks}</h3>
+        <h3 className={choiceLabel}>{t.potatoTasks}</h3>
         {POTATO_TASK_MODES.map((tasks) => (
           <button
             key={tasks}

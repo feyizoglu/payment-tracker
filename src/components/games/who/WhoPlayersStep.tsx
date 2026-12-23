@@ -5,6 +5,7 @@ import { WHO_MODES, defaultWordSetup, type WhoSetup, type WordSetup } from "@/li
 import SetupPlayersStep from "../SetupPlayersStep";
 import WordTeamsStep from "../word/WordTeamsStep";
 import WhoChoice from "./WhoChoice";
+import { screen } from "../styles";
 
 // Describe It's teams step edits a whole WordSetup but only touches its teams: it gets one
 // built around ours, and only the teams come back.
@@ -23,7 +24,7 @@ export default function WhoPlayersStep({
   const labels = { solo: t.whoModeSolo, teams: t.whoModeTeams };
 
   return (
-    <div className="space-y-4">
+    <div className={screen}>
       <WhoChoice
         label={t.whoMode}
         options={WHO_MODES.map((mode) => ({ value: mode, label: labels[mode] }))}

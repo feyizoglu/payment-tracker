@@ -28,32 +28,30 @@ export function ClueGuess({
   const answers: readonly ClueOutcome[] = none ? ["passed"] : CLUE_OUTCOMES;
 
   return (
-    <View className="gap-6 py-4">
-      <Text className="text-center text-xl font-bold" style={ink}>
+    <View className="grow gap-4">
+      <Text className="pt-2 text-center text-2xl font-bold leading-[31px]" style={ink}>
         {fillTemplate(t.clueGuessHint, { name: guesser })}
       </Text>
       {none ? (
-        <Text className="text-center text-lg font-semibold" style={ink}>
+        <Text className="my-auto text-center text-lg" style={ink}>
           {t.clueNoClues}
         </Text>
       ) : (
-        <View className="gap-3">
+        <View className="my-auto gap-3">
           {clues.map((clue, i) => (
-            <View key={i} className="rounded-2xl px-4 py-4" style={{ backgroundColor: "rgba(255, 255, 255, 0.8)" }}>
-              <Text className="text-center text-3xl font-black" style={ink}>
+            <View key={i} className="rounded-[18px] p-[18px]" style={{ backgroundColor: "#FFFFFF" }}>
+              <Text className="text-center text-[30px] font-bold leading-9" style={ink}>
                 {clue}
               </Text>
             </View>
           ))}
         </View>
       )}
-      <View className="gap-3">
+      <View className="flex-row gap-2">
         {answers.map((outcome) => (
-          <GameButton
-            key={outcome}
-            label={`${CLUE_OUTCOME_LOOK[outcome].mark} ${t[CLUE_ANSWER_KEYS[outcome]]}`}
-            onPress={() => onAnswer(outcome)}
-          />
+          <View key={outcome} className="flex-1">
+            <GameButton label={`${CLUE_OUTCOME_LOOK[outcome].mark} ${t[CLUE_ANSWER_KEYS[outcome]]}`} onPress={() => onAnswer(outcome)} />
+          </View>
         ))}
       </View>
     </View>

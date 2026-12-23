@@ -50,12 +50,12 @@ export function WolfRolesStep({ value, onChange }: { value: WolfSetup; onChange:
         </View>
       </View>
 
-      <View className="gap-3 rounded-xl border border-gray-100 p-4">
+      <View className="gap-3 rounded-[14px] bg-gray-100 p-4">
         {SPECIAL_ROLES.map((role) => (
           <View key={role} className="flex-row items-center justify-between gap-3">
             <View className="flex-1">
               <Text className="text-base text-gray-900">{t[ROLE_NAME_KEYS[role]]}</Text>
-              <Text className="text-xs text-gray-400">{t[ROLE_DESC_KEYS[role]]}</Text>
+              <Text className="text-[13px] leading-[18px] text-gray-500">{t[ROLE_DESC_KEYS[role]]}</Text>
             </View>
             <Switch
               accessibilityLabel={t[ROLE_NAME_KEYS[role]]}

@@ -15,6 +15,7 @@ import {
 } from "@ptracker/shared/book-tower";
 import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { TowerOverlay } from "@/components/games/tower/tower-overlay";
 import { TowerWorld, useTowerView } from "@/components/games/tower/tower-world";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -93,11 +94,13 @@ export default function TowerScreen() {
 
   if (!pinReady) return <GamesPinSetup title={t.towerTitle} />;
 
+  const palette = dark ? TOWER_COLORS.dark : TOWER_COLORS.light;
   return (
-    <GameScreen title={t.towerTitle} tone="game" scroll={false} nav={!playing} confirmBack={playing}>
+    <GameScreen title={t.towerTitle} tone="game" scroll={false} bleed nav={!playing} confirmBack={playing}>
       <Pressable
-        className="flex-1 overflow-hidden rounded-2xl"
-        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        className="flex-1 overflow-hidden"
+        style={{ backgroundColor: palette.wall, paddingTop: SOLO_HUD }}
+        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height - SOLO_HUD })}
         onPressIn={() => {
           const next = towerTap(live.current);
           if (next !== live.current) publish(next);
@@ -114,7 +117,7 @@ export default function TowerScreen() {
           best={best}
           newBest={newBest}
           guard={guard}
-          ink={(dark ? TOWER_COLORS.dark : TOWER_COLORS.light).score}
+          ink={palette.score}
           onAgain={fresh}
           onBack={() => leaveGameScreen(lock.gameMode)}
         />

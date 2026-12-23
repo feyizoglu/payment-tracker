@@ -35,7 +35,7 @@ export function WolfRemoval({
   const row = (seat: number) => (
     <View
       key={seat}
-      className="flex-row items-center justify-between rounded-xl px-4 py-2.5"
+      className="flex-row items-center justify-between min-h-[50px] rounded-[14px] px-4 py-2.5"
       style={{ backgroundColor: playerColor(seat) }}>
       <Text className="text-base font-semibold" style={ink}>
         {names[seat]}
@@ -49,9 +49,9 @@ export function WolfRemoval({
   );
 
   return (
-    <View className="gap-5">
+    <View className="grow gap-4">
       {onRules ? <WolfRulesButton onPress={onRules} /> : null}
-      <Text className="text-center text-2xl font-bold text-gray-900">{morning ? t.wolfMorning : t.wolfVote}</Text>
+      <Text className="text-center text-[28px] font-bold leading-[34px] text-gray-900">{morning ? t.wolfMorning : t.wolfVote}</Text>
       {removal.removed.length === 0 ? (
         <Text className="text-center text-base text-gray-900">{morning ? t.wolfNobodyRemoved : t.wolfNobodyVotedOut}</Text>
       ) : (
@@ -79,7 +79,11 @@ export function WolfRemoval({
           )}
         </View>
       ) : null}
-      {!pendingShot(state) ? <PrimaryButton label={t.wolfContinue} onPress={onContinue} /> : null}
+      {!pendingShot(state) ? (
+        <View className="mt-auto">
+          <PrimaryButton label={t.wolfContinue} onPress={onContinue} />
+        </View>
+      ) : null}
     </View>
   );
 }

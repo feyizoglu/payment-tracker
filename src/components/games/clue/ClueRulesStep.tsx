@@ -3,6 +3,7 @@
 import { useLang } from "@/lib/i18n";
 import { CLUE_DECK_SIZES, CLUE_LEVELS, CLUE_LEVEL_KEYS, type ClueSetup } from "@/lib/clue-game";
 import WhoChoice from "../who/WhoChoice";
+import { screen } from "../styles";
 
 export default function ClueRulesStep({
   value,
@@ -13,7 +14,7 @@ export default function ClueRulesStep({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <WhoChoice
         label={t.clueDeck}
         options={CLUE_DECK_SIZES.map((n) => ({ value: n, label: String(n) }))}

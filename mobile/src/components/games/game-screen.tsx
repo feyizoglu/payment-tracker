@@ -19,6 +19,7 @@ import { gameDarkVars } from "@/lib/game-theme";
 //   the other screens lead back to that list.
 // - `scroll={false}`: a plain body. A held card inside a ScrollView loses the press as soon
 //   as the finger drifts.
+// - `bleed`: no space around a plain body, for a game that draws its own page.
 // - `nav={false}`: no back, exit or own action in the header, only the title, for a screen
 //   tapped blind or a game being played.
 // - `confirmBack`: a game is in progress, so the back asks before leaving it.
@@ -28,6 +29,7 @@ export function GameScreen({
   tone = "app",
   color,
   scroll = true,
+  bleed = false,
   nav = true,
   confirmBack = false,
   onBack,
@@ -38,6 +40,7 @@ export function GameScreen({
   tone?: "app" | "game";
   color?: string;
   scroll?: boolean;
+  bleed?: boolean;
   nav?: boolean;
   confirmBack?: boolean;
   onBack?: () => void;
@@ -84,13 +87,13 @@ export function GameScreen({
         <ScrollView
           className="flex-1"
           style={fill}
-          contentContainerClassName="gap-4 p-4"
+          contentContainerClassName="grow gap-4 p-4"
           contentContainerStyle={{ paddingBottom: bottom + 16 }}
           keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
-        <View className="flex-1 gap-4 p-4" style={[fill, { paddingBottom: bottom + 16 }]}>
+        <View className={bleed ? "flex-1" : "flex-1 gap-4 p-4"} style={[fill, bleed ? null : { paddingBottom: bottom + 16 }]}>
           {children}
         </View>
       )}

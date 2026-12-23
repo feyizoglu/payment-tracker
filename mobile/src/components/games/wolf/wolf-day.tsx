@@ -57,8 +57,8 @@ export function WolfDay({
 
   if (state.dayStep === "vote") {
     return (
-      <View className="gap-5">
-        <Text className="text-center text-xl font-bold text-gray-900">{t.wolfVoteQuestion}</Text>
+      <View className="grow gap-4">
+        <Text className="pt-2 text-center text-[26px] font-bold leading-8 text-gray-900">{t.wolfVoteQuestion}</Text>
         <WolfPicker
           options={living.map((seat) => ({ seat, enabled: true }))}
           names={names}
@@ -68,11 +68,11 @@ export function WolfDay({
         <Pressable
           accessibilityRole="button"
           onPress={() => onVoteOut(null)}
-          className="rounded-xl border-2 border-gray-200 py-3">
-          <Text className="text-center text-base font-semibold text-gray-900">{t.wolfNobody}</Text>
+          className="mt-auto min-h-[54px] items-center justify-center rounded-[14px] border border-gray-300 active:opacity-60">
+          <Text className="text-center text-[17px] font-semibold text-gray-900">{t.wolfNobody}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={backToTalk} className="py-2">
-          <Text className="text-center text-sm text-gray-500">{t.back}</Text>
+        <Pressable accessibilityRole="button" onPress={backToTalk} className="min-h-12 items-center justify-center active:opacity-60">
+          <Text className="text-center text-[17px] font-semibold text-gray-700">{t.back}</Text>
         </Pressable>
       </View>
     );
@@ -82,13 +82,13 @@ export function WolfDay({
   const out = names.flatMap((_, seat) => (state.alive[seat] ? [] : [seat]));
 
   return (
-    <View className="gap-5">
+    <View className="grow gap-4">
       <WolfRulesButton onPress={onRules} />
-      <Text className="text-center text-2xl font-bold text-gray-900">
+      <Text className="text-center text-[28px] font-bold leading-[34px] text-gray-900">
         {t.wolfDayN.replace("{n}", String(state.night?.number ?? 1))}
       </Text>
       {state.setup.timerMinutes > 0 ? (
-        <Text className={`text-center text-5xl font-semibold ${left === 0 ? "text-red-600" : "text-gray-900"}`}>
+        <Text className={`text-center font-bold ${left === 0 ? "text-5xl text-[#FF6B6B]" : "text-[64px] leading-[72px] text-gray-900"}`} style={{ fontVariant: ["tabular-nums"] }}>
           {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
         </Text>
       ) : null}
@@ -96,7 +96,7 @@ export function WolfDay({
         <Text className="text-sm font-medium text-gray-500">{t.wolfInGame}</Text>
         <View className="flex-row flex-wrap gap-2">
           {living.map((seat) => (
-            <View key={seat} className="rounded-full px-3 py-1" style={{ backgroundColor: playerColor(seat) }}>
+            <View key={seat} className="rounded-full px-4 py-2" style={{ backgroundColor: playerColor(seat) }}>
               <Text className="text-base font-semibold" style={ink}>
                 {names[seat]}
               </Text>
@@ -109,7 +109,7 @@ export function WolfDay({
           <Text className="text-sm font-medium text-gray-500">{t.wolfOut}</Text>
           <View className="flex-row flex-wrap gap-2">
             {out.map((seat) => (
-              <View key={seat} className="rounded-full px-3 py-1 opacity-60" style={{ backgroundColor: playerColor(seat) }}>
+              <View key={seat} className="rounded-full px-4 py-2 opacity-60" style={{ backgroundColor: playerColor(seat) }}>
                 <Text className="text-base" style={ink}>
                   <Text style={{ textDecorationLine: "line-through" }}>{names[seat]}</Text>
                   {state.setup.showRoles ? ` · ${t[ROLE_NAME_KEYS[state.roles[seat]]]}` : ""}
@@ -119,7 +119,9 @@ export function WolfDay({
           </View>
         </View>
       ) : null}
-      <PrimaryButton label={t.wolfVote} onPress={onVote} />
+      <View className="mt-auto">
+        <PrimaryButton label={t.wolfVote} onPress={onVote} />
+      </View>
     </View>
   );
 }

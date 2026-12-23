@@ -12,6 +12,7 @@ import {
 import { useLang } from "@/lib/i18n";
 import { GAME_THEME, TAP_GUARD_MS } from "@/lib/imposter";
 import { isDesktopPointer, subscribeDesktopPointer } from "@/lib/desktop-pointer";
+import { action, screen } from "./styles";
 
 // Without these a long press on a phone selects text, opens the context menu or is taken
 // for a scroll, and the browser cancels the hold.
@@ -19,7 +20,8 @@ const holdStyle = { touchAction: "none", userSelect: "none", WebkitUserSelect: "
 
 // One player's turn while the cards are dealt. On touch the card shows only while it is
 // held; with a mouse it has a Show / Hide button. Mount it with `key={turn}` so an open
-// card can never carry over to the next player.
+// card can never carry over to the next player. The card has a fixed height: a longer card
+// that made it grow would give the role away.
 export default function DealTurn({
   name,
   revealed,
@@ -27,6 +29,7 @@ export default function DealTurn({
   onNext,
   nextLabel,
   title,
+  progress,
   children,
 }: {
   name: string;
@@ -38,6 +41,8 @@ export default function DealTurn({
   nextLabel?: string;
   /** The line above the card; "Pass the phone to {name}" when not given. */
   title?: string;
+  /** Whose card this is out of how many, e.g. "2 / 5". */
+  progress?: string;
   children: ReactNode;
 }) {
   const { t } = useLang();
@@ -120,41 +125,38 @@ export default function DealTurn({
       };
 
   return (
-    <div className="space-y-6 text-center">
-      <p className="text-2xl font-bold">{title ?? t.imposterPassTo.replace("{name}", () => name)}</p>
-      <p className="text-sm opacity-80">{t.imposterPassHint}</p>
+    <div className={`${screen} text-center`}>
+      <div className="pt-2">
+        <p className="break-words text-[26px] font-bold leading-8">{title ?? t.imposterPassTo.replace("{name}", () => name)}</p>
+        <p className="mt-1.5 text-[15px] leading-[21px]">
+          {t.imposterPassHint}
+          {progress && ` ${progress}`}
+        </p>
+      </div>
       <div
         data-card
-        className="flex h-72 flex-col items-center justify-center gap-4 rounded-2xl p-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-black/40"
+        className="flex h-[calc(100dvh-392px)] min-h-60 sm:h-96 flex-col items-center justify-center gap-4 rounded-[26px] p-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-black/40"
         style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text, ...(desktop ? null : holdStyle) }}
         {...hold}
       >
         {shown ? (
           <div className="animate-[game-fade_150ms_ease-out] space-y-2">{children}</div>
         ) : (
-          <p className="text-lg font-semibold" style={{ color: GAME_THEME.muted }}>
-            {desktop ? "?" : t.imposterHoldToSee}
-          </p>
+          <p className="text-lg font-bold">{desktop ? "?" : t.imposterHoldToSee}</p>
         )}
         {desktop && (
           <button
             type="button"
             onClick={shown ? hide : () => show()}
-            className="rounded-lg px-8 py-2 font-semibold"
+            className="min-h-11 rounded-xl px-8 font-semibold"
             style={{ backgroundColor: GAME_THEME.text, color: GAME_THEME.ink }}
           >
             {shown ? t.imposterHide : t.imposterShow}
           </button>
         )}
       </div>
-      <button
-        type="button"
-        disabled={!revealed}
-        onClick={onNext}
-        className="rounded-lg px-10 py-3 font-semibold disabled:opacity-40"
-        style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
-      >
-        {nextLabel ?? t.imposterNextPlayer}
+      <button type="button" disabled={!revealed} onClick={onNext} className={`${action.dark} mt-auto`}>
+        {revealed ? (nextLabel ?? t.imposterNextPlayer) : t.imposterLookFirst}
       </button>
     </div>
   );

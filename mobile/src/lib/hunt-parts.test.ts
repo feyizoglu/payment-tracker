@@ -21,6 +21,7 @@ import { Pressable, Text, View } from "react-native";
 import { COIN_CAP, COIN_R, HUNT_COLORS, HUNT_H, huntBillShade, type HuntItem, type HuntState } from "@ptracker/shared/bill-hunt";
 import { AIM_DOTS, HuntSprites, HuntWorld, useHuntView } from "@/components/games/bills/hunt-world";
 import { HuntOverlay } from "@/components/games/bills/hunt-overlay";
+import { SoloHud } from "@/components/games/solo-hud";
 import { PrimaryButton } from "@/components/ui/primary-button";
 
 type Props = Record<string, unknown> & { children?: unknown };
@@ -145,14 +146,16 @@ describe("HuntOverlay", () => {
   });
 
   it("shows the month and the coins while aiming, and the throw buttons only while throwing", () => {
-    expect(words(render({ phase: "aiming" }))).toEqual(["Month 3", "×7"]);
+    expect(words(render({ phase: "aiming" }))).toEqual(["Pull back to aim, let go to throw."]);
+    expect(render({ phase: "aiming" }).find((n) => n.type === SoloHud)!.props).toMatchObject({ main: "Month 3", side: "7 coins" });
+    expect(render({ phase: "aiming", coins: 1 }).find((n) => n.type === SoloHud)!.props).toMatchObject({ side: "1 coin" });
     expect(render({ phase: "aiming" }).some((n) => n.type === Pressable)).toBe(false);
     const throwing = render({ phase: "throwing", sped: true });
     const [fast, back] = throwing.filter((n) => n.type === Pressable);
     expect(fast.props.disabled).toBe(true);
     (back.props.onPress as () => void)();
     expect(base.onCallBack).toHaveBeenCalled();
-    expect(words(throwing)).toEqual(expect.arrayContaining(["⏩ Speed up", "Call back"]));
+    expect(words(throwing)).toEqual(expect.arrayContaining(["Speed up", "Call back"]));
   });
 
   it("shows the months lasted and a new best on the score card, with guarded buttons", () => {

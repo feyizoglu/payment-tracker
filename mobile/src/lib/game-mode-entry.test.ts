@@ -57,7 +57,7 @@ vi.mock("@/components/games/game-screen", async () => {
   };
 });
 vi.mock("@/components/games/imposter-setup", () => ({
-  ImposterSetupWizard: (props: { value: unknown; onStart: () => void }) => {
+  ImposterSetupForm: (props: { value: unknown; onStart: () => void }) => {
     state.setupForms++;
     state.form = props;
     return null;

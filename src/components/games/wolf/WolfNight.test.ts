@@ -162,7 +162,7 @@ describe("WolfChoose", () => {
 
   it("moves on with the tap itself: no answer and no Next on the open screen", () => {
     const tree = render(game(roles, { night: night({ visit: 2 }) }));
-    expect(text(tree)).toBe("CemwolfChoosePlayer");
+    expect(text(tree)).toBe("wolfVisitTitleCemwolfChoosePlayerwolfSameScreen");
     expect(nodes(tree).some((n) => n.type === "button")).toBe(false);
   });
 

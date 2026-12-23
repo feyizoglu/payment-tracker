@@ -30,14 +30,14 @@ export function ClueResult({
   const look = CLUE_OUTCOME_LOOK[result.outcome];
 
   return (
-    <View className="gap-5 py-2">
+    <View className="grow gap-4">
       <Text className="text-center text-sm font-semibold text-gray-500">
         {fillTemplate(t.clueRound, { n: String(round), total: String(total) })} ·{" "}
         {fillTemplate(t.clueScoreSoFar, { n: String(score) })}
       </Text>
       <View className="gap-1">
         <Text className="text-center text-sm text-gray-500">{t.clueWordWas}</Text>
-        <Text className="text-center text-4xl font-black text-gray-900">{result.word.word}</Text>
+        <Text className="text-center text-[44px] font-bold leading-[52px] text-gray-900">{result.word.word}</Text>
       </View>
       <Text className="text-center text-2xl font-bold" style={{ color: look.color }}>
         {`${look.mark} ${t[CLUE_OUTCOME_KEYS[result.outcome]]}`}
@@ -49,21 +49,23 @@ export function ClueResult({
           return (
             <View
               key={i}
-              className="flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3">
+              className="flex-row items-center justify-between gap-3 rounded-[14px] bg-gray-100 px-4 py-3">
               <View className="flex-1">
                 <Text
-                  className={`font-semibold ${why === null ? "text-gray-900" : "text-gray-400"}`}
+                  className={`text-base font-semibold ${why === null ? "text-gray-900" : "text-gray-500"}`}
                   style={why === null ? undefined : { textDecorationLine: "line-through" }}>
                   {c.text}
                 </Text>
-                {why !== null ? <Text className="text-xs text-gray-500">{t[CLUE_STRIKE_KEYS[why]]}</Text> : null}
+                {why !== null ? <Text className="text-[13px] leading-[18px] text-gray-500">{t[CLUE_STRIKE_KEYS[why]]}</Text> : null}
               </View>
               <Text className="text-sm text-gray-500">{c.giver}</Text>
             </View>
           );
         })}
       </View>
-      <PrimaryButton label={t.clueNext} onPress={onNext} />
+      <View className="mt-auto">
+        <PrimaryButton label={t.clueNext} onPress={onNext} />
+      </View>
     </View>
   );
 }

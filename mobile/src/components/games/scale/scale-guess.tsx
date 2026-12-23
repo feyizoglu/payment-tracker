@@ -28,13 +28,19 @@ export function ScaleGuess({
 }) {
   const { t } = useLang();
   return (
-    <View className="flex-1 justify-center gap-5 py-6">
-      <Text className="text-center text-2xl font-bold" style={{ color }}>
-        {team}
-      </Text>
-      <Text className="text-center text-base text-gray-500">{t.scaleGuessHint}</Text>
-      <ScaleEnds pair={pair} />
-      <ScaleNeedle value={needle} onMove={onMove} />
+    <View className="flex-1 gap-4">
+      <View className="my-auto gap-6">
+        <View className="gap-1.5">
+          <Text className="text-center text-[38px] font-bold leading-[46px]" style={{ color }}>
+            {team}
+          </Text>
+          <Text className="text-center text-base leading-[23px] text-gray-500">{t.scaleGuessHint}</Text>
+        </View>
+        <View className="gap-1">
+          <ScaleEnds pair={pair} />
+          <ScaleNeedle value={needle} onMove={onMove} />
+        </View>
+      </View>
       <PrimaryButton label={confirming ? t.scaleConfirm : t.scaleLockIn} onPress={onLock} />
     </View>
   );

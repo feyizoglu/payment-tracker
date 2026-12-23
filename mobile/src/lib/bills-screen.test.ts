@@ -82,6 +82,7 @@ import { View } from "react-native";
 import BillsScreen from "@/app/games/bills";
 import { GamesPinSetup } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { HuntOverlay } from "@/components/games/bills/hunt-overlay";
 import { HuntWorld } from "@/components/games/bills/hunt-world";
 import { HUNT_COLORS, huntViewport } from "@ptracker/shared/bill-hunt";
@@ -214,7 +215,7 @@ describe("BillsScreen", () => {
 
   it("draws the board once laid out, and starts on Start with the header hidden and leaving asked", async () => {
     await start();
-    expect(props(HuntWorld)).toMatchObject({ width: 300, height: 600, phase: "aiming", month: 1, launcher: 35 });
+    expect(props(HuntWorld)).toMatchObject({ width: 300, height: 600 - SOLO_HUD, phase: "aiming", month: 1, launcher: 35 });
     expect(props(HuntWorld).items.length).toBeGreaterThanOrEqual(2);
     expect(overlay().phase).toBe("aiming");
     expect(props(GameScreen)).toMatchObject({ nav: false, confirmBack: true });
@@ -227,7 +228,7 @@ describe("BillsScreen", () => {
     await start();
     board().onPanResponderGrant();
     expect(lastAim()).toBeNull();
-    const scale = huntViewport(300, 600).scale;
+    const scale = huntViewport(300, 600 - SOLO_HUD).scale;
     board().onPanResponderMove({}, { dx: 0, dy: 3 * scale });
     expect(lastAim()).toBeNull();
     board().onPanResponderMove({}, { dx: 0, dy: 100 });

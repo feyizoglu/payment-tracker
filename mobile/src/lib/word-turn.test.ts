@@ -85,7 +85,7 @@ function render(
   const { mode = "forbidden", passLimit = 3, passesLeft = passLimit, pausedAt = null } = props;
   return WordTurn({
     card,
-    teamName: "Red",
+    teamName: "Red", describer: "Ann",
     mode,
     endsAt: NOW + 60_000,
     pausedAt,

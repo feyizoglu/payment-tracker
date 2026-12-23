@@ -72,14 +72,14 @@ beforeEach(() => {
 });
 
 describe("WordScores (mobile)", () => {
-  it("writes each team's name in its colour next to its score, on a dark tile", () => {
+  it("writes each team's name and score on a tile in its colour", () => {
     const tiles = nodes(WordScores({ teams, scores: [3, -1] })).filter(
       (n) => n.type === View && (n.props.style as { borderColor?: string } | undefined)?.borderColor
     );
     expect(tiles.map(text)).toEqual(["Red3", "Blue-1"]);
     expect(tiles.map((n) => n.props.style)).toEqual([
-      { backgroundColor: GAME_THEME.bg, borderColor: teamColor(0) },
-      { backgroundColor: GAME_THEME.bg, borderColor: teamColor(1) },
+      { backgroundColor: teamColor(0), borderColor: GAME_THEME.bg },
+      { backgroundColor: teamColor(1), borderColor: GAME_THEME.bg },
     ]);
   });
 });

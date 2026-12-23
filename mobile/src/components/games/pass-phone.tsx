@@ -21,18 +21,18 @@ export function PassPhone({
   children: ReactNode;
 }) {
   const { t } = useLang();
-  if (revealed) return <View className="items-stretch gap-6 py-6">{children}</View>;
+  if (revealed) return <View className="grow gap-4">{children}</View>;
   return (
-    <View className="items-center gap-6 py-16">
-      <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
-        {t.imposterPassTo.replace("{name}", () => name)}
-      </Text>
-      <Text className="text-center text-sm" style={{ color: GAME_THEME.ink, opacity: 0.8 }}>
-        {t.imposterPassHint}
-      </Text>
-      <View className="w-full">
-        <GameButton label={revealLabel} onPress={onReveal} />
+    <View className="grow gap-4">
+      <View className="my-auto gap-2">
+        <Text className="text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
+          {t.imposterPassTo.replace("{name}", () => name)}
+        </Text>
+        <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+          {t.imposterPassHint}
+        </Text>
       </View>
+      <GameButton label={revealLabel} onPress={onReveal} />
     </View>
   );
 }

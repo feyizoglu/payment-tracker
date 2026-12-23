@@ -9,8 +9,8 @@ const MIN_LABELLED = 3;
 export function ScaleEnds({ pair }: { pair: ScalePair }) {
   return (
     <View className="flex-row justify-between gap-3">
-      <Text className="flex-1 text-left text-lg font-bold text-gray-900">{`← ${pair.left}`}</Text>
-      <Text className="flex-1 text-right text-lg font-bold text-gray-900">{`${pair.right} →`}</Text>
+      <Text className="flex-1 text-left text-xl font-bold leading-[26px] text-gray-900">{pair.left}</Text>
+      <Text className="flex-1 text-right text-xl font-bold leading-[26px] text-gray-900">{pair.right}</Text>
     </View>
   );
 }
@@ -23,7 +23,7 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
       pointerEvents="none"
       accessible={label !== undefined}
       accessibilityLabel={label}
-      className="h-16 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+      className="h-24 overflow-hidden rounded-2xl bg-gray-100">
       {target === undefined
         ? null
         : scaleZones(target).map((zone) => {
@@ -33,7 +33,7 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
                 key={zone.from}
                 className="absolute bottom-0 top-0 items-center justify-center"
                 style={{ left: `${zone.from}%`, width: `${width}%`, backgroundColor: scaleZoneColor(zone.points) }}>
-                <Text className="text-xs font-bold" style={{ color: GAME_THEME.ink }}>
+                <Text className="text-[15px] font-bold" style={{ color: GAME_THEME.ink }}>
                   {width >= MIN_LABELLED ? String(zone.points) : ""}
                 </Text>
               </View>
@@ -45,8 +45,8 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
           className="absolute bottom-0 top-0"
           style={{
             left: `${needle}%`,
-            width: 6,
-            marginLeft: -3,
+            width: 8,
+            marginLeft: -4,
             backgroundColor: GAME_THEME.text,
             borderColor: GAME_THEME.bg,
             borderWidth: 1,

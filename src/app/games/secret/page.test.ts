@@ -6,6 +6,7 @@ vi.mock("@/components/games/secret/SecretGame", () => ({ default: () => null }))
 vi.mock("@/lib/i18n", () => ({ useLang: () => ({ t: { secretTitle: "Secret Word" } }) }));
 
 import GamesShell from "@/components/games/GamesShell";
+import GameFrame from "@/components/games/GameFrame";
 import SecretGame from "@/components/games/secret/SecretGame";
 import SecretPage from "./page";
 
@@ -17,6 +18,8 @@ describe("SecretPage", () => {
 
     expect(page.type).toBe(GamesShell);
     expect(page.props).toMatchObject({ title: "Secret Word", backHref: "/games" });
-    expect(page.props.children?.type).toBe(SecretGame);
+    const frame = page.props.children as ReactElement<{ children: ReactElement }>;
+    expect(frame.type).toBe(GameFrame);
+    expect(frame.props.children.type).toBe(SecretGame);
   });
 });

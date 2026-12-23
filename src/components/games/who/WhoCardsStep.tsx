@@ -15,6 +15,7 @@ import {
   type WhoSetup,
 } from "@/lib/who-game";
 import WhoChoice from "./WhoChoice";
+import { choiceLabel, screen } from "../styles";
 
 export default function WhoCardsStep({
   value,
@@ -30,9 +31,9 @@ export default function WhoCardsStep({
   const regional = value.kinds.some((k) => k !== "things");
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <div role="group" aria-label={t.whoKinds} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.whoKinds}</h3>
+        <h3 className={choiceLabel}>{t.whoKinds}</h3>
         {WHO_KINDS.map((kind, i) => {
           const active = value.kinds.includes(kind);
           return (

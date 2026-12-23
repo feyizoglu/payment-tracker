@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { GAME_THEME, POTATO_NEXT_LOCK_MS, POTATO_VIBRATE_MS, fillTemplate } from "@/lib/hot-potato";
+import { POTATO_NEXT_LOCK_MS, POTATO_VIBRATE_MS, fillTemplate } from "@/lib/hot-potato";
+import { action, screen } from "../styles";
 
 // Mount it with `key` per bang: it vibrates once when it appears.
 export default function PotatoBang({
@@ -41,18 +42,17 @@ export default function PotatoBang({
         : fillTemplate(t.potatoLivesLeft, { n: String(livesLeft) });
 
   return (
-    <div className="space-y-8 py-8 text-center">
-      <div role="alert" aria-live="assertive" className="space-y-3">
-        <p className="animate-[game-fade_150ms_ease-out] text-6xl font-black tracking-wider">{t.potatoBang}</p>
-        <p className="break-words text-3xl font-bold">{name}</p>
-        <p className="text-xl font-semibold">{status}</p>
+    <div className={`${screen} text-center`}>
+      <div role="alert" aria-live="assertive" className="my-auto space-y-3.5">
+        <p className="animate-[game-fade_150ms_ease-out] text-[80px] font-bold leading-[92px]">{t.potatoBang}</p>
+        <p className="break-words text-[28px] font-bold leading-[34px]">{name}</p>
+        <p className="text-lg">{status}</p>
       </div>
       <button
         type="button"
         disabled={!open}
         onClick={onNext}
-        className="w-full rounded-2xl py-4 text-lg font-bold disabled:opacity-40"
-        style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
+        className={`${action.dark} mt-auto`}
       >
         {t.potatoNext}
       </button>

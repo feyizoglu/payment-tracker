@@ -23,25 +23,33 @@ export function WolfChoose({
   const ink = { color: GAME_THEME.ink };
 
   return (
-    <View className="gap-6 py-4">
-      <Text className="text-center text-2xl font-bold" style={ink}>
-        {names[seat]}
-      </Text>
-      <Text className="text-center text-xl font-bold" style={ink}>
+    <View className="grow gap-4">
+      <View className="gap-0.5 pt-1">
+        <Text className="text-center text-[15px] leading-5" style={ink}>
+          {t.wolfVisitTitle.replace("{n}", String(night.number))}
+        </Text>
+        <Text className="text-center text-[32px] font-bold leading-[38px]" style={ink}>
+          {names[seat]}
+        </Text>
+      </View>
+      <Text className="text-center text-lg font-semibold" style={ink}>
         {t.wolfChoosePlayer}
       </Text>
-      <WolfPicker options={pickOptions(state)} names={names} selected={null} onPick={onPick} />
+      <WolfPicker options={pickOptions(state)} names={names} selected={null} onPick={onPick} fill />
       {night.lap === "witch" ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => onPick(null)}
-          className="rounded-xl border-2 py-3"
+          className="min-h-[54px] items-center justify-center rounded-[18px] border-2 active:opacity-80"
           style={{ borderColor: GAME_THEME.bg }}>
-          <Text className="text-center text-base font-semibold" style={ink}>
+          <Text className="text-center text-lg font-bold" style={ink}>
             {t.wolfNobody}
           </Text>
         </Pressable>
       ) : null}
+      <Text className="text-center text-sm leading-5" style={ink}>
+        {t.wolfSameScreen}
+      </Text>
     </View>
   );
 }

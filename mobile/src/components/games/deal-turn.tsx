@@ -16,6 +16,7 @@ export function DealTurn({
   onNext,
   nextLabel,
   title,
+  progress,
   children,
 }: {
   name: string;
@@ -27,6 +28,8 @@ export function DealTurn({
   nextLabel?: string;
   /** The line above the card; "Pass the phone to {name}" when not given. */
   title?: string;
+  /** Whose card this is out of how many, e.g. "2 / 5". */
+  progress?: string;
   children: ReactNode;
 }) {
   const { t } = useLang();
@@ -65,13 +68,13 @@ export function DealTurn({
   const shown = open && revealed;
 
   return (
-    <View className="flex-1 justify-between gap-6 py-4">
-      <View className="items-center gap-2">
-        <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
+    <View className="flex-1 gap-4">
+      <View className="items-center gap-1.5 pt-2">
+        <Text className="text-center text-[26px] font-bold leading-8" style={{ color: GAME_THEME.ink }}>
           {title ?? t.imposterPassTo.replace("{name}", () => name)}
         </Text>
-        <Text className="text-center text-sm" style={{ color: GAME_THEME.ink, opacity: 0.8 }}>
-          {t.imposterPassHint}
+        <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+          {progress ? `${t.imposterPassHint} ${progress}` : t.imposterPassHint}
         </Text>
       </View>
       <Pressable
@@ -86,19 +89,19 @@ export function DealTurn({
         }}
         onPressIn={() => show(true)}
         onPressOut={hide}
-        className="min-h-64 flex-1 items-center justify-center rounded-3xl p-6"
+        className="min-h-60 flex-1 items-center justify-center rounded-[26px] p-6"
         style={{ backgroundColor: GAME_THEME.bg }}>
         {shown ? (
           <Animated.View entering={FadeIn.duration(150)} style={{ alignItems: "center", gap: 8 }}>
             {children}
           </Animated.View>
         ) : (
-          <Text className="text-lg font-semibold" style={{ color: GAME_THEME.muted }}>
+          <Text className="text-lg font-bold" style={{ color: GAME_THEME.text }}>
             {t.imposterHoldToSee}
           </Text>
         )}
       </Pressable>
-      <GameButton label={nextLabel ?? t.imposterNextPlayer} onPress={onNext} disabled={!revealed} />
+      <GameButton label={revealed ? (nextLabel ?? t.imposterNextPlayer) : t.imposterLookFirst} onPress={onNext} disabled={!revealed} />
     </View>
   );
 }

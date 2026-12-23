@@ -232,26 +232,15 @@ export const secretOpen = (r: SecretRound | null, streak: number) =>
   r !== null && (streak > 0 || (r.phase === "playing" && secretTriesUsed(r) > 0));
 
 export const SECRET_COLORS = {
-  light: {
-    paper: "#fdfcf7",
-    line: "#d6e0ee",
-    margin: "#f3b4b4",
-    ink: "#1f2937",
-    hit: "#4f46e5",
-    onHit: "#ffffff",
-    near: "#d97706",
-    miss: "#6b7280",
-    key: "#e9ebf3",
-  },
-  dark: {
-    paper: "#1c1a2b",
-    line: "#34304b",
-    margin: "#5c2a3a",
-    ink: "#e5e7eb",
-    hit: "#818cf8",
-    onHit: "#111827",
-    near: "#fbbf24",
-    miss: "#6b7280",
-    key: "#2b2840",
-  },
+  paper: "#1c1a2b",
+  line: "#34304b",
+  /** Under a letter still to come. */
+  slot: "#6b6590",
+  ink: "#ffffff",
+  hit: "#818cf8",
+  onHit: "#111827",
+  near: "#fbbf24",
+  miss: "#a3acc2",
+  key: "#3a3655",
+  keyMiss: "#171525",
 } as const;

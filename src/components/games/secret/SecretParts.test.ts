@@ -20,11 +20,11 @@ function expand(node: unknown): Node[] {
   return [el, ...expand(el.props.children)];
 }
 
-const c = SECRET_COLORS.light;
+const c = SECRET_COLORS;
 const round = newSecretRound({ id: "animals-1", word: "HORSE", category: "animals" }, "en");
 const keys = (marks: Record<string, "hit" | "near" | "miss"> = {}) =>
-  expand(SecretKeyboard({ round, marks, palette: c, onKey: () => undefined })).filter((n) => n.type === "button");
-const style = (mark: "hit" | "near") => (SecretLetter({ slot: { letter: "K", mark }, palette: c }) as Node).props.style;
+  expand(SecretKeyboard({ round, marks, onKey: () => undefined })).filter((n) => n.type === "button");
+const style = (mark: "hit" | "near") => (SecretLetter({ slot: { letter: "K", mark } }) as Node).props.style;
 
 describe("SecretKeyboard", () => {
   it("keeps the focus off a clicked key", () => {
@@ -38,10 +38,11 @@ describe("SecretKeyboard", () => {
   });
 
   it("styles hit and near keys", () => {
-    const all = keys({ K: "hit", A: "near" });
+    const all = keys({ K: "hit", A: "near", E: "miss" });
     const look = (l: string) => all.find((k) => k.props.children === l)!.props.style;
     expect(look("K")).toMatchObject({ backgroundColor: c.hit, color: c.onHit });
     expect(look("A")).toMatchObject({ backgroundColor: c.key, boxShadow: `inset 0 -4px 0 ${c.near}` });
+    expect(look("E")).toEqual({ backgroundColor: c.keyMiss, color: c.miss });
   });
 });
 
@@ -63,7 +64,7 @@ describe("SecretLetter", () => {
 
 describe("SecretLegend", () => {
   it("shows a hit, a near and a miss sample with their labels", () => {
-    const items = (SecretLegend({ palette: c }) as Node).props.children as Node[];
+    const items = (SecretLegend() as Node).props.children as Node[];
     const shown = items.map((item) => {
       const [sample, label] = item.props.children as [Node, string];
       return [sample.type, (sample.props.slot as { mark: string }).mark, label];

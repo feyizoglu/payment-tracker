@@ -19,13 +19,13 @@ vi.mock("@ptracker/shared/i18n", () => ({
   }),
 }));
 vi.mock("@/components/ui/field", () => ({ Field: () => null }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
+vi.mock("@/components/games/game-choice", () => ({ GameChoice: () => null }));
 
 import { Pressable, TextInput, View } from "react-native";
 import { WordRulesStep } from "@/components/games/word/word-rules-step";
 import { WordTeamsStep } from "@/components/games/word/word-teams-step";
 import { WordWordsStep } from "@/components/games/word/word-words-step";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
@@ -48,7 +48,7 @@ const onChange = vi.fn();
 const last = () => onChange.mock.calls.at(-1)![0] as WordSetup;
 const press = (node: Node) => (node.props.onPress as () => void)();
 const base: WordSetup = defaultWordSetup(["Red", "Blue"]);
-const toggle = (tree: Node, label: string) => nodes(tree).find((n) => n.type === SegmentedToggle && n.props.label === label);
+const toggle = (tree: Node, label: string) => nodes(tree).find((n) => n.type === GameChoice && n.props.label === label);
 const pick = (tree: Node, label: string, value: string) => (toggle(tree, label)!.props.onChange as (v: string) => void)(value);
 const options = (tree: Node, label: string) =>
   (toggle(tree, label)!.props.options as { value: string; label: string }[]).map((o) => o.label);

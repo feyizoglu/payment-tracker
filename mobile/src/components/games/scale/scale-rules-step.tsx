@@ -2,13 +2,13 @@ import { View } from "react-native";
 
 import { useLang } from "@ptracker/shared/i18n";
 import { SCALE_TURN_CHOICES, type ScaleSetup } from "@ptracker/shared/scale-game";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 export function ScaleRulesStep({ value, onChange }: { value: ScaleSetup; onChange: (next: ScaleSetup) => void }) {
   const { t } = useLang();
   return (
     <View className="gap-5">
-      <SegmentedToggle
+      <GameChoice
         label={t.scaleTurns}
         hint={t.scaleTurnsHint}
         value={String(value.turns)}

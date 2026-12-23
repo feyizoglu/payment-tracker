@@ -51,18 +51,20 @@ export function ScaleReveal({
   }, [revealedAt]);
 
   return (
-    <View className="gap-5 py-4">
-      <Text className="text-center text-3xl font-bold text-gray-900">{t[SCALE_OUTCOME_KEYS[scaleOutcome(points)]]}</Text>
-      <Text className="text-center text-xl font-semibold" style={{ color }}>
+    <View className="grow gap-4">
+      <Text className="mt-auto text-center text-[38px] font-bold leading-[46px] text-gray-900">{t[SCALE_OUTCOME_KEYS[scaleOutcome(points)]]}</Text>
+      <Text className="text-center text-[17px] font-semibold" style={{ color }}>
         {fillTemplate(t.scaleTurnPoints, { team, n: String(points) })}
       </Text>
       <ScaleEnds pair={pair} />
       <ScaleBar target={target} needle={needle} />
-      <Text className="text-center text-sm text-gray-500">
+      <Text className="text-center text-base text-gray-500">
         {fillTemplate(t[scaleDistanceKey(distance)], { n: String(distance) })}
       </Text>
       <WordScores teams={teams} scores={scores} />
-      <PrimaryButton label={t.scaleNext} onPress={onNext} disabled={!open} />
+      <View className="mt-auto">
+        <PrimaryButton label={t.scaleNext} onPress={onNext} disabled={!open} />
+      </View>
     </View>
   );
 }

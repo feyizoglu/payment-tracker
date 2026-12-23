@@ -53,20 +53,23 @@ export function ImposterDiscuss({
   }, [left, timerMinutes]);
 
   return (
-    <View className="items-center gap-6 py-10">
-      <View className="rounded-full px-5 py-2" style={{ backgroundColor: starterColor }}>
-        <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
-          {t.imposterStarts.replace("{name}", () => starter)}
-        </Text>
+    <View className="grow gap-4">
+      <View className="my-auto items-center gap-6">
+        <View className="rounded-[26px] px-6 py-2.5" style={{ backgroundColor: starterColor }}>
+          <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
+            {t.imposterStarts.replace("{name}", () => starter)}
+          </Text>
+        </View>
+        {timerMinutes > 0 ? (
+          <Text
+            accessibilityRole="timer"
+            className={`text-center font-bold ${left === 0 ? "text-5xl text-[#FF6B6B]" : "text-[76px] leading-[84px] text-gray-900"}`}
+            style={{ fontVariant: ["tabular-nums"] }}>
+            {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
+          </Text>
+        ) : null}
       </View>
-      {timerMinutes > 0 ? (
-        <Text className={`text-5xl font-semibold ${left === 0 ? "text-red-600" : "text-gray-900"}`}>
-          {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
-        </Text>
-      ) : null}
-      <View className="w-full">
-        <PrimaryButton label={voting ? t.imposterGoVote : t.imposterReveal} onPress={onFinish} />
-      </View>
+      <PrimaryButton label={voting ? t.imposterGoVote : t.imposterReveal} onPress={onFinish} />
     </View>
   );
 }

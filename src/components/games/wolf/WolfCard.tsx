@@ -10,10 +10,10 @@ export default function WolfCard({ state }: { state: GameState }) {
   if (!card) return null;
   return (
     <>
-      <p className="text-sm" style={{ color: GAME_THEME.muted }}>
+      <p style={{ color: GAME_THEME.muted }}>
         {card.heading}
       </p>
-      <p className="text-4xl font-bold">{t[ROLE_NAME_KEYS[card.role]]}</p>
+      <p className="break-words text-[34px] font-bold leading-tight">{t[ROLE_NAME_KEYS[card.role]]}</p>
       {card.lines.map((line) => (
         <p key={line} className="text-lg">
           {line}

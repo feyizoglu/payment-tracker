@@ -15,6 +15,7 @@ import {
 } from "@ptracker/shared/paper-plane";
 import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { PlaneOverlay } from "@/components/games/plane/plane-overlay";
 import { PlaneWorld, usePlaneView } from "@/components/games/plane/plane-world";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -91,11 +92,13 @@ export default function PlaneScreen() {
 
   if (!pinReady) return <GamesPinSetup title={t.planeTitle} />;
 
+  const palette = dark ? PLANE_COLORS.dark : PLANE_COLORS.light;
   return (
-    <GameScreen title={t.planeTitle} tone="game" scroll={false} nav={!playing} confirmBack={playing}>
+    <GameScreen title={t.planeTitle} tone="game" scroll={false} bleed nav={!playing} confirmBack={playing}>
       <Pressable
-        className="flex-1 overflow-hidden rounded-2xl"
-        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        className="flex-1 overflow-hidden"
+        style={{ backgroundColor: palette.paper, paddingTop: SOLO_HUD }}
+        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height - SOLO_HUD })}
         onPressIn={() => {
           const next = planeTap(live.current, Math.random);
           if (next !== live.current) publish(next);
@@ -107,7 +110,7 @@ export default function PlaneScreen() {
           best={best}
           newBest={newBest}
           guard={guard}
-          ink={(dark ? PLANE_COLORS.dark : PLANE_COLORS.light).score}
+          ink={palette.score}
           onAgain={fresh}
           onBack={() => leaveGameScreen(lock.gameMode)}
         />

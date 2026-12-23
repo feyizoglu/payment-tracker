@@ -7,9 +7,9 @@ import { GAME_THEME } from "@ptracker/shared/wolf-game";
 export function WolfRulesButton({ onPress, ink = false }: { onPress: () => void; ink?: boolean }) {
   const { t } = useLang();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} className="self-end px-2 py-1">
+    <Pressable accessibilityRole="button" onPress={onPress} className="min-h-11 justify-center self-end px-2 active:opacity-60">
       <Text
-        className={`text-sm font-semibold underline ${ink ? "" : "text-gray-500"}`}
+        className={`text-[15px] font-semibold underline ${ink ? "" : "text-gray-700"}`}
         style={ink ? { color: GAME_THEME.ink } : undefined}>
         {t.wolfRules}
       </Text>

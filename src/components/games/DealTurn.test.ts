@@ -179,9 +179,12 @@ describe("DealTurn hold card", () => {
 
   it("keeps the card the same height closed and open, so a longer card cannot give the role away", () => {
     const heights = (tree: Node) => String(card(tree).props.className).split(" ").filter((c) => /(^|:)(min-)?h-/.test(c));
-    expect(heights(render(true))).toEqual(["h-72"]);
+    const closed = heights(render(true));
+    // A fixed height, not only a minimum: a card that can grow shows how long its text is.
+    expect(closed.some((c) => c.startsWith("h-"))).toBe(true);
+    expect(String(card(render(true)).props.className).split(" ")).not.toContain("flex-1");
     press(render(true));
-    expect(heights(render(true))).toEqual(["h-72"]);
+    expect(heights(render(true))).toEqual(closed);
   });
 });
 
@@ -337,7 +340,8 @@ describe("DealTurn hold inside the tap guard", () => {
 
 describe("DealTurn next player", () => {
   it("is disabled until the player has seen the card", () => {
-    expect(button(render(false), "imposterNextPlayer")!.props.disabled).toBe(true);
+    expect(button(render(false), "imposterNextPlayer")).toBeUndefined();
+    expect(button(render(false), "imposterLookFirst")!.props.disabled).toBe(true);
     const next = button(render(true), "imposterNextPlayer")!;
     expect(next.props.disabled).toBe(false);
     expect(next.props.onClick).toBe(onNext);

@@ -13,10 +13,11 @@ import {
   type SecretRound,
   type SecretSlot,
 } from "@/lib/secret-word";
+import { action } from "../styles";
 
-type Palette = (typeof SECRET_COLORS)["light" | "dark"];
+const c = SECRET_COLORS;
 
-function slotStyle(mark: SecretSlot["mark"], c: Palette): CSSProperties {
+function slotStyle(mark: SecretSlot["mark"]): CSSProperties {
   switch (mark) {
     case "hit":
       return { backgroundColor: c.hit, color: c.onHit, borderRadius: 9999 };
@@ -27,30 +28,29 @@ function slotStyle(mark: SecretSlot["mark"], c: Palette): CSSProperties {
     case "typed":
       return { color: c.ink };
     case "empty":
-      return { borderBottom: `2px solid ${c.line}` };
+      return { borderBottom: `2px solid ${c.slot}` };
   }
 }
 
 /** One letter on the page; `size` is the slot's side in pixels. */
-export function SecretLetter({ slot, palette, size = 40 }: { slot: SecretSlot; palette: Palette; size?: number }) {
+export function SecretLetter({ slot, size = 42 }: { slot: SecretSlot; size?: number }) {
   return (
     <span
       data-mark={slot.mark}
       className="flex items-center justify-center font-bold"
-      style={{ width: size, height: size, fontSize: size * 0.55, ...slotStyle(slot.mark, palette) }}>
+      style={{ width: size, height: size, fontSize: size * 0.55, ...slotStyle(slot.mark) }}>
       {slot.letter}
     </span>
   );
 }
 
-export function SecretBoard({ round, palette }: { round: SecretRound; palette: Palette }) {
+export function SecretBoard({ round }: { round: SecretRound }) {
   return (
-    <div className="relative rounded-2xl py-2 pl-10 pr-4" style={{ backgroundColor: palette.paper }}>
-      <div className="absolute inset-y-0 left-7 w-px" style={{ backgroundColor: palette.margin }} />
+    <div className="flex flex-1 flex-col rounded-2xl px-3 py-2" style={{ backgroundColor: c.paper }}>
       {secretLines(round).map((line, i) => (
-        <div key={i} className="flex h-14 items-center justify-center gap-2" style={{ borderBottom: `1px solid ${palette.line}` }}>
+        <div key={i} className="flex min-h-[52px] flex-1 items-center justify-center gap-3 border-b last:border-b-0" style={{ borderColor: c.line }}>
           {line.map((slot, j) => (
-            <SecretLetter key={j} slot={slot} palette={palette} />
+            <SecretLetter key={j} slot={slot} />
           ))}
         </div>
       ))}
@@ -58,16 +58,16 @@ export function SecretBoard({ round, palette }: { round: SecretRound; palette: P
   );
 }
 
-export function SecretLegend({ palette }: { palette: Palette }) {
+export function SecretLegend() {
   const { t } = useLang();
   const item = (mark: SecretMark, label: string) => (
-    <span className="flex items-center gap-1">
-      <SecretLetter slot={{ letter: "A", mark }} palette={palette} size={22} />
+    <span className="flex items-center gap-1.5">
+      <SecretLetter slot={{ letter: "A", mark }} size={22} />
       {label}
     </span>
   );
   return (
-    <div className="flex justify-center gap-4 text-xs text-gray-500">
+    <div className="flex justify-center gap-[18px] text-sm text-gray-700">
       {item("hit", t.secretLegendHit)}
       {item("near", t.secretLegendNear)}
       {item("miss", t.secretLegendMiss)}
@@ -84,35 +84,33 @@ export function SecretReveal({ round, onReveal }: { round: SecretRound; onReveal
         disabled={!secretCanReveal(round)}
         onMouseDown={(e) => e.preventDefault()}
         onClick={onReveal}
-        className="rounded-full border border-gray-200 px-3 py-1 text-sm font-semibold text-indigo-700 disabled:opacity-40 dark:text-indigo-300">
+        className="min-h-11 rounded-xl border border-[#6B7280] px-4 text-[15px] font-semibold text-indigo-300 disabled:opacity-40">
         {t.secretReveal}
       </button>
     </div>
   );
 }
 
-function keyStyle(mark: SecretMark | undefined, c: Palette): CSSProperties {
+function keyStyle(mark: SecretMark | undefined): CSSProperties {
   const base: CSSProperties = { backgroundColor: c.key, color: c.ink };
   if (mark === "hit") return { ...base, backgroundColor: c.hit, color: c.onHit };
   if (mark === "near") return { ...base, boxShadow: `inset 0 -4px 0 ${c.near}` };
-  if (mark === "miss") return { ...base, color: c.miss };
+  if (mark === "miss") return { backgroundColor: c.keyMiss, color: c.miss };
   return base;
 }
 
 export function SecretKeyboard({
   round,
   marks,
-  palette,
   onKey,
 }: {
   round: SecretRound;
   marks: Record<string, SecretMark>;
-  palette: Palette;
   onKey: (key: string) => void;
 }) {
   const { t } = useLang();
   const rows = SECRET_KEY_ROWS[round.lang];
-  const key = "flex h-12 items-center justify-center rounded-md text-base font-semibold";
+  const key = "flex h-[50px] items-center justify-center rounded-[7px] text-[17px] font-semibold";
   // A clicked key must not keep the focus, or the physical Space and Enter would press it again.
   const keep = (e: { preventDefault: () => void }) => e.preventDefault();
   return (
@@ -120,18 +118,18 @@ export function SecretKeyboard({
       {rows.map((row, i) => (
         <div key={i} className="flex gap-1">
           {i === rows.length - 1 && (
-            <button type="button" aria-label={t.secretEnter} onMouseDown={keep} onClick={() => onKey("Enter")} className={`${key} flex-[1.6]`} style={keyStyle(undefined, palette)}>
-              ↵
+            <button type="button" aria-label={t.secretEnter} onMouseDown={keep} onClick={() => onKey("Enter")} className={`${key} flex-[1.6]`} style={keyStyle(undefined)}>
+              {t.secretEnterKey}
             </button>
           )}
           {row.map((letter) => (
-            <button type="button" key={letter} onMouseDown={keep} onClick={() => onKey(letter)} className={`${key} min-w-0 flex-1`} style={keyStyle(marks[letter], palette)}>
+            <button type="button" key={letter} onMouseDown={keep} onClick={() => onKey(letter)} className={`${key} min-w-0 flex-1`} style={keyStyle(marks[letter])}>
               {letter}
             </button>
           ))}
           {i === rows.length - 1 && (
-            <button type="button" aria-label={t.secretDelete} onMouseDown={keep} onClick={() => onKey("Backspace")} className={`${key} flex-[1.6]`} style={keyStyle(undefined, palette)}>
-              ⌫
+            <button type="button" aria-label={t.secretDelete} onMouseDown={keep} onClick={() => onKey("Backspace")} className={`${key} flex-[1.6]`} style={keyStyle(undefined)}>
+              {t.secretDeleteKey}
             </button>
           )}
         </div>
@@ -159,24 +157,22 @@ export function SecretResult({
   const { t } = useLang();
   const won = round.phase === "won";
   return (
-    <div className="space-y-2 rounded-2xl border border-gray-100 bg-surface p-4 text-center text-gray-900">
-      <p className="text-lg font-semibold">
+    <div className="flex flex-col gap-2 text-center text-gray-900">
+      <p role="status" className="text-[19px] font-semibold leading-[26px]">
         {won ? fillTemplate(t.secretWon, { n: String(secretTriesUsed(round)) }) : fillTemplate(t.secretLost, { word: round.card.word })}
       </p>
-      {won && <p className="text-sm">{fillTemplate(t.secretStreak, { n: String(streak) })}</p>}
+      {won && <p className="text-[15px] text-gray-700">{fillTemplate(t.secretStreak, { n: String(streak) })}</p>}
       {newBest ? (
-        <p className="font-semibold text-indigo-600 dark:text-indigo-400">{t.soloNewBest}</p>
+        <p className="font-semibold text-indigo-300">{t.soloNewBest}</p>
       ) : (
-        <p className="text-sm text-gray-500">{fillTemplate(t.soloBest, { n: String(best) })}</p>
+        <p className="text-[15px] text-gray-500">{fillTemplate(t.soloBest, { n: String(best) })}</p>
       )}
-      <div className="flex gap-2 pt-2">
-        <a href="/games" onClick={onBack} className="flex-1 rounded-lg border border-gray-200 py-2 text-sm">
-          {t.soloBackToGames}
-        </a>
-        <button type="button" onClick={onNext} className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white">
-          {won ? t.secretNext : t.soloAgain}
-        </button>
-      </div>
+      <button type="button" onClick={onNext} className={`${action.primary} mt-2`}>
+        {won ? t.secretNext : t.soloAgain}
+      </button>
+      <a href="/games" onClick={onBack} className={`${action.quiet} flex items-center justify-center`}>
+        {t.soloBackToGames}
+      </a>
     </div>
   );
 }

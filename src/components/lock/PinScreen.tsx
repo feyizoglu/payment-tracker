@@ -107,7 +107,7 @@ export default function PinScreen({
           value={pin}
           disabled={wait > 0}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-          className="w-full rounded-lg border border-gray-200 bg-surface px-3 py-2 text-center text-lg tracking-widest text-gray-900 disabled:opacity-50"
+          className="w-full rounded-xl border border-gray-200 bg-surface px-3 py-2 text-center text-lg tracking-widest text-gray-900 disabled:opacity-50"
         />
         {wait > 0 ? (
           <p className="text-sm text-amber-700">{lockoutMessage(remaining, t)}</p>
@@ -117,21 +117,21 @@ export default function PinScreen({
         <button
           type="submit"
           disabled={wait > 0 || pin.length < 4 || checking}
-          className="w-full rounded-lg bg-blue-600 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className="w-full rounded-xl bg-blue-600 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {t.pinUnlock}
         </button>
         {cancel && (
           <a
             href={cancel.href}
-            className="block w-full rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+            className="block w-full rounded-xl border border-gray-200 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
           >
             {cancel.label}
           </a>
         )}
       </form>
       {state.resetAt > 0 ? (
-        <div className="space-y-2 rounded-lg bg-amber-50 p-3">
+        <div className="space-y-2 rounded-xl bg-amber-50 p-3">
           <p className="text-sm text-amber-700">{t.pinResetPending.replace("{time}", () => resetTime)}</p>
           <button type="button" onClick={() => writeLock(cancelReset(state))} className="text-sm text-gray-700 underline">
             {t.pinResetCancel}

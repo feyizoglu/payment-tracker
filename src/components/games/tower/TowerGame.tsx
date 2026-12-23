@@ -16,6 +16,7 @@ import {
 import { readSavedBest, writeSavedBest } from "@/lib/saved-best";
 import { drawTowerScene } from "./draw-tower";
 import TowerOverlay from "./TowerOverlay";
+import { soloBox, soloCanvas } from "../SoloHud";
 
 export default function TowerGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -146,16 +147,18 @@ export default function TowerGame() {
     };
   }, [view.phase]);
 
+  const palette = dark ? TOWER_COLORS.dark : TOWER_COLORS.light;
   return (
     <div
-      className="relative h-[70vh] max-h-[760px] min-h-[420px] w-full select-none overflow-hidden rounded-2xl touch-none"
+      className={soloBox}
+      style={{ backgroundColor: palette.wall }}
       onPointerDown={(e) => {
         // Touch and pen report button 0 too; a right or middle click is not a drop.
         if (e.button !== 0) return;
         e.preventDefault();
         tap();
       }}>
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      <canvas ref={canvasRef} className={soloCanvas} />
       <TowerOverlay
         phase={view.phase}
         score={view.score}
@@ -163,7 +166,7 @@ export default function TowerGame() {
         best={best}
         newBest={newBest}
         guard={guard}
-        ink={(dark ? TOWER_COLORS.dark : TOWER_COLORS.light).score}
+        ink={palette.score}
         onAgain={fresh}
       />
     </div>

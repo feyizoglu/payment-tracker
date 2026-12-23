@@ -4,7 +4,6 @@ import { Text, View } from "react-native";
 import { useLang, type Lang } from "@ptracker/shared/i18n";
 import { bestAfter, newSessionBest, sessionRead } from "@ptracker/shared/best-score";
 import {
-  SECRET_COLORS,
   SECRET_END_GUARD_MS,
   newSecretRound,
   pickSecret,
@@ -18,11 +17,10 @@ import {
   secretType,
   type SecretRound,
 } from "@ptracker/shared/secret-word";
-import { WORD_CATEGORY_EMOJI, WORD_CATEGORY_LABEL_KEYS, fillTemplate } from "@ptracker/shared/word-game";
+import { WORD_CATEGORY_LABEL_KEYS, fillTemplate } from "@ptracker/shared/word-game";
 import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
 import { SecretBoard, SecretKeyboard, SecretLegend, SecretResult, SecretReveal } from "@/components/games/secret/secret-parts";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useAppLock } from "@/lib/app-lock-context";
 import { leaveGameScreen, useConfirmLeave } from "@/lib/leave-game";
 import {
@@ -35,7 +33,6 @@ import {
 export default function SecretScreen() {
   const { t, lang } = useLang();
   const pinReady = useEnterGameModeOnce();
-  const dark = useColorScheme() === "dark";
   const { lock } = useAppLock();
   const live = useRef<SecretRound | null>(null);
   const [round, setRound] = useState<SecretRound | null>(null);
@@ -122,28 +119,30 @@ export default function SecretScreen() {
 
   if (!pinReady) return <GamesPinSetup title={t.secretTitle} />;
 
-  const palette = dark ? SECRET_COLORS.dark : SECRET_COLORS.light;
   return (
     <GameScreen title={t.secretTitle} tone="game" scroll={false} nav={!open} confirmBack={open}>
       {round ? (
         <>
-          <View className="flex-row items-center justify-between">
-            <Text className="text-sm text-gray-700">
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="flex-1 text-[15px] text-gray-700">
               {fillTemplate(t.secretHint, {
-                category: `${WORD_CATEGORY_EMOJI[round.card.category]} ${t[WORD_CATEGORY_LABEL_KEYS[round.card.category]]}`,
+                category: t[WORD_CATEGORY_LABEL_KEYS[round.card.category]],
               })}
             </Text>
-            <Text className="text-sm font-semibold text-gray-700">{fillTemplate(t.secretStreak, { n: String(shownStreak) })}</Text>
+            <View className="flex-row gap-3">
+              <Text className="text-[15px] text-gray-700">{fillTemplate(t.secretStreak, { n: String(shownStreak) })}</Text>
+              <Text className="text-[15px] text-gray-700">{fillTemplate(t.soloBest, { n: String(best) })}</Text>
+            </View>
           </View>
           <View className="flex-1" onLayout={(e) => setBoard({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-            {board ? <SecretBoard round={round} palette={palette} width={board.w} height={board.h} /> : null}
+            {board ? <SecretBoard round={round} width={board.w} height={board.h} /> : null}
           </View>
-          <SecretLegend palette={palette} />
+          <SecretLegend />
           {round.phase === "playing" ? (
             <>
-              <Text className="h-5 text-center text-sm font-semibold text-gray-700">{round.notice === "short" ? t.secretShort : round.notice === "unknown" ? t.secretUnknown : ""}</Text>
+              <Text className="h-5 text-center text-[15px] font-semibold text-gray-700">{round.notice === "short" ? t.secretShort : round.notice === "unknown" ? t.secretUnknown : ""}</Text>
               <SecretReveal round={round} onReveal={reveal} />
-              <SecretKeyboard round={round} marks={secretKeyMarks(round)} palette={palette} onKey={press} />
+              <SecretKeyboard round={round} marks={secretKeyMarks(round)} onKey={press} />
             </>
           ) : (
             <SecretResult

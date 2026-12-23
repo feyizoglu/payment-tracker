@@ -71,7 +71,7 @@ export function PotatoPlay({
   }, [stage, glow]);
 
   return (
-    <View className="flex-1 justify-between gap-4 py-2">
+    <View className="flex-1 gap-4">
       {stage === "calm" ? null : (
         <Animated.View
           accessibilityElementsHidden
@@ -87,26 +87,26 @@ export function PotatoPlay({
           ]}
         />
       )}
-      <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
+      <Text className="pt-1 text-center text-[32px] font-bold leading-[38px]" style={{ color: GAME_THEME.ink }}>
         {holder}
       </Text>
       <View
-        className="min-h-56 flex-1 items-center justify-center rounded-3xl p-6"
+        className="min-h-[200px] flex-1 items-center justify-center rounded-[26px] p-6"
         style={{ backgroundColor: GAME_THEME.bg }}>
-        <Text className="text-center text-4xl font-bold" style={{ color: GAME_THEME.text }}>
+        <Text className="text-center text-4xl font-bold leading-[44px]" style={{ color: GAME_THEME.text }}>
           {task}
         </Text>
       </View>
-      <Text className="text-center text-sm" style={{ color: GAME_THEME.ink, opacity: 0.8 }}>
+      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.potatoSayDifferent}
       </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={fillTemplate(t.potatoPassLabel, { name: holder })}
         onPress={onPass}
-        className="items-center rounded-3xl py-10"
+        className="h-[168px] items-center justify-center rounded-[26px] active:opacity-80"
         style={{ backgroundColor: GAME_THEME.bg }}>
-        <Text className="text-4xl font-black" style={{ color: GAME_THEME.text }}>
+        <Text className="text-[46px] font-bold leading-[54px]" style={{ color: GAME_THEME.text }}>
           {t.potatoPass}
         </Text>
       </Pressable>

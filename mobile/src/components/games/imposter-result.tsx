@@ -21,7 +21,7 @@ export function ImposterResult({
   const [beforeName, afterName = ""] = t.imposterAccused.split("{name}");
 
   return (
-    <View className="gap-5">
+    <View className="grow gap-4">
       {outcome ? (
         <View className="items-center gap-1">
           <Text className="text-sm text-gray-500">
@@ -35,26 +35,16 @@ export function ImposterResult({
               </>
             )}
           </Text>
-          <Text className={`text-2xl font-bold ${outcome.crewWins ? "text-green-600" : "text-red-600"}`}>
+          <Text className={`text-2xl font-bold ${outcome.crewWins ? "text-[#6BCB77]" : "text-[#FF6B6B]"}`}>
             {outcome.crewWins ? t.imposterCrewWins : t.imposterImpostersWin}
           </Text>
         </View>
       ) : null}
 
-      <View className="gap-2 rounded-xl border border-gray-100 p-4">
-        <Text className="text-base text-gray-900">
-          <Text className="text-gray-500">{t.imposterTheWord}: </Text>
-          <Text className="font-bold">{round.word}</Text>
-        </Text>
-        {setup.mode === "similar-word" ? (
-          <Text className="text-base text-gray-900">
-            <Text className="text-gray-500">{t.imposterThePair}: </Text>
-            <Text className="font-bold">{round.pair}</Text>
-          </Text>
-        ) : null}
-        <Text className="text-base text-gray-900">
-          <Text className="text-gray-500">{t.imposterWere}: </Text>
-          <Text className="font-bold">
+      <View className="my-auto gap-6 py-2">
+        <View>
+          <Text className="text-center text-base text-gray-500">{round.imposters.length === 1 ? t.imposterTitle : t.imposterWere}</Text>
+          <Text className="text-center text-[44px] font-bold leading-[52px] text-gray-900">
             {round.imposters.flatMap((i, n) => [
               n > 0 ? ", " : "",
               <Text key={i} style={{ color: playerColor(i) }}>
@@ -62,11 +52,21 @@ export function ImposterResult({
               </Text>,
             ])}
           </Text>
-        </Text>
+        </View>
+        <View>
+          <Text className="text-center text-base text-gray-500">{t.imposterTheWord}</Text>
+          <Text className="text-center text-[32px] font-bold leading-10 text-gray-900">{round.word}</Text>
+        </View>
+        {setup.mode === "similar-word" ? (
+          <View>
+            <Text className="text-center text-base text-gray-500">{t.imposterThePair}</Text>
+            <Text className="text-center text-2xl font-bold text-gray-900">{round.pair}</Text>
+          </View>
+        ) : null}
       </View>
 
       {setup.scoreboard ? (
-        <View className="rounded-xl border border-gray-100 p-4">
+        <View className="rounded-[14px] bg-gray-100 p-4">
           <Text className="mb-2 text-sm font-medium text-gray-500">{t.imposterScores}</Text>
           {names
             .map((name, i) => ({ name, score: scores[i], color: playerColor(i) }))
@@ -83,8 +83,8 @@ export function ImposterResult({
       ) : null}
 
       <PrimaryButton label={t.imposterNextRound} onPress={onNextRound} />
-      <Pressable onPress={onEnd} className="py-2">
-        <Text className="text-center text-sm text-gray-500">{t.imposterEnd}</Text>
+      <Pressable onPress={onEnd} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold text-gray-700">{t.imposterEnd}</Text>
       </Pressable>
     </View>
   );

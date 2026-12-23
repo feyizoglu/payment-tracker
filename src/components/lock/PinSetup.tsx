@@ -5,7 +5,7 @@ import { useLang } from "@/lib/i18n";
 import { isValidPin } from "@/lib/app-lock";
 
 const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-surface px-3 py-2 text-center text-lg tracking-widest text-gray-900";
+  "w-full rounded-xl border border-gray-200 bg-surface px-3 py-2 text-center text-lg tracking-widest text-gray-900";
 
 export default function PinSetup({ onDone, submitLabel }: { onDone: (pin: string) => void | Promise<void>; submitLabel?: string }) {
   const { t } = useLang();
@@ -59,7 +59,7 @@ export default function PinSetup({ onDone, submitLabel }: { onDone: (pin: string
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-lg bg-blue-600 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className="w-full rounded-xl bg-blue-600 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
       >
         {submitLabel ?? t.pinSave}
       </button>

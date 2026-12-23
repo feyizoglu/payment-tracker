@@ -44,7 +44,7 @@ function Section({ title, hint, games }: { title: string; hint: string; games: G
           {row.map((game) => (
             <Tile key={game.id} game={game} />
           ))}
-          {row.length === 1 ? <View className="flex-1" /> : null}
+          {row.length === 1 ? <View className="flex-1 p-3.5" /> : null}
         </View>
       ))}
     </View>

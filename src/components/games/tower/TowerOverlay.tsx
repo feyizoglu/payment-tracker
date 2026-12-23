@@ -3,6 +3,7 @@
 import { fillTemplate } from "@/lib/word-game";
 import { useLang } from "@/lib/i18n";
 import type { TowerPhase } from "@/lib/book-tower";
+import SoloHud from "../SoloHud";
 
 export default function TowerOverlay({
   phase,
@@ -26,37 +27,41 @@ export default function TowerOverlay({
   onAgain: () => void;
 }) {
   const { t } = useLang();
-  const digits = "font-bold italic tracking-tight";
+  const digits = "font-bold tabular-nums";
   if (phase === "playing") {
     return (
-      <div className="pointer-events-none absolute inset-x-0 top-4 text-center" style={{ color: ink }}>
-        <p className={`text-5xl ${digits}`}>{score}</p>
-        {perfect && <p className="text-lg font-semibold">{t.towerPerfect}</p>}
-      </div>
+      <>
+        <SoloHud main={score} side={fillTemplate(t.soloBest, { n: String(best) })} ink={ink} />
+        {perfect && (
+          <p className="pointer-events-none absolute inset-x-0 top-5 text-center text-xl font-bold" style={{ color: ink }}>
+            {t.towerPerfect}
+          </p>
+        )}
+      </>
     );
   }
   if (phase === "ready" || phase === "paused") {
     return (
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2" style={{ color: ink }}>
-        {phase === "ready" ? <p className="text-sm">{fillTemplate(t.soloBest, { n: String(best) })}</p> : <p className={`text-5xl ${digits}`}>{score}</p>}
-        <p className="text-lg font-semibold">{phase === "ready" ? t.soloTapToStart : t.soloTapToContinue}</p>
-        {phase === "ready" && <p className="text-xs opacity-70">{t.towerKeyHint}</p>}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center" style={{ color: ink }}>
+        {phase === "ready" ? <p className="text-base font-semibold">{fillTemplate(t.soloBest, { n: String(best) })}</p> : <p className={`text-5xl ${digits}`}>{score}</p>}
+        <p className="text-xl font-bold">{phase === "ready" ? t.soloTapToStart : t.soloTapToContinue}</p>
+        {phase === "ready" && <p className="text-sm">{t.towerKeyHint}</p>}
       </div>
     );
   }
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-black/20 p-6">
-      <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface p-5 text-center text-gray-900 shadow-lg">
-        <p className="text-sm text-gray-500">{t.soloScore}</p>
+      <div className="w-full max-w-xs space-y-3 rounded-[26px] bg-surface p-6 text-center text-gray-900">
+        <p className="text-base text-gray-600">{t.soloScore}</p>
         <p className={`text-5xl ${digits}`}>{score}</p>
         {newBest ? <p className="font-semibold text-amber-600 dark:text-amber-400">{t.soloNewBest}</p> : <p className="text-sm">{fillTemplate(t.soloBest, { n: String(best) })}</p>}
-        <div className="flex gap-2 pt-2">
-          <a href="/games" aria-disabled={guard} className={`flex-1 rounded-lg border border-gray-200 py-2 text-sm ${guard ? "pointer-events-none opacity-50" : ""}`}>
-            {t.soloBackToGames}
-          </a>
-          <button type="button" disabled={guard} onClick={onAgain} className="flex-1 rounded-lg bg-amber-600 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <div className="flex flex-col gap-1 pt-2">
+          <button type="button" disabled={guard} onClick={onAgain} className="min-h-[54px] rounded-[14px] bg-blue-600 text-[17px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-600">
             {t.soloAgain}
           </button>
+          <a href="/games" aria-disabled={guard} className={`flex min-h-12 items-center justify-center rounded-[14px] text-[17px] font-semibold text-gray-700 ${guard ? "pointer-events-none opacity-50" : ""}`}>
+            {t.soloBackToGames}
+          </a>
         </div>
       </div>
     </div>

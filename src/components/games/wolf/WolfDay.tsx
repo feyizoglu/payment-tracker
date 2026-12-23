@@ -13,6 +13,7 @@ import {
 } from "@/lib/wolf-game";
 import WolfPicker from "./WolfPicker";
 import WolfRulesButton from "./WolfRulesButton";
+import { action, choiceLabel, screen } from "../styles";
 
 // The day: the table talks (with the optional timer), then the phone holder enters the vote.
 // The timer counts to the day's end time in the game state, so leaving for the rules does
@@ -53,7 +54,7 @@ export default function WolfDay({
   if (state.dayStep === "vote") {
     return (
       <div className="space-y-5 text-center">
-        <p className="text-xl font-bold text-gray-900">{t.wolfVoteQuestion}</p>
+        <p className="pt-2 text-[26px] font-bold leading-8 text-gray-900">{t.wolfVoteQuestion}</p>
         <WolfPicker
           options={living.map((seat) => ({ seat, enabled: true }))}
           names={names}
@@ -63,11 +64,11 @@ export default function WolfDay({
         <button
           type="button"
           onClick={() => onVoteOut(null)}
-          className="w-full rounded-xl border-2 border-gray-200 py-3 font-semibold text-gray-900"
+          className={`${action.outline} mt-auto`}
         >
           {t.wolfNobody}
         </button>
-        <button type="button" onClick={backToTalk} className="text-sm text-gray-500">
+        <button type="button" onClick={backToTalk} className={action.quiet}>
           {t.back}
         </button>
       </div>
@@ -78,19 +79,19 @@ export default function WolfDay({
   const out = names.flatMap((_, seat) => (state.alive[seat] ? [] : [seat]));
 
   return (
-    <div className="space-y-5 text-center">
+    <div className={`${screen} text-center`}>
       <WolfRulesButton onClick={onRules} />
-      <p className="text-2xl font-bold text-gray-900">{t.wolfDayN.replace("{n}", String(state.night?.number ?? 1))}</p>
+      <p className="text-[28px] font-bold leading-[34px] text-gray-900">{t.wolfDayN.replace("{n}", String(state.night?.number ?? 1))}</p>
       {state.setup.timerMinutes > 0 && (
-        <p className={`font-mono text-5xl ${left === 0 ? "text-red-600" : "text-gray-900"}`}>
+        <p className={`font-bold tabular-nums ${left === 0 ? "text-5xl text-[#FF6B6B]" : "text-[64px] leading-[72px] text-gray-900"}`}>
           {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
         </p>
       )}
       <section className="space-y-2 text-left">
-        <h3 className="text-sm font-medium text-gray-500">{t.wolfInGame}</h3>
+        <h3 className={choiceLabel}>{t.wolfInGame}</h3>
         <div className="flex flex-wrap gap-2">
           {living.map((seat) => (
-            <span key={seat} className="rounded-full px-3 py-1 font-semibold" style={chip(seat)}>
+            <span key={seat} className="rounded-full px-4 py-2 font-semibold" style={chip(seat)}>
               {names[seat]}
             </span>
           ))}
@@ -98,10 +99,10 @@ export default function WolfDay({
       </section>
       {out.length > 0 && (
         <section className="space-y-2 text-left">
-          <h3 className="text-sm font-medium text-gray-500">{t.wolfOut}</h3>
+          <h3 className={choiceLabel}>{t.wolfOut}</h3>
           <div className="flex flex-wrap gap-2">
             {out.map((seat) => (
-              <span key={seat} className="rounded-full px-3 py-1 opacity-60" style={chip(seat)}>
+              <span key={seat} className="rounded-full px-4 py-2 opacity-60" style={chip(seat)}>
                 <span className="line-through">{names[seat]}</span>
                 {state.setup.showRoles && ` · ${t[ROLE_NAME_KEYS[state.roles[seat]]]}`}
               </span>
@@ -112,7 +113,7 @@ export default function WolfDay({
       <button
         type="button"
         onClick={onVote}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+        className={`${action.primary} mt-auto`}
       >
         {t.wolfVote}
       </button>

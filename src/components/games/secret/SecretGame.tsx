@@ -6,7 +6,6 @@ import { useLang, type Lang } from "@/lib/i18n";
 import { readSavedBest, writeSavedBest } from "@/lib/saved-best";
 import {
   SECRET_BEST_KEY,
-  SECRET_COLORS,
   SECRET_END_GUARD_MS,
   newSecretRound,
   pickSecret,
@@ -20,7 +19,7 @@ import {
   secretType,
   type SecretRound,
 } from "@/lib/secret-word";
-import { WORD_CATEGORY_EMOJI, WORD_CATEGORY_LABEL_KEYS, fillTemplate, parseSavedSeen } from "@/lib/word-game";
+import { WORD_CATEGORY_LABEL_KEYS, fillTemplate, parseSavedSeen } from "@/lib/word-game";
 import { SecretBoard, SecretKeyboard, SecretLegend, SecretResult, SecretReveal } from "./SecretParts";
 
 function readSeen(lang: Lang): string[] {
@@ -49,7 +48,6 @@ export default function SecretGame() {
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
   const endedAt = useRef(0);
-  const [dark, setDark] = useState(false);
 
   const deal = useCallback((lang: Lang) => {
     const picked = pickSecret(secretCardsFor(lang), readSeen(lang), Math.random);
@@ -108,16 +106,8 @@ export default function SecretGame() {
     // localStorage only exists in the browser: reading it during render would differ from the server's HTML.
     session.current = sessionRead(session.current, readSavedBest(SECRET_BEST_KEY));
     setBest(session.current.best);
-    setDark(document.documentElement.classList.contains("dark"));
     if (!live.current) deal(lang);
   }, [deal, lang]);
-
-  useEffect(() => {
-    const html = document.documentElement;
-    const observer = new MutationObserver(() => setDark(html.classList.contains("dark")));
-    observer.observe(html, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,22 +135,24 @@ export default function SecretGame() {
 
   if (!round) return <div className="h-[70vh]" />;
 
-  const palette = dark ? SECRET_COLORS.dark : SECRET_COLORS.light;
   const category = round.card.category;
   return (
-    <div className="mx-auto w-full max-w-md select-none space-y-3">
-      <div className="flex items-center justify-between text-sm text-gray-700">
-        <span>{fillTemplate(t.secretHint, { category: `${WORD_CATEGORY_EMOJI[category]} ${t[WORD_CATEGORY_LABEL_KEYS[category]]}` })}</span>
-        <span className="font-semibold">{fillTemplate(t.secretStreak, { n: String(shownStreak) })}</span>
+    <div className="mx-auto flex w-full max-w-md flex-1 select-none flex-col gap-3">
+      <div className="flex items-center justify-between gap-3 text-[15px] text-gray-700">
+        <span>{fillTemplate(t.secretHint, { category: t[WORD_CATEGORY_LABEL_KEYS[category]] })}</span>
+        <span className="flex gap-3">
+          <span>{fillTemplate(t.secretStreak, { n: String(shownStreak) })}</span>
+          <span>{fillTemplate(t.soloBest, { n: String(best) })}</span>
+        </span>
       </div>
-      <SecretBoard round={round} palette={palette} />
-      <SecretLegend palette={palette} />
+      <SecretBoard round={round} />
+      <SecretLegend />
       {round.phase === "playing" ? (
         <>
-          <p className="h-5 text-center text-sm font-semibold text-gray-700">{round.notice === "short" ? t.secretShort : round.notice === "unknown" ? t.secretUnknown : ""}</p>
+          <p className="h-5 text-center text-[15px] font-semibold text-gray-700">{round.notice === "short" ? t.secretShort : round.notice === "unknown" ? t.secretUnknown : ""}</p>
           <SecretReveal round={round} onReveal={reveal} />
-          <SecretKeyboard round={round} marks={secretKeyMarks(round)} palette={palette} onKey={press} />
-          <p className="text-center text-xs text-gray-400">{t.secretKeyHint}</p>
+          <SecretKeyboard round={round} marks={secretKeyMarks(round)} onKey={press} />
+          <p className="text-center hidden text-sm text-gray-500 sm:block">{t.secretKeyHint}</p>
         </>
       ) : (
         <SecretResult

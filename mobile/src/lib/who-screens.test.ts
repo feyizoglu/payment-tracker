@@ -355,7 +355,7 @@ describe("WhoScores (mobile)", () => {
     const tree = WhoScores({ names: ["Red", "Blue"], colors: ["#111111", "#222222"], scores: [3, 5] }) as Node;
     const tiles = nodes(tree).filter((n) => n.type === View && flat(n.props.style).borderColor);
     expect(tiles.map(text)).toEqual(["Red3", "Blue5"]);
-    expect(tiles.map((n) => flat(n.props.style).borderColor)).toEqual(["#111111", "#222222"]);
+    expect(tiles.map((n) => flat(n.props.style).backgroundColor)).toEqual(["#111111", "#222222"]);
   });
 });
 

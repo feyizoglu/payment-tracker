@@ -27,7 +27,7 @@ function expand(node: unknown): Node[] {
   return [el, ...expand(el.props.children)];
 }
 
-const c = SECRET_COLORS.light;
+const c = SECRET_COLORS;
 const round = (typed: string[], guesses: string[] = []): SecretRound => {
   let r = newSecretRound({ id: "animals-1", word: "KÖPEK", category: "animals" }, "tr");
   for (const g of guesses) r = secretSubmit([...g].reduce(secretType, r));
@@ -56,7 +56,7 @@ describe("SecretReveal", () => {
 describe("SecretKeyboard", () => {
   it("has a key for every Turkish letter, plus Enter and delete with spoken labels", () => {
     const onKey = vi.fn();
-    const keys = expand(SecretKeyboard({ round: round([]), marks: {}, palette: c, onKey })).filter((n) => n.type === Pressable);
+    const keys = expand(SecretKeyboard({ round: round([]), marks: {}, onKey })).filter((n) => n.type === Pressable);
     const labels = keys.map((k) => k.props.accessibilityLabel);
     expect(labels).toEqual(expect.arrayContaining([...SECRET_ALPHABET.tr, "secretEnter", "secretDelete"]));
     expect(keys).toHaveLength(SECRET_ALPHABET.tr.length + 2);
@@ -69,19 +69,19 @@ describe("SecretKeyboard", () => {
   });
 
   it("shows each key's mark", () => {
-    const keys = expand(SecretKeyboard({ round: round([]), marks: { K: "hit", A: "near", Y: "miss" }, palette: c, onKey: () => undefined })).filter(
+    const keys = expand(SecretKeyboard({ round: round([]), marks: { K: "hit", A: "near", Y: "miss" }, onKey: () => undefined })).filter(
       (n) => n.type === Pressable
     );
     const style = (l: string) => Object.assign({}, ...(keys.find((k) => k.props.accessibilityLabel === l)!.props.style as object[]));
     expect(style("K").backgroundColor).toBe(c.hit);
     expect(style("A").borderBottomColor).toBe(c.near);
     expect(style("Y").opacity).toBeUndefined();
-    expect(style("Y").backgroundColor).toBe(c.key);
+    expect(style("Y").backgroundColor).toBe(c.keyMiss);
     expect(style("B").backgroundColor).toBe(c.key);
   });
 
   it("writes a missed key's letter in the miss colour without a strike-through", () => {
-    const shown = expand(SecretKeyboard({ round: round([]), marks: { Y: "miss" }, palette: c, onKey: () => undefined }));
+    const shown = expand(SecretKeyboard({ round: round([]), marks: { Y: "miss" }, onKey: () => undefined }));
     const label = shown.find((n) => n.type === Text && n.props.children === "Y")!;
     const text = Object.assign({}, ...(label.props.style as object[]));
     expect(text.color).toBe(c.miss);
@@ -91,7 +91,7 @@ describe("SecretKeyboard", () => {
 
 describe("SecretLetter and SecretBoard", () => {
   const look = (mark: "hit" | "near" | "miss" | "typed" | "empty") => {
-    const [box, text] = expand(SecretLetter({ slot: { letter: "K", mark }, palette: c, size: 30 }));
+    const [box, text] = expand(SecretLetter({ slot: { letter: "K", mark }, size: 30 }));
     return { box: Object.assign({}, ...(box.props.style as object[])), text: Object.assign({}, ...(text.props.style as object[])) };
   };
 
@@ -99,16 +99,16 @@ describe("SecretLetter and SecretBoard", () => {
     expect(look("hit").box).toMatchObject({ backgroundColor: c.hit, borderRadius: 999 });
     expect(look("near").box).toMatchObject({ borderBottomWidth: 4, borderBottomColor: c.near });
     expect(look("miss").text).toMatchObject({ color: c.miss, textDecorationLine: "line-through" });
-    expect(look("empty").box).toMatchObject({ borderBottomColor: c.line });
+    expect(look("empty").box).toMatchObject({ borderBottomColor: c.slot });
   });
 
   it("draws six lines that share the height it is given", () => {
-    const board = SecretBoard({ round: round(["K"], ["KAYAK"]), palette: c, width: 340, height: 300 }) as Node;
-    const lines = (board.props.children as unknown[])[1] as Node[];
+    const board = SecretBoard({ round: round(["K"], ["KAYAK"]), width: 340, height: 300 }) as Node;
+    const lines = board.props.children as Node[];
     expect(lines).toHaveLength(6);
     expect((lines[0].props.style as { height: number }).height).toBe(50);
-    const tiny = SecretBoard({ round: round([], ["KAYAK"]), palette: c, width: 340, height: 60 }) as Node;
-    const tinyLine = ((tiny.props.children as unknown[])[1] as Node[])[0];
+    const tiny = SecretBoard({ round: round([], ["KAYAK"]), width: 340, height: 60 }) as Node;
+    const tinyLine = (tiny.props.children as Node[])[0];
     const letter = (tinyLine.props.children as Node[])[0];
     expect(letter.props.size).toBeLessThanOrEqual((tinyLine.props.style as { height: number }).height);
   });
@@ -138,7 +138,7 @@ describe("SecretResult", () => {
 
 describe("SecretLegend", () => {
   it("shows a hit, a near and a miss sample with their labels", () => {
-    const items = (SecretLegend({ palette: c }) as Node).props.children as Node[];
+    const items = (SecretLegend() as Node).props.children as Node[];
     const shown = items.map((item) => {
       const [sample, label] = item.props.children as [Node, Node];
       return [sample.type, (sample.props.slot as { mark: string }).mark, label.type, label.props.children];

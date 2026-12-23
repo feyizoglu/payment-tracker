@@ -6,13 +6,11 @@ vi.mock("react-native", () => ({ Switch: () => null, Text: () => null, View: () 
 vi.mock("@ptracker/shared/i18n", () => ({
   useLang: () => ({ t: new Proxy({}, { get: (_, key) => String(key) }) }),
 }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
-vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
+vi.mock("@/components/games/game-choice", () => ({ GameChoice: () => null }));
 
 import { Switch } from "react-native";
 import { SetupRulesStep } from "@/components/games/setup-rules-step";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
-import { SelectField } from "@/components/ui/select-field";
+import { GameChoice } from "@/components/games/game-choice";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
@@ -43,7 +41,7 @@ function switches(tree: Node) {
 }
 
 function toggle(tree: Node, label: string) {
-  return nodes(tree).find((n) => n.type === SegmentedToggle && n.props.label === label)!;
+  return nodes(tree).find((n) => n.type === GameChoice && n.props.label === label)!;
 }
 
 beforeEach(() => {
@@ -109,9 +107,14 @@ describe("SetupRulesStep imposter count and timer", () => {
     const five = { ...valid, players: ["A", "B", "C", "D", "E"] };
     (toggle(render(five), "imposterCount").props.onChange as (v: string) => void)("2");
     expect(onChange).toHaveBeenCalledWith({ ...five, imposterCount: 2 });
-    const timer = nodes(render(valid)).find((n) => n.type === SelectField)!;
-    expect(timer.props.label).toBe("imposterTimer");
-    (timer.props.onChange as (v: string) => void)("5");
+    (toggle(render(valid), "imposterTimer").props.onChange as (v: string) => void)("5");
     expect(onChange).toHaveBeenCalledWith({ ...valid, timerMinutes: 5 });
+  });
+
+  it("chooses the category", () => {
+    const category = toggle(render(valid), "imposterCategory");
+    expect((category.props.options as { value: string }[]).map((o) => o.value)).toContain("food");
+    (category.props.onChange as (v: string) => void)("food");
+    expect(onChange).toHaveBeenCalledWith({ ...valid, category: "food" });
   });
 });

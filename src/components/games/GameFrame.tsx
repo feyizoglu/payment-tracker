@@ -9,7 +9,11 @@ import { GAME_THEME } from "@/lib/imposter";
 export default function GameFrame({ color, cover = false, children }: { color?: string; cover?: boolean; children: ReactNode }) {
   return (
     <div
-      className={cover ? "dark fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain p-4" : "dark rounded-2xl p-4 sm:p-6"}
+      className={`dark flex flex-col p-4 ${
+        cover
+          ? "fixed inset-0 z-50 overflow-y-auto overscroll-contain"
+          : "-mx-4 -mb-5 min-h-[calc(100dvh-137px)] sm:mx-0 sm:mb-0 sm:min-h-[min(680px,calc(100dvh-160px))] sm:rounded-2xl sm:p-6"
+      }`}
       style={{ backgroundColor: color ?? GAME_THEME.bg, color: color ? GAME_THEME.ink : GAME_THEME.text }}
     >
       {children}

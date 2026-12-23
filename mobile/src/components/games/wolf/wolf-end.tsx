@@ -18,15 +18,15 @@ export function WolfEnd({
   const ink = { color: GAME_THEME.ink };
 
   return (
-    <View className="gap-5">
-      <Text className={`text-center text-4xl font-bold ${village ? "text-green-600" : "text-red-600"}`}>
+    <View className="grow gap-4">
+      <Text className={`pt-3 text-center text-4xl font-bold ${village ? "text-[#6BCB77]" : "text-[#FF6B6B]"}`}>
         {village ? t.wolfVillageWins : t.wolfWolvesWin}
       </Text>
       <View className="gap-2">
         {state.setup.players.map((name, seat) => (
           <View
             key={seat}
-            className={`flex-row items-center justify-between rounded-xl px-4 py-2.5 ${state.alive[seat] ? "" : "opacity-60"}`}
+            className={`flex-row items-center justify-between min-h-[50px] rounded-[14px] px-4 py-2.5 ${state.alive[seat] ? "" : "opacity-60"}`}
             style={{ backgroundColor: playerColor(seat) }}>
             <Text
               className="text-base font-semibold"
@@ -39,9 +39,11 @@ export function WolfEnd({
           </View>
         ))}
       </View>
-      <PrimaryButton label={t.wolfPlayAgain} onPress={onPlayAgain} />
-      <Pressable accessibilityRole="button" onPress={onNewGame} className="py-2">
-        <Text className="text-center text-sm text-gray-500">{t.wolfNewGame}</Text>
+      <View className="mt-auto">
+        <PrimaryButton label={t.wolfPlayAgain} onPress={onPlayAgain} />
+      </View>
+      <Pressable accessibilityRole="button" onPress={onNewGame} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold text-gray-700">{t.wolfNewGame}</Text>
       </Pressable>
     </View>
   );

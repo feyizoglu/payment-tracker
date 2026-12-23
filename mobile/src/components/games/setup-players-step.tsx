@@ -21,9 +21,9 @@ export function SetupPlayersStep<S extends { players: string[] }>({
   return (
     <View className="gap-2">
       {value.players.map((name, i) => (
-        <View key={i} className="flex-row items-center gap-2 rounded-2xl px-4 py-1" style={{ backgroundColor: playerColor(i) }}>
+        <View key={i} className="flex-row items-center rounded-[14px]" style={{ backgroundColor: playerColor(i) }}>
           <TextInput
-            className="flex-1 py-2.5 text-lg font-semibold"
+            className="h-[50px] flex-1 px-4 py-0 text-lg font-semibold"
             style={{ color: GAME_THEME.ink }}
             value={name}
             onChangeText={(next) => setPlayers(value.players.map((p, j) => (j === i ? next : p)))}
@@ -35,9 +35,8 @@ export function SetupPlayersStep<S extends { players: string[] }>({
             onPress={() => setPlayers(value.players.filter((_, j) => j !== i))}
             accessibilityRole="button"
             accessibilityLabel={t.imposterRemovePlayer}
-            hitSlop={8}
-            className="px-2 py-2">
-            <Text className="text-lg" style={{ color: GAME_THEME.ink }}>
+            className="h-12 w-12 items-center justify-center active:opacity-60">
+            <Text className="text-lg font-semibold" style={{ color: GAME_THEME.ink }}>
               ✕
             </Text>
           </Pressable>
@@ -48,8 +47,8 @@ export function SetupPlayersStep<S extends { players: string[] }>({
         accessibilityRole="button"
         accessibilityState={{ disabled: full }}
         onPress={() => setPlayers([...value.players, ""])}
-        className={`rounded-2xl border border-dashed border-gray-300 py-3 ${full ? "opacity-50" : ""}`}>
-        <Text className="text-center text-sm text-gray-500">+ {t.imposterAddPlayer}</Text>
+        className={`min-h-[50px] items-center justify-center rounded-[14px] border border-dashed border-[#6B7280] ${full ? "opacity-50" : ""}`}>
+        <Text className="text-center text-base font-medium text-gray-700">{t.imposterAddPlayer}</Text>
       </Pressable>
     </View>
   );

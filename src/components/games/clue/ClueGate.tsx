@@ -1,6 +1,6 @@
 "use client";
 
-import { GAME_THEME } from "@/lib/clue-game";
+import { action, screen } from "../styles";
 
 // The screen before a secret one: it names who may look and shows nothing secret itself.
 export default function ClueGate({
@@ -18,27 +18,14 @@ export default function ClueGate({
   onColor?: boolean;
 }) {
   return (
-    <div className="space-y-6 py-10 text-center">
-      <p className="break-words text-2xl font-bold">{title}</p>
-      <p className="break-words text-sm opacity-80">{hint}</p>
-      {onColor ? (
-        <button
-          type="button"
-          onClick={onReveal}
-          className="rounded-lg px-10 py-3 font-semibold"
-          style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
-        >
-          {label}
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onReveal}
-          className="rounded-lg bg-blue-600 px-10 py-3 font-semibold text-white hover:bg-blue-700"
-        >
-          {label}
-        </button>
-      )}
+    <div className={`${screen} text-center`}>
+      <div className="my-auto space-y-2">
+        <p className="break-words text-[32px] font-bold leading-10">{title}</p>
+        <p className="break-words text-[15px] leading-[21px]">{hint}</p>
+      </div>
+      <button type="button" onClick={onReveal} className={onColor ? action.dark : action.primary}>
+        {label}
+      </button>
     </div>
   );
 }

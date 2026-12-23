@@ -121,6 +121,7 @@ export default function WordGame() {
           key={state.turnsPlayed}
           card={state.card}
           teamName={setup.teams[team].name}
+          describer={describer(state)}
           mode={setup.mode}
           endsAt={state.endsAt}
           passLimit={setup.passLimit}
