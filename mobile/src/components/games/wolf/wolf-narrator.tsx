@@ -43,10 +43,10 @@ export function WolfNarrator({
   const nothing = line === "witch" && !removed && !night.heal && night.poison === null;
 
   return (
-    <View className="gap-5">
+    <View className="grow gap-4">
       <WolfRulesButton onPress={onRules} />
       <Text className="text-center text-sm text-gray-500">{t.wolfNightN.replace("{n}", String(night.number))}</Text>
-      <Text className="text-center text-2xl font-bold text-gray-900">{t[NARRATOR_LINE_KEYS[line]]}</Text>
+      <Text className="text-center text-[26px] font-bold leading-8 text-gray-900">{t[NARRATOR_LINE_KEYS[line]]}</Text>
       {removed ? <Text className="text-center text-base text-gray-500">{t.wolfLineRemoved}</Text> : null}
       {line === "wolves" ? picker(night.victim) : null}
       {line === "seer" && !removed ? (
@@ -62,7 +62,9 @@ export function WolfNarrator({
       ) : null}
       {line === "doctor" && !removed ? picker(night.protect) : null}
       {line === "witch" && !removed ? <WolfWitch state={state} onHeal={onHeal} onPick={onPick} note={role} /> : null}
-      <PrimaryButton label={nothing ? t.wolfNothing : t.wolfNext} onPress={onNext} disabled={!canGoOn(state)} />
+      <View className="mt-auto">
+        <PrimaryButton label={nothing ? t.wolfNothing : t.wolfNext} onPress={onNext} disabled={!canGoOn(state)} />
+      </View>
     </View>
   );
 }

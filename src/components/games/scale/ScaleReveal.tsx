@@ -14,6 +14,7 @@ import {
 } from "@/lib/scale-game";
 import WordScores from "../word/WordScores";
 import { ScaleBar, ScaleEnds } from "./ScaleTrack";
+import { action, screen } from "../styles";
 
 // The band and the needle together, with the points written. Mount it with `key` per turn.
 export default function ScaleReveal({
@@ -50,20 +51,22 @@ export default function ScaleReveal({
   }, [revealedAt]);
 
   return (
-    <div className="space-y-5 py-4 text-center">
-      <p className="text-3xl font-bold">{t[SCALE_OUTCOME_KEYS[scaleOutcome(points)]]}</p>
-      <p className="break-words text-xl font-semibold" style={{ color }}>
-        {fillTemplate(t.scaleTurnPoints, { team, n: String(points) })}
-      </p>
-      <ScaleEnds pair={pair} />
-      <ScaleBar target={target} needle={needle} />
-      <p className="text-sm text-gray-500">{fillTemplate(t[scaleDistanceKey(distance)], { n: String(distance) })}</p>
+    <div className={`${screen} text-center`}>
+      <div className="my-auto space-y-3">
+        <p className="text-[38px] font-bold leading-[44px]">{t[SCALE_OUTCOME_KEYS[scaleOutcome(points)]]}</p>
+        <p className="break-words pb-3 text-[17px] font-semibold" style={{ color }}>
+          {fillTemplate(t.scaleTurnPoints, { team, n: String(points) })}
+        </p>
+        <ScaleEnds pair={pair} />
+        <ScaleBar target={target} needle={needle} />
+        <p className="text-gray-500">{fillTemplate(t[scaleDistanceKey(distance)], { n: String(distance) })}</p>
+      </div>
       <WordScores teams={teams} scores={scores} />
       <button
         type="button"
         disabled={!open}
         onClick={onNext}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className={action.primary}
       >
         {t.scaleNext}
       </button>

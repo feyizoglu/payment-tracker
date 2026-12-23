@@ -125,29 +125,21 @@ export default function PushToggle() {
   const label = on ? t.disableReminders : t.enableReminders;
 
   return (
-    <div className="relative">
+    <div className="border-b border-gray-200">
       <button
         type="button"
         onClick={handleClick}
         disabled={busy}
-        aria-label={label}
         aria-pressed={state === "ios-hint" ? undefined : on}
-        title={label}
-        className={`p-1.5 rounded-lg border transition disabled:opacity-50 ${
-          on
-            ? "border-blue-200 bg-blue-50 text-blue-600 dark:text-blue-400 hover:bg-blue-100"
-            : "border-gray-200 text-gray-500 hover:bg-gray-50"
-        }`}
+        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
       >
-        {on ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+        {on ? <Bell className="h-4 w-4 shrink-0 text-link" /> : <BellOff className="h-4 w-4 shrink-0" />}
+        {label}
       </button>
       {message && (
-        <div
-          role="status"
-          className="absolute right-0 top-full mt-2 w-64 bg-surface rounded-xl shadow-lg border border-gray-100 p-3 text-xs text-gray-700 z-50"
-        >
+        <p role="status" className="px-3 pb-2 text-xs text-gray-700">
           {message}
-        </div>
+        </p>
       )}
     </div>
   );

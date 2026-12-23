@@ -1,16 +1,13 @@
-import { amountInput, parseAmount } from "@ptracker/shared/money";
 import { isPureDayChange } from "@ptracker/shared/payments";
-import type { CurrencyAmount, Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
+import type { EditDraft } from "@ptracker/shared/amount-lines";
+import type { Occurrence } from "@ptracker/shared/types";
+
+export * from "@ptracker/shared/amount-lines";
 
 // Pure helpers for the occurrence edit screen. The endpoint/body decision itself is
 // NOT here — it lives in @ptracker/shared/edit-occurrence (decideEditSubmit), shared
 // with the web modal. What is here is everything around it: identifying which
-// occurrence the route points at, seeding the amount lines, and validating them.
-
-export interface AmountLine {
-  currency: string;
-  amount: string; // kept as typed text; parsed on submit
-}
+// occurrence the route points at. The amount lines come from @ptracker/shared/amount-lines.
 
 export interface OccurrenceRef {
   kind: "installment" | "recurring";
@@ -57,51 +54,6 @@ export function findOccurrence(occurrences: Occurrence[], ref: OccurrenceRef): O
   );
 }
 
-// Current amount lines for an installment occurrence: an existing multi-currency
-// override wins, then a legacy single-amount override, then the series default.
-// Mirrors installmentInitialAmounts in the web CalendarView.
-export function installmentInitialAmounts(occurrence: Occurrence, payments: Payment[]): CurrencyAmount[] {
-  const payment = payments.find((p) => p.id === occurrence.sourceId);
-  if (!payment) return [{ currency: occurrence.currency ?? "TRY", amount: occurrence.amount ?? 0 }];
-
-  const override = payment.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
-  if (override?.amounts && override.amounts.length > 0) return override.amounts;
-  if (override?.amount != null) return [{ currency: payment.currency ?? "TRY", amount: override.amount }];
-
-  const perInstallment = payment.amount / payment.total_installments;
-  return [{ currency: payment.currency ?? "TRY", amount: Number(perInstallment.toFixed(2)) }];
-}
-
-// Same for a recurring occurrence's month. Reminders carry no default amount, so the
-// fallback line is blank (0) for the user to fill in.
-export function recurringInitialAmounts(
-  occurrence: Occurrence,
-  recurrings: RecurringPayment[]
-): CurrencyAmount[] {
-  const recurring = recurrings.find((r) => r.id === occurrence.sourceId);
-  const entry = recurring?.entries?.find((e) => e.period === occurrence.period);
-
-  if (entry?.amounts && entry.amounts.length > 0) return entry.amounts;
-  if (entry?.amount != null) {
-    return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
-  }
-  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
-}
-
-export function initialAmountLines(
-  occurrence: Occurrence,
-  payments: Payment[],
-  recurrings: RecurringPayment[]
-): AmountLine[] {
-  const amounts =
-    occurrence.kind === "recurring"
-      ? recurringInitialAmounts(occurrence, recurrings)
-      : installmentInitialAmounts(occurrence, payments);
-
-  // A zero seeds an empty field rather than a literal "0" the user has to clear.
-  return amounts.map((a) => ({ currency: a.currency, amount: a.amount ? amountInput(a.amount) : "" }));
-}
-
 // Whether to ask the "only this / this and following" scope question. It is only
 // meaningful for a day move inside the same month — any other date edit is inherently a
 // single-occurrence override, and there is nothing to ask before the occurrence loads.
@@ -115,7 +67,7 @@ export function shouldShowScope(
 
 // Route targets for the two edit entry points on an occurrence row. Built here rather
 // than inline in the screens so the param names stay in sync with parseOccurrenceRef.
-export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string) {
+export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string, draft?: EditDraft) {
   return {
     pathname: "/occurrence-edit" as const,
     params: {
@@ -124,25 +76,15 @@ export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string) {
       installmentIndex: occurrence.installmentIndex != null ? String(occurrence.installmentIndex) : "",
       period: occurrence.period ?? "",
       dueDate,
+      ...(draft ? { date: draft.date } : {}),
+      ...(draft?.scope ? { scope: draft.scope } : {}),
+      ...(draft?.amount !== undefined ? { amount: draft.amount } : {}),
     },
   };
 }
 
 export function seriesEditRoute(occurrence: Occurrence) {
   return occurrence.kind === "recurring"
-    ? { pathname: "/recurring/[id]" as const, params: { id: occurrence.sourceId } }
+    ? { pathname: "/recurring/[id]" as const, params: { id: occurrence.sourceId, period: occurrence.period ?? "" } }
     : { pathname: "/payment/[id]" as const, params: { id: occurrence.sourceId } };
-}
-
-// Blank rows are dropped; anything else must be a positive number. Returns null on the
-// first invalid row so the caller can show its own message.
-export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
-  const amounts: CurrencyAmount[] = [];
-  for (const line of lines) {
-    if (line.amount.trim() === "") continue;
-    const value = parseAmount(line.amount);
-    if (!Number.isFinite(value) || value <= 0) return null;
-    amounts.push({ currency: line.currency, amount: value });
-  }
-  return amounts;
 }

@@ -17,7 +17,7 @@ import {
   type WhoSetup,
 } from "@ptracker/shared/who-game";
 import { Field } from "@/components/ui/field";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 export function WhoCardsStep({
   value,
@@ -70,7 +70,7 @@ export function WhoCardsStep({
         </View>
       </Field>
       {regional ? (
-        <SegmentedToggle
+        <GameChoice
           label={t.whoRegion}
           hint={t.whoRegionHint}
           value={value.region}
@@ -78,7 +78,7 @@ export function WhoCardsStep({
           onChange={(region) => onChange({ ...value, region: region as WhoRegionChoice })}
         />
       ) : null}
-      <SegmentedToggle
+      <GameChoice
         label={t.whoLevel}
         value={value.level}
         options={WHO_LEVEL_CHOICES.map((level) => ({ value: level, label: t[WHO_LEVEL_KEYS[level]] }))}

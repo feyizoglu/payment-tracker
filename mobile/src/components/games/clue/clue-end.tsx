@@ -25,8 +25,8 @@ export function ClueEnd({
   const total = results.length;
 
   return (
-    <View className="gap-6 py-6">
-      <Text className="text-center text-5xl font-black text-gray-900">
+    <View className="grow gap-4">
+      <Text className="pt-3 text-center text-[52px] font-bold leading-[60px] text-gray-900">
         {fillTemplate(t.clueEndScore, { n: String(score), total: String(total) })}
       </Text>
       <Text className="text-center text-lg font-semibold text-gray-900">{t[clueRating(score, total)]}</Text>
@@ -37,8 +37,8 @@ export function ClueEnd({
           return (
             <View
               key={i}
-              className="flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3">
-              <Text className="flex-1 text-gray-900">{r.word.word}</Text>
+              className="flex-row items-center justify-between gap-3 rounded-[14px] bg-gray-100 px-4 py-3">
+              <Text className="flex-1 text-base text-gray-900">{r.word.word}</Text>
               <Text className="text-sm font-semibold" style={{ color: look.color }}>
                 {`${look.mark} ${t[CLUE_OUTCOME_KEYS[r.outcome]]}`}
               </Text>
@@ -46,9 +46,11 @@ export function ClueEnd({
           );
         })}
       </View>
-      <PrimaryButton label={t.cluePlayAgain} onPress={onPlayAgain} />
-      <Pressable accessibilityRole="button" onPress={onNewGame} className="py-2">
-        <Text className="text-center text-sm text-gray-500">{t.clueNewGame}</Text>
+      <View className="mt-auto">
+        <PrimaryButton label={t.cluePlayAgain} onPress={onPlayAgain} />
+      </View>
+      <Pressable accessibilityRole="button" onPress={onNewGame} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold text-gray-700">{t.clueNewGame}</Text>
       </Pressable>
     </View>
   );

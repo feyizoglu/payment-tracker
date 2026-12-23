@@ -1,6 +1,6 @@
 import { GAME_THEME } from "@/lib/who-game";
 
-// Dark tiles with the side's colour as border and name, for players or teams.
+// The side's colour fills its tile, for players or teams.
 export default function WhoScores({
   names,
   colors,
@@ -15,13 +15,13 @@ export default function WhoScores({
       {names.map((name, i) => (
         <div
           key={i}
-          className="rounded-xl border-2 p-3 text-center"
-          style={{ backgroundColor: GAME_THEME.bg, borderColor: colors[i] }}
+          className="flex items-center justify-between gap-2 rounded-[14px] border-2 px-4 py-2.5"
+          style={{ backgroundColor: colors[i], borderColor: GAME_THEME.bg, color: GAME_THEME.ink }}
         >
-          <p className="truncate text-sm font-semibold" style={{ color: colors[i] }}>
+          <p className="truncate font-semibold">
             {name}
           </p>
-          <p className="text-3xl font-bold" style={{ color: GAME_THEME.text }}>
+          <p className="text-[26px] font-bold leading-8 tabular-nums">
             {scores[i]}
           </p>
         </div>

@@ -42,3 +42,14 @@ export function myColorFromTeams(teams: Team[], userId: string | undefined): str
   }
   return null;
 }
+
+// Whether the API lets this user change the item: its owner may, and so may an owner of its team.
+export function canManage(
+  item: { user_id: string; team_id: string | null },
+  userId: string | undefined,
+  teams: Team[]
+): boolean {
+  if (!userId) return false;
+  if (item.user_id === userId) return true;
+  return teams.some((team) => team.id === item.team_id && isTeamOwner(team, userId));
+}

@@ -3,7 +3,6 @@ import { AccessibilityInfo, Pressable, Text, Vibration, View } from "react-nativ
 
 import { useLang } from "@ptracker/shared/i18n";
 import {
-  GAME_THEME,
   WHO_ANSWER_COLORS,
   WHO_RESULT_KEYS,
   WHO_RESULT_MARKS,
@@ -58,12 +57,12 @@ export function WhoSummary({
   }, [endedAt]);
 
   return (
-    <View className="gap-5">
-      <Text className="text-center text-3xl font-bold text-gray-900">{timeUp}</Text>
-      <Text className="text-center text-base font-semibold" style={{ color: colors[side] }}>
+    <View className="grow gap-4">
+      <Text className="pt-3 text-center text-base text-gray-500">{timeUp}</Text>
+      <Text className="-mt-3 text-center text-[28px] font-bold leading-[34px]" style={{ color: colors[side] }}>
         {fillTemplate(t.whoTurnPoints, { name: names[side], n: String(turnPoints(results)) })}
       </Text>
-      <Text className="text-center text-sm text-gray-500">{t.whoFlipHint}</Text>
+      <Text className="text-center text-[15px] leading-[21px] text-gray-500">{t.whoFlipHint}</Text>
       <View className="gap-2">
         {results.map((r, i) => {
           const label = t[WHO_RESULT_KEYS[r.result]];
@@ -75,13 +74,13 @@ export function WhoSummary({
               accessibilityState={{ disabled: !open }}
               disabled={!open}
               onPress={() => onFlip(i)}
-              className={`flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3 ${
+              className={`flex-row items-center justify-between gap-3 rounded-[14px] bg-gray-100 min-h-[54px] px-4 py-2 ${
                 open ? "" : "opacity-60"
               }`}>
-              <Text className="flex-1 text-base text-gray-900">{r.card.name}</Text>
+              <Text className="flex-1 text-lg font-semibold text-gray-900">{r.card.name}</Text>
               <Text
-                className="text-sm font-semibold"
-                style={{ color: r.result === "got" ? WHO_ANSWER_COLORS.got : GAME_THEME.muted }}>
+                className="text-[15px] font-semibold"
+                style={{ color: WHO_ANSWER_COLORS[r.result] }}>
                 {WHO_RESULT_MARKS[r.result]} {label}
               </Text>
             </Pressable>
@@ -89,7 +88,9 @@ export function WhoSummary({
         })}
       </View>
       <WhoScores names={names} colors={colors} scores={scores} />
-      <PrimaryButton label={t.whoNext} onPress={onNext} disabled={!open} />
+      <View className="mt-auto">
+        <PrimaryButton label={t.whoNext} onPress={onNext} disabled={!open} />
+      </View>
     </View>
   );
 }

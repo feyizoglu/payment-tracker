@@ -21,16 +21,16 @@ export function ClueGate({
 }) {
   const ink = onColor ? { color: GAME_THEME.ink } : undefined;
   return (
-    <View className="items-center gap-6 py-16">
-      <Text className={`text-center text-2xl font-bold ${onColor ? "" : "text-gray-900"}`} style={ink}>
-        {title}
-      </Text>
-      <Text className={`text-center text-sm ${onColor ? "" : "text-gray-500"}`} style={ink ? [ink, { opacity: 0.8 }] : undefined}>
-        {hint}
-      </Text>
-      <View className="w-full">
-        {onColor ? <GameButton label={label} onPress={onReveal} /> : <PrimaryButton label={label} onPress={onReveal} />}
+    <View className="grow gap-4">
+      <View className="my-auto gap-2">
+        <Text className={`text-center text-[32px] font-bold leading-10 ${onColor ? "" : "text-gray-900"}`} style={ink}>
+          {title}
+        </Text>
+        <Text className={`text-center text-[15px] leading-[21px] ${onColor ? "" : "text-gray-500"}`} style={ink}>
+          {hint}
+        </Text>
       </View>
+      {onColor ? <GameButton label={label} onPress={onReveal} /> : <PrimaryButton label={label} onPress={onReveal} />}
     </View>
   );
 }

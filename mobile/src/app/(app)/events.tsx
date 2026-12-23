@@ -76,7 +76,7 @@ export default function Events() {
       <ScreenHeader title={t.events} />
       <ScrollView
         className="flex-1 bg-gray-50"
-        contentContainerClassName="gap-4 p-4"
+        contentContainerClassName="gap-4 p-4 ios:pb-24"
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">

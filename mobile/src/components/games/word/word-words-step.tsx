@@ -13,7 +13,7 @@ import {
   type WordSetup,
 } from "@ptracker/shared/word-game";
 import { Field } from "@/components/ui/field";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 export function WordWordsStep({
   value,
@@ -48,7 +48,7 @@ export function WordWordsStep({
           })}
         </View>
       </Field>
-      <SegmentedToggle
+      <GameChoice
         label={t.wordDifficulty}
         value={value.difficulty}
         options={WORD_DIFFICULTIES.map((d) => ({ value: d, label: t[WORD_DIFFICULTY_KEYS[d]] }))}

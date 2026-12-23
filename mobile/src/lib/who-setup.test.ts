@@ -19,7 +19,7 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/components/ui/field", () => ({ Field: () => null }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
+vi.mock("@/components/games/game-choice", () => ({ GameChoice: () => null }));
 vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }));
 vi.mock("@/components/games/setup-players-step", () => ({ SetupPlayersStep: () => null }));
 vi.mock("@/components/games/word/word-teams-step", () => ({ WordTeamsStep: () => null }));
@@ -32,7 +32,7 @@ import { WhoRulesStep } from "@/components/games/who/who-rules-step";
 import { WhoSetupWizard } from "@/components/games/who/who-setup";
 import { WordTeamsStep } from "@/components/games/word/word-teams-step";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
@@ -65,7 +65,7 @@ const teams: WhoSetup = {
 };
 
 const press = (node: Node) => (node.props.onPress as () => void)();
-const toggle = (tree: Node, label: string) => nodes(tree).find((n) => n.type === SegmentedToggle && n.props.label === label);
+const toggle = (tree: Node, label: string) => nodes(tree).find((n) => n.type === GameChoice && n.props.label === label);
 const pick = (tree: Node, label: string, value: string) => (toggle(tree, label)!.props.onChange as (v: string) => void)(value);
 const options = (tree: Node, label: string) =>
   (toggle(tree, label)!.props.options as { value: string; label: string }[]).map((o) => o.label);

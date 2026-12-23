@@ -127,8 +127,8 @@ afterEach(() => {
 });
 
 describe("ScaleEnds and ScaleBar", () => {
-  it("writes the pair's two ends with arrows", () => {
-    expect(text(ScaleEnds({ pair: PAIR }))).toBe("← ColdHot →");
+  it("writes the pair's two ends", () => {
+    expect(text(ScaleEnds({ pair: PAIR }))).toBe("ColdHot");
   });
 
   it("draws the band's zones on the line with their points written, and no needle unless given", () => {

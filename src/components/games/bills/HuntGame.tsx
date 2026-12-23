@@ -22,6 +22,7 @@ import {
 import { readSavedBest, writeSavedBest } from "@/lib/saved-best";
 import { drawHuntScene } from "./draw-hunt";
 import HuntOverlay from "./HuntOverlay";
+import { soloBox, soloCanvas } from "../SoloHud";
 
 interface View {
   phase: HuntPhase;
@@ -133,9 +134,11 @@ export default function HuntGame() {
     draw();
   }, [draw]);
 
+  const palette = dark ? HUNT_COLORS.dark : HUNT_COLORS.light;
   return (
     <div
-      className="relative h-[70vh] max-h-[760px] min-h-[420px] w-full select-none overflow-hidden rounded-2xl touch-none"
+      className={soloBox}
+      style={{ backgroundColor: palette.bg }}
       onPointerDown={(e) => {
         // Touch and pen report button 0 too; a right or middle click, or a press on a button, is not a pull.
         if (e.button !== 0 || live.current.phase !== "aiming") return;
@@ -159,7 +162,7 @@ export default function HuntGame() {
       onPointerCancel={(e) => {
         if (pull.current?.id === e.pointerId) endPull();
       }}>
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      <canvas ref={canvasRef} className={soloCanvas} />
       <HuntOverlay
         phase={view.phase}
         month={view.month}
@@ -169,7 +172,7 @@ export default function HuntGame() {
         best={best}
         newBest={newBest}
         guard={guard}
-        ink={(dark ? HUNT_COLORS.dark : HUNT_COLORS.light).ink}
+        ink={palette.ink}
         onStart={() => {
           publish(huntStart(live.current));
           draw();

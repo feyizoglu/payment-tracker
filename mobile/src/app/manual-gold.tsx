@@ -1,4 +1,4 @@
-import { GOLD_TYPES, goldPricesInTRY, manualGoldToRates } from "@ptracker/shared/economy";
+import { GOLD_TYPES, goldPricesInTRY, goldPricesValid, manualGoldToRates } from "@ptracker/shared/economy";
 import { useLang } from "@ptracker/shared/i18n";
 import type { ExchangeRates, GoldType } from "@ptracker/shared/types";
 import { router } from "expo-router";
@@ -50,6 +50,7 @@ export default function ManualGoldScreen() {
 
   async function submit() {
     if (!rates || !usable) return;
+    if (!goldPricesValid(values)) return setError(t.amountPositive);
     setBusy(true);
     setError(null);
     try {

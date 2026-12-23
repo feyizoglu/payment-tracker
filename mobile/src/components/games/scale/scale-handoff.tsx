@@ -29,18 +29,20 @@ export function ScaleHandoff({
   const ink = { color: GAME_THEME.ink };
 
   return (
-    <View className="flex-1 justify-center gap-6 py-6">
-      <Text className="text-center text-sm font-semibold" style={[ink, { opacity: 0.8 }]}>
+    <View className="flex-1 gap-4">
+      <Text className="mt-auto text-center text-[15px] font-semibold" style={ink}>
         {fillTemplate(t.scaleTurnOf, { n: String(turn), total: String(turns) })}
       </Text>
-      <Text className="text-center text-3xl font-bold" style={ink}>
+      <Text className="text-center text-[32px] font-bold leading-10" style={ink}>
         {fillTemplate(t.scaleGives, { team, name: giver })}
       </Text>
-      <Text className="text-center text-base" style={[ink, { opacity: 0.8 }]}>
+      <Text className="text-center text-base" style={ink}>
         {fillTemplate(t.scaleOnlyLooks, { name: giver })}
       </Text>
       <WordScores teams={teams} scores={scores} />
-      <GameButton label={t.scaleShowTarget} onPress={onShow} />
+      <View className="mt-auto">
+        <GameButton label={t.scaleShowTarget} onPress={onShow} />
+      </View>
     </View>
   );
 }

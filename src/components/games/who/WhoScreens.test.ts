@@ -326,8 +326,8 @@ describe("WhoScores", () => {
     const tree = WhoScores({ names: ["Red", "Blue"], colors: ["#111111", "#222222"], scores: [3, 5] }) as Node;
     const tiles = nodes(tree).filter((n) => n.type === "div" && style(n)?.borderColor);
     expect(tiles.map(text)).toEqual(["Red3", "Blue5"]);
-    expect(tiles.map((n) => style(n).borderColor)).toEqual(["#111111", "#222222"]);
-    expect(style(tiles[0]).backgroundColor).toBe(GAME_THEME.bg);
+    expect(tiles.map((n) => style(n).borderColor)).toEqual([GAME_THEME.bg, GAME_THEME.bg]);
+    expect(tiles.map((n) => style(n).backgroundColor)).toEqual(["#111111", "#222222"]);
   });
 });
 

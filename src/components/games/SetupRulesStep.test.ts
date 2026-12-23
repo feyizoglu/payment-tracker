@@ -88,9 +88,16 @@ describe("SetupRulesStep imposter count and timer", () => {
     const five = { ...valid, players: ["A", "B", "C", "D", "E"] };
     (button(render(five), "2").props.onClick as () => void)();
     expect(onChange).toHaveBeenCalledWith({ ...five, imposterCount: 2 });
-    const select = nodes(render(valid)).find((n) => n.type === "select")!;
-    (select.props.onChange as (e: unknown) => void)({ target: { value: "5" } });
+    const minutes = nodes(render(valid)).filter((n) => n.type === "button" && text(n) === "imposterMinutes");
+    // Off comes first; then 1, 3, 5 and 10 minutes.
+    (minutes[2].props.onClick as () => void)();
     expect(onChange).toHaveBeenCalledWith({ ...valid, timerMinutes: 5 });
+  });
+
+  it("chooses the category", () => {
+    (button(render(valid), "imposterCategoryFood").props.onClick as () => void)();
+    expect(onChange).toHaveBeenCalledWith({ ...valid, category: "food" });
+    expect(button(render({ ...valid, category: "food" }), "imposterCategoryFood").props["aria-pressed"]).toBe(true);
   });
 });
 

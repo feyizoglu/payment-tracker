@@ -65,7 +65,7 @@ export default function PinSettings({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => setChanging(true)}
-          className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-700 hover:bg-gray-100"
+          className="flex-1 rounded-xl border border-gray-200 py-2 text-sm text-gray-700 hover:bg-gray-100"
         >
           {t.pinChange}
         </button>
@@ -75,7 +75,7 @@ export default function PinSettings({ onClose }: { onClose: () => void }) {
             writeLock(clearPin());
             onClose();
           }}
-          className="flex-1 rounded-lg border border-red-200 py-2 text-sm text-red-600 hover:bg-red-50"
+          className="flex-1 rounded-xl border border-red-200 py-2 text-sm text-red-600 hover:bg-red-50"
         >
           {t.pinRemove}
         </button>

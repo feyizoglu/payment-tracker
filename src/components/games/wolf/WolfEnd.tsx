@@ -2,6 +2,7 @@
 
 import { useLang } from "@/lib/i18n";
 import { GAME_THEME, ROLE_NAME_KEYS, playerColor, type GameState } from "@/lib/wolf-game";
+import { action, screen } from "../styles";
 
 export default function WolfEnd({
   state,
@@ -16,15 +17,15 @@ export default function WolfEnd({
   const village = state.winner === "village";
 
   return (
-    <div className="space-y-5 text-center">
-      <p className={`text-4xl font-bold ${village ? "text-green-600" : "text-red-600"}`}>
+    <div className={`${screen} text-center`}>
+      <p className={`pt-3 text-4xl font-bold ${village ? "text-[#6BCB77]" : "text-[#FF6B6B]"}`}>
         {village ? t.wolfVillageWins : t.wolfWolvesWin}
       </p>
       <ul className="space-y-2 text-left">
         {state.setup.players.map((name, seat) => (
           <li
             key={seat}
-            className={`flex items-center justify-between rounded-xl px-3 py-2 ${state.alive[seat] ? "" : "opacity-60"}`}
+            className={`flex items-center justify-between min-h-[50px] rounded-[14px] px-4 py-2 ${state.alive[seat] ? "" : "opacity-60"}`}
             style={{ backgroundColor: playerColor(seat), color: GAME_THEME.ink }}
           >
             <span className={`font-semibold ${state.alive[seat] ? "" : "line-through"}`}>{name}</span>
@@ -32,20 +33,20 @@ export default function WolfEnd({
           </li>
         ))}
       </ul>
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={onNewGame}
-          className="flex-1 rounded-lg border border-gray-200 py-3 text-gray-600 hover:bg-gray-100"
-        >
-          {t.wolfNewGame}
-        </button>
+      <div className="mt-auto flex flex-col gap-1 pt-2">
         <button
           type="button"
           onClick={onPlayAgain}
-          className="flex-1 rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+          className={action.primary}
         >
           {t.wolfPlayAgain}
+        </button>
+        <button
+          type="button"
+          onClick={onNewGame}
+          className={action.quiet}
+        >
+          {t.wolfNewGame}
         </button>
       </div>
     </div>

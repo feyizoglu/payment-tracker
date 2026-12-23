@@ -10,7 +10,7 @@ export default function WolfRulesButton({ onClick }: { onClick: () => void }) {
       <button
         type="button"
         onClick={onClick}
-        className="rounded-lg px-3 py-1 text-sm font-semibold underline opacity-80 hover:opacity-100"
+        className="min-h-11 rounded-xl px-3 text-[15px] font-semibold underline"
       >
         {t.wolfRules}
       </button>

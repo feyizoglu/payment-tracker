@@ -21,14 +21,14 @@ export function ClueCheck({
 }) {
   const { t } = useLang();
   return (
-    <View className="gap-5 py-2">
-      <Text className="text-center text-sm font-semibold text-gray-500">{fillTemplate(t.clueCheckHint, { name: guesser })}</Text>
+    <View className="grow gap-4">
+      <Text className="pt-1 text-center text-base font-semibold text-[#F78FB3]">{fillTemplate(t.clueCheckHint, { name: guesser })}</Text>
       <View className="gap-1">
         <Text className="text-center text-sm text-gray-500">{t.clueTheWord}</Text>
-        <Text className="text-center text-4xl font-black text-gray-900">{word}</Text>
+        <Text className="text-center text-[44px] font-bold leading-[52px] text-gray-900">{word}</Text>
       </View>
-      <Text className="text-center text-sm text-gray-500">{t.clueCheckIntro}</Text>
-      <View className="gap-2">
+      <Text className="text-center text-[15px] leading-[21px] text-gray-500">{t.clueCheckIntro}</Text>
+      <View className="gap-2.5">
         {clues.map((c, i) => {
           const why = clueStrikeReason(c);
           const reason = why === null ? null : t[CLUE_STRIKE_KEYS[why]];
@@ -42,21 +42,25 @@ export function ClueCheck({
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => onStrike(i)}
-              className="flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3">
+              className={`min-h-[68px] flex-row items-center justify-between gap-3 rounded-2xl border px-4 py-2 active:opacity-70 ${
+                reason === null ? "border-transparent bg-gray-100" : "border-gray-300"
+              }`}>
               <View className="flex-1">
                 <Text
-                  className={`text-lg font-semibold ${reason === null ? "text-gray-900" : "text-gray-400"}`}
+                  className={`text-[21px] font-semibold leading-7 ${reason === null ? "text-gray-900" : "text-gray-500"}`}
                   style={reason === null ? undefined : { textDecorationLine: "line-through" }}>
                   {c.text}
                 </Text>
-                {reason !== null ? <Text className="text-xs text-gray-500">{reason}</Text> : null}
+                {reason !== null ? <Text className="text-sm leading-[18px] text-[#FCA5A5]">{reason}</Text> : null}
               </View>
-              <Text className="text-sm text-gray-500">{c.giver}</Text>
+              <Text className="text-[15px] text-gray-500">{c.giver}</Text>
             </Pressable>
           );
         })}
       </View>
-      <PrimaryButton label={fillTemplate(t.clueToGuess, { name: guesser })} onPress={onDone} />
+      <View className="mt-auto">
+        <PrimaryButton label={fillTemplate(t.clueToGuess, { name: guesser })} onPress={onDone} />
+      </View>
     </View>
   );
 }

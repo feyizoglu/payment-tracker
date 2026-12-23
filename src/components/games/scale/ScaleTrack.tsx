@@ -6,9 +6,9 @@ const MIN_LABELLED = 3;
 /** The pair's two ends, over the line. */
 export function ScaleEnds({ pair }: { pair: ScalePair }) {
   return (
-    <div className="flex justify-between gap-3 text-lg font-bold text-gray-900">
-      <p className="min-w-0 break-words text-left">{`← ${pair.left}`}</p>
-      <p className="min-w-0 break-words text-right">{`${pair.right} →`}</p>
+    <div className="flex justify-between gap-3 text-xl font-bold leading-[26px] text-gray-900">
+      <p className="min-w-0 break-words text-left">{pair.left}</p>
+      <p className="min-w-0 break-words text-right">{pair.right}</p>
     </div>
   );
 }
@@ -20,7 +20,7 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
     <div
       role={label === undefined ? undefined : "img"}
       aria-label={label}
-      className="pointer-events-none relative h-16 overflow-hidden rounded-xl border border-gray-200 bg-gray-100"
+      className="pointer-events-none relative h-24 overflow-hidden rounded-2xl bg-gray-100"
     >
       {target !== undefined &&
         scaleZones(target).map((zone) => {
@@ -29,7 +29,7 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
             <div
               key={zone.from}
               data-zone={zone.points}
-              className="absolute inset-y-0 flex items-center justify-center text-xs font-bold"
+              className="absolute inset-y-0 flex items-center justify-center text-[15px] font-bold"
               style={{
                 left: `${zone.from}%`,
                 width: `${width}%`,
@@ -44,7 +44,7 @@ export function ScaleBar({ target, needle, label }: { target?: number; needle?: 
       {needle !== undefined && (
         <div
           data-needle=""
-          className="absolute inset-y-0 w-1.5 -translate-x-1/2 border"
+          className="absolute inset-y-0 w-2 -translate-x-1/2 border"
           style={{ left: `${needle}%`, backgroundColor: GAME_THEME.text, borderColor: GAME_THEME.bg }}
         />
       )}

@@ -19,7 +19,7 @@ vi.mock("react", async (importOriginal) => {
 
 vi.mock("@/lib/i18n", () => ({
   useLang: () => ({
-    t: { dashboard: "DASH", economy: "ECON", events: "EVENTS", games: "GAMES", wordsTitle: "WORDS", menu: "MENU" },
+    t: { dashboard: "DASH", economy: "ECON", events: "EVENTS", games: "GAMES", wordsTitle: "WORDS", menu: "MENU", teams: "TEAMS" },
   }),
 }));
 
@@ -118,7 +118,7 @@ describe("AppNav", () => {
       for (const link of links(nav)) {
         const current = link.props.href === href;
         expect(link.props["aria-current"]).toBe(current ? "page" : undefined);
-        expect(link.props.className).toContain(current ? colour : "text-gray-500");
+        expect(link.props.className).toContain(current ? colour : "text-gray-600");
         if (current) expect(link.props.className).toContain("font-semibold");
       }
     }
@@ -230,8 +230,13 @@ describe("AppNav", () => {
     expect(toggle(render()).props.ref).toEqual({ current: hooks.button });
   });
 
-  it("shows the PayTrack word only from sm, next to the logo", () => {
-    const [word] = findAll(render(), (el) => el.type === "span" && el.props.children === "PayTrack");
-    expect(word.props.className).toContain("hidden sm:inline");
+  it("offers teams in the menu only where the page can open them, closing the menu first", () => {
+    open = true;
+    expect(findAll(panel(render()), (el) => el.type === "button")).toHaveLength(0);
+    const onTeams = vi.fn();
+    const [teams] = findAll(AppNav({ active: "dashboard", open, onOpenChange, onTeams }), (el) => el.type === "button" && el.props.children === "TEAMS");
+    (teams.props.onClick as () => void)();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onTeams).toHaveBeenCalledTimes(1);
   });
 });

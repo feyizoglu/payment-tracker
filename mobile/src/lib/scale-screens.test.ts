@@ -14,6 +14,7 @@ const hooks = vi.hoisted(() => ({
 }));
 const rn = vi.hoisted(() => ({ create: vi.fn((config: Record<string, unknown>) => ({ panHandlers: config })) }));
 
+vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
@@ -167,7 +168,7 @@ describe("ScaleEnds and ScaleBar (mobile)", () => {
   const zones = (tree: Node) => nodes(tree).filter((n) => n.type === View && flat(n.props.style).backgroundColor);
 
   it("writes the pair's two ends", () => {
-    expect(text(ScaleEnds({ pair: PAIR }) as Node)).toBe("← CheapExpensive →");
+    expect(text(ScaleEnds({ pair: PAIR }) as Node)).toBe("CheapExpensive");
   });
 
   it("draws the band's zones with their points written on them, and lets touches through", () => {
@@ -268,14 +269,14 @@ describe("ScaleNeedle (mobile)", () => {
     expect(latest).toHaveBeenCalledWith(20);
   });
 
-  it("nudges by one with ◀ ▶, each off at its end of the line", () => {
+  it("nudges by one with the arrow buttons, each off at its end of the line", () => {
     const onMove = vi.fn();
     const tree = render(50, onMove);
     press(nudge(tree, "scaleNudgeLeft"));
     press(nudge(tree, "scaleNudgeRight"));
     expect(onMove.mock.calls).toEqual([[49], [51]]);
-    expect(text(nudge(tree, "scaleNudgeLeft"))).toBe("◀");
-    expect(text(nudge(tree, "scaleNudgeRight"))).toBe("▶");
+    expect((nudge(tree, "scaleNudgeLeft").props.children as Node).props.name).toBe("back");
+    expect((nudge(tree, "scaleNudgeRight").props.children as Node).props.name).toBe("forward");
     const off = (t: Node, label: string) => [nudge(t, label).props.disabled, (nudge(t, label).props.accessibilityState as { disabled: boolean }).disabled];
     expect(off(tree, "scaleNudgeLeft")).toEqual([false, false]);
     expect(off(render(0, onMove), "scaleNudgeLeft")).toEqual([true, true]);

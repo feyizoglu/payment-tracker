@@ -22,6 +22,7 @@ export function OccurrenceRow({
   people,
   meId,
   busy,
+  canManage,
   onTogglePaid,
   onOpen,
 }: {
@@ -29,6 +30,7 @@ export function OccurrenceRow({
   people: People;
   meId?: string;
   busy: boolean;
+  canManage: boolean; // the server refuses a tick on someone else's payment
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -41,9 +43,9 @@ export function OccurrenceRow({
     <View className="flex-row items-center border-t border-gray-100">
       <Pressable
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: o.isPaid, disabled: busy }}
+        accessibilityState={{ checked: o.isPaid, disabled: busy || !canManage }}
         accessibilityLabel={fillTemplate(o.isPaid ? t.markUnpaidLabel : t.markPaidLabel, { name: o.name })}
-        disabled={busy}
+        disabled={busy || !canManage}
         onPress={() => onTogglePaid(o)}
         className="h-16 w-[52px] items-center justify-center disabled:opacity-50">
         <View

@@ -9,7 +9,7 @@ import { Plus } from "lucide-react";
 import type { EventSummary } from "@/types";
 import { useLang } from "@/lib/i18n";
 import { formatMinor } from "@/lib/split";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 
 async function fetchEvents(): Promise<EventSummary[] | null> {
   const res = await fetch("/api/events");
@@ -76,17 +76,17 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader />
+      <SiteHeader active="events" />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <form onSubmit={create} className="bg-surface rounded-2xl border border-gray-100 p-5">
+      <main className="max-w-[1120px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <form onSubmit={create} className="bg-surface rounded-[14px] border border-gray-200 p-5">
           <h2 className="font-semibold text-gray-900 mb-3">{t.newEvent}</h2>
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.eventName}
-              className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="flex-1 h-12 px-3.5 rounded-xl border border-gray-400 bg-surface text-base focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               required
             />
             <input
@@ -94,7 +94,7 @@ export default function Events() {
               value={date}
               onChange={(e) => setDate(e.target.value)}
               aria-label={t.eventDate}
-              className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="h-12 px-3.5 rounded-xl border border-gray-400 bg-surface text-base focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
             />
             <button
               type="submit"
@@ -117,26 +117,26 @@ export default function Events() {
               <div className="w-6 h-6 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
             </div>
           ) : events.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">{t.noEvents}</p>
+            <p className="text-sm text-gray-600 text-center py-8">{t.noEvents}</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {events.map((ev) => (
                 <Link
                   key={ev.id}
                   href={`/events/${ev.id}`}
-                  className="bg-surface rounded-2xl border border-gray-100 p-5 hover:border-purple-200 transition"
+                  className="bg-surface rounded-[14px] border border-gray-200 p-5 hover:border-purple-200 transition"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 truncate">{ev.name}</p>
                       {ev.event_date && (
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="text-xs text-gray-600 mt-0.5">
                           {parseISO(ev.event_date).toLocaleDateString(t.numberLocale)}
                         </p>
                       )}
                     </div>
                     {ev.status === "closed" && (
-                      <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+                      <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
                         {t.closed}
                       </span>
                     )}

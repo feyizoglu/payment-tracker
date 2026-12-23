@@ -4,7 +4,7 @@ import { useLang } from "@ptracker/shared/i18n";
 import { WHO_MODES, defaultWordSetup, type WhoMode, type WhoSetup, type WordSetup } from "@ptracker/shared/who-game";
 import { SetupPlayersStep } from "@/components/games/setup-players-step";
 import { WordTeamsStep } from "@/components/games/word/word-teams-step";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 
 // Describe It's teams step edits a whole WordSetup but only touches its teams: it gets one
 // built around ours, and only the teams come back.
@@ -24,7 +24,7 @@ export function WhoPlayersStep({
 
   return (
     <View className="gap-4">
-      <SegmentedToggle
+      <GameChoice
         label={t.whoMode}
         value={value.mode}
         options={WHO_MODES.map((mode) => ({ value: mode, label: labels[mode] }))}

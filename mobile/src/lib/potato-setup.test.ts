@@ -20,13 +20,13 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
 }));
 vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }));
 vi.mock("@/components/ui/field", () => ({ Field: () => null }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
+vi.mock("@/components/games/game-choice", () => ({ GameChoice: () => null }));
 vi.mock("@/components/games/setup-players-step", () => ({ SetupPlayersStep: () => null }));
 
 import { Pressable } from "react-native";
 import { Field } from "@/components/ui/field";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 import { SetupPlayersStep } from "@/components/games/setup-players-step";
 import { PotatoRulesStep } from "@/components/games/potato/potato-rules-step";
 import { PotatoSetupWizard } from "@/components/games/potato/potato-setup";
@@ -67,7 +67,7 @@ describe("PotatoRulesStep (mobile)", () => {
   const render = (value: PotatoSetup) => PotatoRulesStep({ value, onChange }) as Node;
 
   it("sets the lives from 1 to 5", () => {
-    const toggle = nodes(render(three)).find((n) => n.type === SegmentedToggle)!;
+    const toggle = nodes(render(three)).find((n) => n.type === GameChoice)!;
     expect(toggle.props.label).toBe("potatoLives");
     expect(toggle.props.value).toBe("3");
     expect((toggle.props.options as { value: string }[]).map((o) => o.value)).toEqual(["1", "2", "3", "4", "5"]);

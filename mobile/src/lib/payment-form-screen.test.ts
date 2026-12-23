@@ -4,7 +4,11 @@ import { act, createElement } from "react";
 
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
-  form: null as null | { submitLabel: string; disabled: boolean },
+  form: null as null | { submitLabel: string; disabled: boolean; onSubmit: () => void },
+  params: {} as { date?: string; team?: string; teamName?: string },
+  teams: async (): Promise<unknown[]> => [],
+  pills: [] as { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }[],
+  post: vi.fn(async (_url: string, _body: unknown) => undefined),
   fields: {} as Record<string, { value: string; onChangeText: (v: string) => void }>,
   toggle: null as null | { onChange: (v: string) => void },
   endMonth: null as null | { onChange: (v: string) => void },
@@ -31,20 +35,20 @@ vi.mock("react-native", async () => {
     View: pass,
   };
 });
-vi.mock("expo-router", () => ({ router: { back: vi.fn() }, useLocalSearchParams: () => ({ date: "2026-12-10" }) }));
+vi.mock("expo-router", () => ({ router: { back: vi.fn() }, useLocalSearchParams: () => state.params }));
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@ptracker/shared/i18n")>();
   const t = actual.translationsFor("en");
   return { ...actual, useLang: () => ({ lang: "en", t }) };
 });
 vi.mock("@/lib/auth-context", () => {
-  const auth = { api: { get: async () => [], post: async () => undefined }, user: { id: "u1" } };
+  const auth = { api: { get: () => state.teams(), post: state.post }, user: { id: "u1" } };
   return { useAuth: () => auth };
 });
 vi.mock("@/components/ui/form-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
-    FormScreen: (props: { submitLabel: string; disabled: boolean; footer: unknown; children?: unknown }) => {
+    FormScreen: (props: { submitLabel: string; disabled: boolean; onSubmit: () => void; footer: unknown; children?: unknown }) => {
       state.form = props;
       return h(Fragment, null, props.footer as never, props.children as never);
     },
@@ -74,7 +78,10 @@ vi.mock("@/components/ui/month-field", () => ({
 }));
 vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
 vi.mock("@/components/ui/date-field", () => ({ DateField: () => null }));
-vi.mock("@/components/ui/pills", () => ({ Pills: () => null }));
+vi.mock("@/components/ui/pills", () => ({ Pills: (props: (typeof state.pills)[number]) => {
+    state.pills.push(props);
+    return null;
+  } }));
 
 import PaymentFormScreen from "@/app/payment-form";
 
@@ -113,6 +120,10 @@ beforeEach(() => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   state.texts = [];
   state.form = null;
+  state.params = { date: "2026-12-10" };
+  state.post.mockClear();
+  state.teams = async () => [];
+  state.pills = [];
   state.fields = {};
   state.quick = [];
 });
@@ -155,6 +166,45 @@ describe("PaymentForm plan summary", () => {
     await render();
     await change(() => state.toggle!.onChange("recurring"));
     expect(plan()).toEqual(["Day 10 of every month", "No end"]);
+  });
+});
+
+describe("PaymentForm team", () => {
+  it("saves to the team it was opened for, and as personal without one", async () => {
+    const add = async () => {
+      await render();
+      await change(() => state.fields["Payment Name"].onChangeText("Laptop"));
+      await change(() => state.fields.amount.onChangeText("750"));
+      await change(() => state.form!.onSubmit());
+      return (state.post.mock.lastCall![1] as { team_id: string | null }).team_id;
+    };
+    state.params = { date: "2026-12-10", team: "t-1", teamName: "Home" };
+    state.teams = async () => [{ id: "t-1", name: "Home", members: [] }];
+    expect(await add()).toBe("t-1");
+    await act(async () => root?.unmount());
+    state.params = { date: "2026-12-10" };
+    expect(await add()).toBeNull();
+  });
+});
+
+describe("PaymentForm team without a team list", () => {
+  it("still shows the team it was opened for, so it can be changed to personal", async () => {
+    state.params = { date: "2026-12-10", team: "t-1", teamName: "Home" };
+    state.teams = async () => {
+      throw new Error("offline");
+    };
+    await render();
+    const team = state.pills.at(-1)!;
+    expect([team.value, team.options.map((o) => o.label)]).toEqual(["t-1", ["Personal", "Home"]]);
+    await change(() => team.onChange(""));
+    expect(state.pills.at(-1)!.value).toBe("");
+  });
+
+  it("drops a team the user is no longer in", async () => {
+    state.params = { date: "2026-12-10", team: "t-9", teamName: "Old" };
+    state.teams = async () => [{ id: "t-1", name: "Home", members: [] }];
+    await render();
+    expect(state.pills.at(-1)!.value).toBe("");
   });
 });
 

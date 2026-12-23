@@ -11,14 +11,13 @@ import {
   initialGameState,
   parseSavedSetup,
   playerColor,
-  validateSetup,
   type ImposterSetup,
 } from "@/lib/imposter";
 import DealTurn from "./DealTurn";
 import GameFrame from "./GameFrame";
 import ImposterDiscuss from "./ImposterDiscuss";
 import ImposterResult from "./ImposterResult";
-import ImposterSetupWizard from "./ImposterSetupWizard";
+import ImposterSetupForm from "./ImposterSetupForm";
 import PassPhone from "./PassPhone";
 
 function loadSetup(): ImposterSetup {
@@ -42,16 +41,11 @@ export default function ImposterGame() {
   const { t, lang } = useLang();
   const [state, dispatch] = useReducer(gameReducer, undefined, () => initialGameState());
   const [draft, setDraft] = useState<ImposterSetup>(DEFAULT_SETUP);
-  const [step, setStep] = useState(0);
-  // A game was played on this device before: the wizard may offer to skip its steps.
-  const [played, setPlayed] = useState(false);
 
   // Read after mount: localStorage does not exist during prerendering.
   useEffect(() => {
-    const saved = loadSetup();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDraft(saved);
-    setPlayed(validateSetup(saved).length === 0);
+    setDraft(loadSetup());
   }, []);
 
   const { phase, setup, round, turn, revealed } = state;
@@ -60,16 +54,11 @@ export default function ImposterGame() {
   if (phase === "setup") {
     return (
       <GameFrame>
-        <ImposterSetupWizard
+        <ImposterSetupForm
           value={draft}
           onChange={setDraft}
-          step={step}
-          onStep={setStep}
-          quickStart={played}
           onStart={() => {
             saveSetup(draft);
-            setPlayed(true);
-            setStep(0);
             dispatch({ type: "start", setup: draft, lang, rng: Math.random, at: Date.now() });
           }}
         />
@@ -82,12 +71,14 @@ export default function ImposterGame() {
   if (phase === "deal") {
     const card = round.cards[turn];
     // The card text is the same colour for every role: only the words differ.
-    const label = <p className="text-sm" style={{ color: GAME_THEME.muted }}>{t.imposterYourWord}</p>;
+    const label = <p style={{ color: GAME_THEME.muted }}>{t.imposterYourWord}</p>;
     return (
       <GameFrame color={playerColor(turn)}>
         <DealTurn
           key={turn}
           name={names[turn]}
+          progress={`${turn + 1} / ${names.length}`}
+          nextLabel={turn === names.length - 1 ? t.imposterGoDiscuss : undefined}
           revealed={revealed}
           onReveal={() => dispatch({ type: "reveal", at: Date.now() })}
           onNext={() => dispatch({ type: "next", at: Date.now() })}
@@ -95,15 +86,15 @@ export default function ImposterGame() {
           {card.kind === "word" ? (
             <>
               {label}
-              <p className="text-4xl font-bold">{card.text}</p>
+              <p className="break-words text-[34px] font-bold leading-tight">{card.text}</p>
             </>
           ) : (
             <>
-              <p className="text-3xl font-bold">{t.imposterYouAre}</p>
+              <p className="text-[34px] font-bold leading-tight">{t.imposterYouAre}</p>
               {card.word ? (
                 <>
                   {label}
-                  <p className="text-4xl font-bold">{card.word}</p>
+                  <p className="break-words text-[34px] font-bold leading-tight">{card.word}</p>
                 </>
               ) : (
                 <p style={{ color: GAME_THEME.muted }}>
@@ -140,15 +131,15 @@ export default function ImposterGame() {
           revealLabel={t.imposterOpenBallot}
           onReveal={() => dispatch({ type: "reveal", at: Date.now() })}
         >
-          <p className="text-xl font-bold">{t.imposterWhoIs}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <p className="pt-2 text-[26px] font-bold leading-8">{t.imposterWhoIs}</p>
+          <div className="grid flex-1 auto-rows-[minmax(72px,1fr)] grid-cols-2 gap-2.5">
             {names.map((name, i) =>
               i === turn ? null : (
                 <button
                   key={name}
                   type="button"
                   onClick={() => dispatch({ type: "vote", target: i, at: Date.now() })}
-                  className="rounded-xl border-2 py-3 font-semibold"
+                  className="break-words rounded-[18px] border-2 p-2 text-xl font-bold"
                   style={{ backgroundColor: playerColor(i), color: GAME_THEME.ink, borderColor: GAME_THEME.bg }}
                 >
                   {name}

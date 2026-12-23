@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   markPaidRequest,
   occurrenceKey,
+  savingKey,
   groupOccurrencesByDay,
   groupOccurrencesByMonth,
   occurrenceTypeBadge,
@@ -37,6 +38,18 @@ describe("occurrenceKey", () => {
     const b = occurrenceKey(occ({ installmentIndex: 0, currency: "USD" }));
     const c = occurrenceKey(occ({ installmentIndex: 1, currency: "TRY" }));
     expect(new Set([a, b, c]).size).toBe(3);
+  });
+});
+
+describe("savingKey", () => {
+  it("is one for a whole instalment plan, whose ticks change the same count", () => {
+    expect(savingKey(occ({ installmentIndex: 3 }))).toBe(savingKey(occ({ installmentIndex: 4, currency: "USD" })));
+    expect(savingKey(occ({}))).not.toBe(savingKey(occ({ sourceId: "p2" })));
+  });
+
+  it("is one per month for a reminder", () => {
+    const month = (period: string) => savingKey(occ({ kind: "recurring", installmentIndex: undefined, period }));
+    expect(month("2026-07-01")).not.toBe(month("2026-08-01"));
   });
 });
 

@@ -12,6 +12,7 @@ import {
   type SpecialRole,
   type WolfSetup,
 } from "@/lib/wolf-game";
+import { choiceLabel, screen } from "../styles";
 
 const stepper =
   "h-10 w-10 rounded-full border border-gray-200 text-xl font-bold text-gray-900 hover:bg-gray-100 disabled:opacity-40";
@@ -33,9 +34,9 @@ export default function WolfRolesStep({
     onChange({ ...value, specials: SPECIAL_ROLES.filter((r) => (r === role ? on : value.specials.includes(r))) });
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.wolfWolves}</h3>
+        <h3 className={choiceLabel}>{t.wolfWolves}</h3>
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -64,7 +65,7 @@ export default function WolfRolesStep({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-gray-100 bg-surface p-4">
+      <section className="space-y-3 rounded-[14px] bg-gray-100 p-4">
         {SPECIAL_ROLES.map((role) => (
           <label key={role} className="flex items-center justify-between gap-3">
             <span>

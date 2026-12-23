@@ -61,6 +61,11 @@ describe("assetFormToBody", () => {
     expect(assetFormToBody({ ...valid, currency: "GRAM_ALTIN", amount: "12,345" }).amount).toBe(12.345);
   });
 
+  it("groups thousands in a count of coins, and still takes a fraction", () => {
+    const pieces = (amount: string) => assetFormToBody({ ...valid, currency: "CEYREK_ALTIN", amount }).amount;
+    expect([pieces("1.500"), pieces("1,500"), pieces("1,5"), pieces("3")]).toEqual([1500, 1500, 1.5, 3]);
+  });
+
   it("sends a personal asset with a null team", () => {
     expect(assetFormToBody(valid)).toEqual({
       bank_name: "Garanti",
@@ -114,7 +119,7 @@ describe("edit", () => {
     expect(assetEditToBody({ bankName: "Akbank", amount: "12.345", currency: "GRAM_ALTIN" }).amount).toBe(12.345);
   });
 
-  it.each(["USD", "GRAM_ALTIN"] as const)("saves an untouched %s amount unchanged", (currency) => {
+  it.each(["USD", "GRAM_ALTIN", "CEYREK_ALTIN"] as const)("saves an untouched %s amount unchanged", (currency) => {
     for (const amount of [0.345, 1.5, 12.345, 12.3456, 1234.567, 1500]) {
       expect(assetEditToBody(assetEditState({ ...asset, currency, amount })).amount).toBe(amount);
     }

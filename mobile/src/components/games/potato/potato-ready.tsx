@@ -9,14 +9,16 @@ export function PotatoReady({ name, onStart }: { name: string; onStart: () => vo
   const { t } = useLang();
 
   return (
-    <View className="flex-1 justify-center gap-6 py-6">
-      <Text className="text-center text-3xl font-bold" style={{ color: GAME_THEME.ink }}>
+    <View className="flex-1 gap-4">
+      <Text className="mt-auto text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
         {fillTemplate(t.potatoStarts, { name })}
       </Text>
-      <Text className="text-center text-sm" style={{ color: GAME_THEME.ink, opacity: 0.8 }}>
+      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.potatoReadyHint}
       </Text>
-      <GameButton label={t.potatoStart} onPress={onStart} />
+      <View className="mt-auto">
+        <GameButton label={t.potatoStart} onPress={onStart} />
+      </View>
     </View>
   );
 }

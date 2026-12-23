@@ -11,7 +11,7 @@ const t = vi.hoisted(
 vi.mock("react-native", () => ({ Pressable: () => null, Switch: () => null, Text: () => null, View: () => null }));
 vi.mock("@ptracker/shared/i18n", () => ({ useLang: () => ({ t }) }));
 vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
+vi.mock("@/components/games/game-choice", () => ({ GameChoice: () => null }));
 vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
 vi.mock("@/components/games/setup-players-step", () => ({ SetupPlayersStep: () => null }));
 
@@ -21,7 +21,7 @@ import { WolfRolesStep } from "@/components/games/wolf/wolf-roles-step";
 import { WolfRulesStep } from "@/components/games/wolf/wolf-rules-step";
 import { WolfSetupWizard } from "@/components/games/wolf/wolf-setup";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 import { SelectField } from "@/components/ui/select-field";
 
 type Props = Record<string, unknown> & { children?: unknown };
@@ -100,7 +100,7 @@ describe("WolfRolesStep", () => {
 
 describe("WolfRulesStep", () => {
   const render = (value: WolfSetup) => WolfRulesStep({ value, onChange }) as Node;
-  const toggle = (tree: Node) => nodes(tree).find((n) => n.type === SegmentedToggle)!;
+  const toggle = (tree: Node) => nodes(tree).find((n) => n.type === GameChoice)!;
 
   it("chooses how the night runs and explains the narrator", () => {
     const night = toggle(render(five));

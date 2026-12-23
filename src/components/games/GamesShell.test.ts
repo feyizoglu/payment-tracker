@@ -43,8 +43,8 @@ vi.mock("react/jsx-dev-runtime", async (importOriginal) => {
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: s.replace }) }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ status: s.status }) }));
-vi.mock("lucide-react", () => ({ ArrowLeft: () => null, Loader2: () => null, LogOut: () => null }));
-vi.mock("@/components/events/EventsHeader", () => ({ default: () => null }));
+vi.mock("lucide-react", () => ({ ChevronLeft: () => null, Loader2: () => null }));
+vi.mock("@/components/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/lock/PinSetup", () => ({
   default: (props: { onDone: (pin: string) => Promise<void> }) => {
     s.pinSetup = props;

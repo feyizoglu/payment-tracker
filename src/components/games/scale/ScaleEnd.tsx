@@ -3,6 +3,7 @@
 import { useLang } from "@/lib/i18n";
 import { GAME_THEME, fillTemplate, scaleWinner, teamColor, type WordTeam } from "@/lib/scale-game";
 import WordScores from "../word/WordScores";
+import { action, screen } from "../styles";
 
 export default function ScaleEnd({
   teams,
@@ -19,7 +20,7 @@ export default function ScaleEnd({
   const win = scaleWinner(scores);
 
   return (
-    <div className="space-y-6 py-4 text-center">
+    <div className={`${screen} text-center`}>
       {win === null ? (
         <p className="text-4xl font-bold">{t.scaleTie}</p>
       ) : (
@@ -31,20 +32,20 @@ export default function ScaleEnd({
         </p>
       )}
       <WordScores teams={teams} scores={scores} />
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={onNewGame}
-          className="flex-1 rounded-lg border border-gray-200 py-3 text-gray-600 hover:bg-gray-100"
-        >
-          {t.scaleNewGame}
-        </button>
+      <div className="mt-auto flex flex-col gap-1 pt-2">
         <button
           type="button"
           onClick={onPlayAgain}
-          className="flex-1 rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+          className={action.primary}
         >
           {t.scalePlayAgain}
+        </button>
+        <button
+          type="button"
+          onClick={onNewGame}
+          className={action.quiet}
+        >
+          {t.scaleNewGame}
         </button>
       </div>
     </div>

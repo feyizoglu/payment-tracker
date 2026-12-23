@@ -21,15 +21,12 @@ const state = vi.hoisted(() => ({
     value: unknown;
     onChange: (v: unknown) => void;
     onStart: () => void;
-    step: number;
-    onStep: (step: number) => void;
-    quickStart: boolean;
   },
   turnRenders: 0,
   turnMounts: 0,
   turnKind: null as null | "deal" | "vote",
   frameColor: undefined as string | undefined,
-  pass: null as null | { name: string; revealed: boolean; onReveal: () => void; onNext?: () => void; children?: unknown },
+  pass: null as null | { name: string; progress?: string; nextLabel?: string; revealed: boolean; onReveal: () => void; onNext?: () => void; children?: unknown },
   discuss: null as null | { onFinish: () => void; starterColor: string },
   result: null as null | { state: GameState; onEnd: () => void; onNextRound: () => void },
 }));
@@ -42,7 +39,7 @@ vi.mock("@/lib/i18n", () => ({
     lang: "tr",
   }),
 }));
-vi.mock("./ImposterSetupWizard", () => ({
+vi.mock("./ImposterSetupForm", () => ({
   default: (props: NonNullable<typeof state.form>) => {
     state.form = props;
     return null;
@@ -347,33 +344,13 @@ describe("ImposterGame rounds", () => {
     expect(state.result).not.toBeNull();
     expect(state.frameColor).toBeUndefined();
   });
-
-  it("keeps the wizard step in the game and opens on the first step again after a game", async () => {
-    await render();
-    expect(state.form?.step).toBe(0);
-    await act(async () => state.form?.onStep(2));
-    expect(state.form?.step).toBe(2);
-    await act(async () => state.form?.onChange(valid));
-    await act(async () => state.form?.onStart());
-    await dealAll(3);
-    await act(async () => state.discuss!.onFinish());
-    await act(async () => state.result!.onEnd());
-    expect(state.form?.step).toBe(0);
-  });
 });
 
-describe("ImposterGame quick start", () => {
-  it("is off on a device that has no saved game", async () => {
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
-    await render();
-    expect(state.form?.quickStart).toBe(false);
-  });
-
-  it("is on when a valid setup was saved", async () => {
+describe("ImposterGame saved setup", () => {
+  it("fills the form with the last game's setup", async () => {
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(valid), setItem: vi.fn() });
     await render();
     expect(state.form?.value).toEqual(valid);
-    expect(state.form?.quickStart).toBe(true);
   });
 
   it("starts with the names on screen, not the saved ones", async () => {
@@ -392,15 +369,13 @@ describe("ImposterGame quick start", () => {
     expect(state.result?.state.setup.players).toEqual(["Ann", "Zed", "Cem"]);
   });
 
-  it("turns on after the first game on this device", async () => {
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
-    vi.spyOn(Math, "random").mockReturnValue(0);
+  it("numbers each deal turn and leads on to the discussion only from the last one", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(valid), setItem: vi.fn() });
     let clock = 1_800_000_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
     await start(valid);
-    await dealAll(3);
-    await act(async () => state.discuss!.onFinish());
-    await act(async () => state.result!.onEnd());
-    expect(state.form?.quickStart).toBe(true);
+    expect(state.pass).toMatchObject({ progress: "1 / 3", nextLabel: undefined });
+    await dealAll(2);
+    expect(state.pass).toMatchObject({ progress: "3 / 3", nextLabel: "imposterGoDiscuss" });
   });
 });

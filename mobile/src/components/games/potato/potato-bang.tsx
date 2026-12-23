@@ -44,15 +44,15 @@ export function PotatoBang({
   }, [bangAt]);
 
   return (
-    <View className="flex-1 justify-center gap-10 py-6">
-      <View className="items-center gap-3">
-        <Text className="text-center text-6xl font-black" style={ink}>
+    <View className="flex-1 gap-4">
+      <View className="my-auto items-center gap-3.5">
+        <Text className="text-center text-[80px] font-bold leading-[92px]" style={ink}>
           {t.potatoBang}
         </Text>
-        <Text className="text-center text-3xl font-bold" style={ink}>
+        <Text className="text-center text-[28px] font-bold leading-[34px]" style={ink}>
           {name}
         </Text>
-        <Text className="text-center text-xl font-semibold" style={ink}>
+        <Text className="text-center text-lg" style={ink}>
           {status}
         </Text>
       </View>

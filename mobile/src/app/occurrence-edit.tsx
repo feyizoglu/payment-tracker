@@ -16,10 +16,11 @@ import { formatDayLong } from "@/lib/calendar";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import {
   findOccurrence,
+  formAmounts,
   initialAmountLines,
-  parseAmountLines,
   parseOccurrenceRef,
   shouldShowScope,
+  withDraft,
   type AmountLine,
 } from "@/lib/occurrence-edit";
 
@@ -37,13 +38,17 @@ export default function OccurrenceEditScreen() {
     installmentIndex?: string;
     period?: string;
     dueDate?: string; // 'yyyy-MM-dd' — identifies which month to rebuild
+    date?: string; // typed in the short form, as are the next two
+    amount?: string;
+    scope?: string;
   }>();
 
   const [occurrence, setOccurrence] = useState<Occurrence | null>(null);
   const [initialDate, setInitialDate] = useState("");
   const [date, setDate] = useState("");
   const [lines, setLines] = useState<AmountLine[]>([]);
-  const [scope, setScope] = useState<"one" | "forward">("one");
+  const [initial, setInitial] = useState<{ payment?: Payment; lines: AmountLine[] }>({ lines: [] });
+  const [scope, setScope] = useState<"one" | "forward">(params.scope === "forward" ? "forward" : "one");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +87,10 @@ export default function OccurrenceEditScreen() {
         const iso = toIsoDate(found.dueDate);
         setOccurrence(found);
         setInitialDate(iso);
-        setDate(iso);
-        setLines(initialAmountLines(found, payments ?? [], recurrings ?? []));
+        setDate(params.date ?? iso);
+        const filled = initialAmountLines(found, payments ?? [], recurrings ?? []);
+        setLines(withDraft(filled, { date: params.date ?? iso, amount: params.amount }));
+        setInitial({ payment: payments?.find((p) => p.id === found.sourceId), lines: filled });
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : t.loadFailed);
@@ -106,7 +113,7 @@ export default function OccurrenceEditScreen() {
   async function submit(reset: boolean) {
     if (!occurrence) return;
 
-    const amounts = reset ? [] : parseAmountLines(lines);
+    const amounts = reset ? [] : formAmounts({ occurrence, payment: initial.payment, lines, initialLines: initial.lines });
     if (amounts === null) {
       setError(t.amountPositive);
       return;
@@ -115,7 +122,7 @@ export default function OccurrenceEditScreen() {
     setBusy(true);
     setError(null);
     try {
-      const { url, body } = decideEditSubmit({ occurrence, reset, scope, date, initialDate, amounts });
+      const { url, body } = decideEditSubmit({ occurrence, payment: initial.payment, reset, scope, date, initialDate, amounts });
       await api.put(url, body);
       router.back();
     } catch (e) {

@@ -23,7 +23,7 @@ export function WhoEnd({
   const winner = winners.length === 1 ? winners[0] : null;
 
   return (
-    <View className="gap-6 py-6">
+    <View className="grow gap-4">
       {winner === null ? (
         <Text className="text-center text-4xl font-bold text-gray-900">{t.whoTie}</Text>
       ) : (
@@ -34,9 +34,11 @@ export function WhoEnd({
         </View>
       )}
       <WhoScores names={names} colors={colors} scores={scores} />
-      <PrimaryButton label={t.whoPlayAgain} onPress={onPlayAgain} />
-      <Pressable accessibilityRole="button" onPress={onNewGame} className="py-2">
-        <Text className="text-center text-sm text-gray-500">{t.whoNewGame}</Text>
+      <View className="mt-auto">
+        <PrimaryButton label={t.whoPlayAgain} onPress={onPlayAgain} />
+      </View>
+      <Pressable accessibilityRole="button" onPress={onNewGame} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold text-gray-700">{t.whoNewGame}</Text>
       </Pressable>
     </View>
   );

@@ -11,21 +11,19 @@ import {
   WORD_MODE_KEYS,
   type WordSetup,
 } from "@/lib/word-game";
+import { choice, choiceLabel, choices, screen } from "../styles";
 
-const pill = (active: boolean) =>
-  `flex-1 rounded-md px-3 py-2 text-sm transition ${active ? "bg-surface font-semibold text-gray-900 shadow-sm" : "text-gray-500"}`;
-
-function choice<T>(label: string, options: readonly { value: T; label: string }[], value: T, onPick: (value: T) => void) {
+function pick<T>(label: string, options: readonly { value: T; label: string }[], value: T, onPick: (value: T) => void) {
   return (
     <div role="group" aria-label={label} className="space-y-2">
-      <h3 className="text-sm font-medium text-gray-500">{label}</h3>
-      <div className="flex rounded-lg bg-gray-100 p-1">
+      <h3 className={choiceLabel}>{label}</h3>
+      <div className={choices}>
         {options.map((o) => (
           <button
             key={String(o.value)}
             type="button"
             aria-pressed={o.value === value}
-            className={pill(o.value === value)}
+            className={choice(o.value === value)}
             onClick={() => onPick(o.value)}
           >
             {o.label}
@@ -48,9 +46,9 @@ export default function WordRulesStep({
   const numbers = (list: readonly number[]) => list.map((n) => ({ value: n, label: String(n) }));
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <div role="group" aria-label={t.wordMode} className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.wordMode}</h3>
+        <h3 className={choiceLabel}>{t.wordMode}</h3>
         {WORD_MODES.map((mode) => {
           const active = value.mode === mode;
           return (
@@ -59,7 +57,7 @@ export default function WordRulesStep({
               type="button"
               aria-pressed={active}
               onClick={() => set({ mode })}
-              className={`block w-full rounded-xl border-2 bg-surface p-3 text-left transition ${
+              className={`block w-full rounded-[14px] border-2 bg-gray-100 px-4 py-3 text-left transition ${
                 active ? "border-white" : "border-gray-100 opacity-60 hover:opacity-90"
               }`}
             >
@@ -69,13 +67,13 @@ export default function WordRulesStep({
           );
         })}
       </div>
-      {choice(
+      {pick(
         t.wordTurnTime,
         TURN_SECONDS.map((n): { value: number; label: string } => ({ value: n, label: t.wordSeconds.replace("{n}", String(n)) })),
         value.turnSeconds,
         (turnSeconds) => set({ turnSeconds })
       )}
-      {choice(
+      {pick(
         t.wordPasses,
         PASS_LIMITS.map((n): { value: number | null; label: string } => ({
           value: n,
@@ -84,15 +82,15 @@ export default function WordRulesStep({
         value.passLimit,
         (passLimit) => set({ passLimit })
       )}
-      {choice(
+      {pick(
         t.wordEndBy,
         WORD_END_BYS.map((endBy) => ({ value: endBy, label: endBy === "rounds" ? t.wordEndByRounds : t.wordEndByTarget })),
         value.endBy,
         (endBy) => set({ endBy })
       )}
       {value.endBy === "rounds"
-        ? choice(t.wordRounds, numbers(ROUND_CHOICES), value.rounds, (rounds) => set({ rounds }))
-        : choice(t.wordTarget, numbers(TARGET_CHOICES), value.target, (target) => set({ target }))}
+        ? pick(t.wordRounds, numbers(ROUND_CHOICES), value.rounds, (rounds) => set({ rounds }))
+        : pick(t.wordTarget, numbers(TARGET_CHOICES), value.target, (target) => set({ target }))}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { GAME_THEME, formatCountdown, remainingSeconds } from "@/lib/imposter";
+import { action, screen } from "./styles";
 
 export default function ImposterDiscuss({
   starter,
@@ -28,23 +29,24 @@ export default function ImposterDiscuss({
   }, [endsAt, timerMinutes]);
 
   return (
-    <div className="space-y-6 py-6 text-center">
-      <p
-        className="inline-block rounded-full px-5 py-2 text-2xl font-bold"
-        style={{ backgroundColor: starterColor, color: GAME_THEME.ink }}
-      >
-        {t.imposterStarts.replace("{name}", () => starter)}
-      </p>
-      {timerMinutes > 0 && (
-        <p className={`text-5xl font-mono ${left === 0 ? "text-red-600" : "text-gray-900"}`}>
-          {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
+    <div className={`${screen} text-center`}>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6">
+        <p
+          className="max-w-full break-words rounded-[26px] px-6 py-2.5 text-2xl font-bold"
+          style={{ backgroundColor: starterColor, color: GAME_THEME.ink }}
+        >
+          {t.imposterStarts.replace("{name}", () => starter)}
         </p>
-      )}
-      <button
-        type="button"
-        onClick={onFinish}
-        className="rounded-lg bg-blue-600 px-10 py-3 font-semibold text-white hover:bg-blue-700"
-      >
+        {timerMinutes > 0 && (
+          <p
+            role="timer"
+            className={`font-bold tabular-nums ${left === 0 ? "text-5xl text-[#FF6B6B]" : "text-[76px] leading-[84px] text-gray-900"}`}
+          >
+            {left === 0 ? t.imposterTimeUp : formatCountdown(left)}
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={onFinish} className={action.primary}>
         {voting ? t.imposterGoVote : t.imposterReveal}
       </button>
     </div>

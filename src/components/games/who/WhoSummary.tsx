@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import {
-  GAME_THEME,
   WHO_ANSWER_COLORS,
   WHO_RESULT_KEYS,
   WHO_RESULT_MARKS,
@@ -14,6 +13,7 @@ import {
   type WhoTurnCard,
 } from "@/lib/who-game";
 import WhoScores from "./WhoScores";
+import { action, screen } from "../styles";
 
 // The turn screen is gone once the time is up, so this screen tells the guesser: it vibrates
 // and is read out once when it appears. Mount it with `key` per turn.
@@ -56,14 +56,14 @@ export default function WhoSummary({
   }, [endedAt]);
 
   return (
-    <div className="space-y-5 text-center">
-      <p role="alert" aria-live="assertive" className="text-3xl font-bold">
+    <div className={`${screen} text-center`}>
+      <p role="alert" aria-live="assertive" className="pt-3 text-gray-500">
         {t.whoTimeUp}
       </p>
-      <p className="break-words font-semibold" style={{ color: colors[side] }}>
+      <p className="-mt-3 break-words text-[28px] font-bold leading-[34px]" style={{ color: colors[side] }}>
         {fillTemplate(t.whoTurnPoints, { name: names[side], n: String(turnPoints(results)) })}
       </p>
-      <p className="text-sm text-gray-500">{t.whoFlipHint}</p>
+      <p className="text-[15px] leading-[21px] text-gray-500">{t.whoFlipHint}</p>
       <ul className="space-y-2 text-left">
         {results.map((r, i) => (
           <li key={i}>
@@ -71,12 +71,12 @@ export default function WhoSummary({
               type="button"
               disabled={!open}
               onClick={() => onFlip(i)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3 hover:bg-gray-100 disabled:opacity-60"
+              className="flex w-full items-center justify-between gap-3 rounded-[14px] bg-gray-100 min-h-[54px] px-4 py-2 hover:bg-gray-200 disabled:opacity-60"
             >
-              <span className="min-w-0 break-words text-gray-900">{r.card.name}</span>
+              <span className="min-w-0 break-words text-lg font-semibold text-gray-900">{r.card.name}</span>
               <span
-                className="shrink-0 text-sm font-semibold"
-                style={{ color: r.result === "got" ? WHO_ANSWER_COLORS.got : GAME_THEME.muted }}
+                className="shrink-0 text-[15px] font-semibold"
+                style={{ color: WHO_ANSWER_COLORS[r.result] }}
               >
                 {WHO_RESULT_MARKS[r.result]} {t[WHO_RESULT_KEYS[r.result]]}
               </span>
@@ -89,7 +89,7 @@ export default function WhoSummary({
         type="button"
         disabled={!open}
         onClick={onNext}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className={`${action.primary} mt-auto`}
       >
         {t.whoNext}
       </button>

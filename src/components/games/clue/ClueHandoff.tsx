@@ -1,7 +1,8 @@
 "use client";
 
 import { useLang } from "@/lib/i18n";
-import { GAME_THEME, fillTemplate } from "@/lib/clue-game";
+import { fillTemplate } from "@/lib/clue-game";
+import { action, screen } from "../styles";
 
 // Seen by the whole table, the guesser too: render it on the guesser's colour, never with the word.
 export default function ClueHandoff({
@@ -23,18 +24,17 @@ export default function ClueHandoff({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-6 py-4 text-center">
-      <p className="text-sm font-semibold opacity-80">
+    <div className={`${screen} text-center`}>
+      <p className="mt-auto text-[15px] font-semibold">
         {fillTemplate(t.clueRound, { n: String(round), total: String(total) })} ·{" "}
         {fillTemplate(t.clueScoreSoFar, { n: String(score) })}
       </p>
-      <p className="break-words text-3xl font-bold">{fillTemplate(t.clueGuesses, { name: guesser })}</p>
+      <p className="break-words text-[32px] font-bold leading-10">{fillTemplate(t.clueGuesses, { name: guesser })}</p>
       <p className="break-words text-lg font-semibold">{fillTemplate(t.clueDontLook, { name: guesser, next })}</p>
       <button
         type="button"
         onClick={onBegin}
-        className="w-full rounded-2xl py-4 text-xl font-bold"
-        style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
+        className={`${action.dark} mt-auto`}
       >
         {t.clueBegin}
       </button>

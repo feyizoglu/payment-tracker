@@ -21,9 +21,10 @@ describe("GameButton", () => {
     expect(label.props.style).toEqual({ color: GAME_THEME.text });
   });
 
-  it("dims and stops reacting when disabled", () => {
+  it("is only an outline, and stops reacting, when disabled", () => {
     const button = GameButton({ label: "GO", onPress: vi.fn(), disabled: true }) as Node;
     expect(button.props.disabled).toBe(true);
-    expect(String(button.props.className)).toContain("opacity-40");
+    expect(button.props.style).toEqual({ borderWidth: 2, borderColor: GAME_THEME.ink });
+    expect((button.props.children as Node).props.style).toEqual({ color: GAME_THEME.ink });
   });
 });

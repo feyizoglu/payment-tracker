@@ -1,9 +1,55 @@
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useColorScheme, View } from "react-native";
 
+import { GAMES_ALONE, GAMES_TOGETHER, type GameTile } from "@ptracker/shared/game-list";
 import { useLang } from "@ptracker/shared/i18n";
+import { GameIcon } from "@/components/games/game-icon";
 import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+
+function Tile({ game }: { game: GameTile }) {
+  const { t } = useLang();
+  const { tile, ink } = useColorScheme() === "dark" ? game.dark : game.light;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push(`/games/${game.id}`)}
+      className="min-h-[148px] flex-1 gap-1 rounded-2xl p-3.5 active:opacity-80"
+      style={{ backgroundColor: tile }}>
+      <View className="flex-1 flex-row items-start justify-between gap-2">
+        <GameIcon id={game.id} color={ink} />
+        <Text className="shrink text-right font-medium text-[13px] leading-[18px]" style={{ color: ink }}>
+          {t[game.tag]}
+        </Text>
+      </View>
+      <Text className="font-bold text-[17px] leading-[22px] text-gray-900">{t[game.title]}</Text>
+      <Text className="font-normal text-[13px] leading-[18px] text-gray-700">{t[game.tagline]}</Text>
+    </Pressable>
+  );
+}
+
+// Two tiles to a row; a last one on its own keeps the width of the others.
+function Section({ title, hint, games }: { title: string; hint: string; games: GameTile[] }) {
+  const rows = Array.from({ length: Math.ceil(games.length / 2) }, (_, i) => games.slice(i * 2, i * 2 + 2));
+  return (
+    <View className="gap-3">
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Text accessibilityRole="header" className="font-semibold text-[17px] leading-6 text-gray-900">
+          {title}
+        </Text>
+        <Text className="text-sm text-gray-600">{hint}</Text>
+      </View>
+      {rows.map((row) => (
+        <View key={row[0].id} className="flex-row gap-3">
+          {row.map((game) => (
+            <Tile key={game.id} game={game} />
+          ))}
+          {row.length === 1 ? <View className="flex-1 p-3.5" /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export default function GamesScreen() {
   const { t, lang, setLang } = useLang();
@@ -20,143 +66,12 @@ export default function GamesScreen() {
           onPress={() => setLang(lang === "tr" ? "en" : "tr")}
           accessibilityRole="button"
           accessibilityLabel={t.language}
-          hitSlop={8}
-          className="w-14 items-end">
+          className="h-11 w-11 items-center justify-center">
           <Text className="text-2xl">{lang === "tr" ? "🇹🇷" : "🇬🇧"}</Text>
         </Pressable>
       }>
-      <Pressable
-        onPress={() => router.push("/games/imposter")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-purple-50 p-3">
-          <Text className="text-2xl">🕵️</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.imposterTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.imposterDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/word")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-blue-50 p-3">
-          <Text className="text-2xl">💬</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.wordTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.wordDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/wolf")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-purple-50 p-3">
-          <Text className="text-2xl">🐺</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.wolfTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.wolfDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/potato")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-amber-50 p-3">
-          <Text className="text-2xl">🥔</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.potatoTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.potatoDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/who")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-emerald-50 p-3">
-          <Text className="text-2xl">🤔</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.whoTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.whoDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/scale")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-teal-50 p-3">
-          <Text className="text-2xl">🎯</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.scaleTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.scaleDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/clue")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-rose-50 p-3">
-          <Text className="text-2xl">💡</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.clueTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.clueDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/plane")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-sky-50 p-3">
-          <Text className="text-2xl">✈️</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.planeTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.planeDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/tower")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-amber-50 p-3">
-          <Text className="text-2xl">📚</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.towerTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.towerDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/secret")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-indigo-50 p-3">
-          <Text className="text-2xl">🔤</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.secretTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.secretDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => router.push("/games/bills")}
-        className="flex-row items-center gap-4 rounded-xl border border-gray-100 p-4">
-        <View className="rounded-lg bg-green-50 p-3">
-          <Text className="text-2xl">🧾</Text>
-        </View>
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{t.huntTitle}</Text>
-          <Text className="text-sm text-gray-500">{t.huntDesc}</Text>
-        </View>
-        <Text className="text-xl text-gray-400">›</Text>
-      </Pressable>
+      <Section title={t.gamesTogether} hint={t.gamesTogetherHint} games={GAMES_TOGETHER} />
+      <Section title={t.gamesAlone} hint={t.gamesAloneHint} games={GAMES_ALONE} />
     </GameScreen>
   );
 }

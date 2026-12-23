@@ -1,13 +1,14 @@
 import { useLang } from "@ptracker/shared/i18n";
-import { dueStatus } from "@ptracker/shared/month-view";
-import type { Occurrence } from "@ptracker/shared/types";
+import { countPayments, dueStatus } from "@ptracker/shared/month-view";
+import { canManage } from "@ptracker/shared/teams";
+import type { Occurrence, Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { OccurrenceRow } from "@/components/occurrence-row";
 import { buildCalendarWeeks, formatDayMonth, shownCalendarDay, weekdayLabels } from "@/lib/calendar";
-import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
+import { dayKey, groupOccurrencesByDay, occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 
 // Paid is an outline, so the states also differ without colour.
@@ -24,7 +25,8 @@ export function PaymentsCalendar({
   meId,
   selectedDay,
   onSelectDay,
-  busyKey,
+  busyKeys,
+  teams,
   onTogglePaid,
   onOpen,
 }: {
@@ -35,7 +37,8 @@ export function PaymentsCalendar({
   meId?: string;
   selectedDay: Date | null;
   onSelectDay: (d: Date) => void;
-  busyKey: string | null;
+  busyKeys: string[];
+  teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -78,7 +81,7 @@ export function PaymentsCalendar({
                   accessibilityRole="button"
                   accessibilityState={{ selected, disabled: !inMonth }}
                   accessibilityLabel={
-                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(items.length) }) : name
+                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(countPayments(items)) }) : name
                   }
                   onPress={() => onSelectDay(day)}
                   className={`h-[50px] flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${
@@ -93,8 +96,8 @@ export function PaymentsCalendar({
                     </Text>
                   </View>
                   <View className="h-[7px] flex-row gap-[3px]">
-                    {items.slice(0, 4).map((o) => (
-                      <View key={occurrenceKey(o)} testID="dot" className={`h-[7px] w-[7px] rounded-full ${dotClass(o, today)}`} />
+                    {items.slice(0, 4).map((o, i) => (
+                      <View key={`${occurrenceKey(o)}-${i}`} testID="dot" className={`h-[7px] w-[7px] rounded-full ${dotClass(o, today)}`} />
                     ))}
                   </View>
                 </Pressable>
@@ -109,13 +112,14 @@ export function PaymentsCalendar({
         {shownItems.length === 0 ? (
           <Text className="px-4 pb-[18px] pt-1 text-[15px] text-gray-600">{t.noPaymentsThisDay}</Text>
         ) : (
-          shownItems.map((o) => (
+          shownItems.map((o, i) => (
             <OccurrenceRow
-              key={occurrenceKey(o)}
+              key={`${occurrenceKey(o)}-${i}`}
               occurrence={o}
               people={people}
               meId={meId}
-              busy={busyKey === occurrenceKey(o)}
+              busy={busyKeys.includes(savingKey(o))}
+              canManage={canManage(o, meId, teams)}
               onTogglePaid={onTogglePaid}
               onOpen={onOpen}
             />

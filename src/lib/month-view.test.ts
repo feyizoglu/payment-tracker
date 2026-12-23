@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysUntil, dueStatus, filterByTeam, groupByUrgency, summarizePaid } from "./month-view";
+import { countPayments, daysUntil, dueStatus, filterByTeam, groupByUrgency, paidSummaryText, summarizePaid } from "./month-view";
 import type { Occurrence } from "@/types";
 
 const today = new Date(2026, 11, 22, 15, 30);
@@ -63,6 +63,17 @@ describe("groupByUrgency", () => {
   });
 });
 
+describe("countPayments", () => {
+  it("counts a payment made in two currencies once, and every month of a series", () => {
+    const usd = { currency: "USD", amount: 5 };
+    expect(countPayments([occ(1), occ(1, usd), occ(2)])).toBe(2);
+    expect(countPayments([occ(1), occ(1, { period: "2027-01-01" })])).toBe(2);
+    const loan = occ(3, { kind: "installment", period: undefined, installmentIndex: 0 });
+    expect(countPayments([loan, { ...loan, ...usd }, { ...loan, installmentIndex: 1 }])).toBe(2);
+    expect(countPayments([])).toBe(0);
+  });
+});
+
 describe("summarizePaid", () => {
   it("reports lira as the headline and the rest beside it, without converting", () => {
     const summary = summarizePaid([
@@ -72,7 +83,20 @@ describe("summarizePaid", () => {
       occ(25, { currency: "USD", amount: 9.99 }),
       occ(26, { currency: "USD", amount: 5, isPaid: true }),
     ]);
-    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.75, otherLeft: { USD: 9.99 }, otherPaid: { USD: 5 }, otherDue: { USD: 14.99 }, missing: 1 });
+    expect(summary).toEqual({ currency: "TRY", left: 100, paid: 300, due: 400, ratio: 0.5, otherLeft: { USD: 9.99 }, otherPaid: { USD: 5 }, otherDue: { USD: 14.99 }, missing: 1 });
+  });
+
+  it("fills the bar by the sum in one currency, and by the count of payments in several", () => {
+    const lira = [occ(1, { isPaid: true, amount: 300 }), occ(2, { amount: 100 })];
+    expect(summarizePaid(lira).ratio).toBe(0.75);
+    const dollars = occ(3, { currency: "USD", amount: 5000 });
+    expect(summarizePaid([lira[0], dollars]).ratio).toBe(0.5);
+    expect(summarizePaid([lira[0], { ...dollars, isPaid: true }]).ratio).toBe(1);
+  });
+
+  it("counts a payment made in two currencies once", () => {
+    const both = [occ(1, { isPaid: true }), occ(1, { isPaid: true, currency: "USD", amount: 5 })];
+    expect(summarizePaid([...both, occ(2)]).ratio).toBe(0.5);
   });
 
   it("uses the other currency when there is no lira", () => {
@@ -82,6 +106,13 @@ describe("summarizePaid", () => {
 
   it("is zero, not NaN, for an empty month", () => {
     expect(summarizePaid([])).toEqual({ currency: "TRY", left: 0, paid: 0, due: 0, ratio: 0, otherLeft: {}, otherPaid: {}, otherDue: {}, missing: 0 });
+  });
+});
+
+describe("paidSummaryText", () => {
+  it("keeps the other currencies apart from what is left, and joined to the paid and total sums", () => {
+    const summary = summarizePaid([occ(1, { isPaid: true }), occ(2), occ(3, { currency: "USD", amount: 5 })]);
+    expect(paidSummaryText(summary, "tr-TR")).toEqual({ left: "₺100,00", otherLeft: "$5,00", paid: "₺100,00", due: "₺200,00 + $5,00" });
   });
 });
 

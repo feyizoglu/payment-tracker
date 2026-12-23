@@ -19,6 +19,7 @@ import {
 import { readSavedBest, writeSavedBest } from "@/lib/saved-best";
 import { drawPlaneScene } from "./draw-plane";
 import PlaneOverlay from "./PlaneOverlay";
+import { soloBox, soloCanvas } from "../SoloHud";
 
 export default function PlaneGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -143,17 +144,19 @@ export default function PlaneGame() {
     };
   }, [view.phase]);
 
+  const palette = dark ? PLANE_COLORS.dark : PLANE_COLORS.light;
   return (
     <div
-      className="relative h-[70vh] max-h-[760px] min-h-[420px] w-full select-none overflow-hidden rounded-2xl touch-none"
+      className={soloBox}
+      style={{ backgroundColor: palette.paper }}
       onPointerDown={(e) => {
         // Touch and pen report button 0 too; a right or middle click is not a flap.
         if (e.button !== 0) return;
         e.preventDefault();
         tap();
       }}>
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-      <PlaneOverlay phase={view.phase} score={view.score} best={best} newBest={newBest} guard={guard} ink={(dark ? PLANE_COLORS.dark : PLANE_COLORS.light).score} onAgain={fresh} />
+      <canvas ref={canvasRef} className={soloCanvas} />
+      <PlaneOverlay phase={view.phase} score={view.score} best={best} newBest={newBest} guard={guard} ink={palette.score} onAgain={fresh} />
     </div>
   );
 }

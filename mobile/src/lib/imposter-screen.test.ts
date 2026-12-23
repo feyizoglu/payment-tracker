@@ -67,7 +67,7 @@ vi.mock("@/components/games/game-mode-entry", () => ({
 vi.mock("@/components/games/game-screen", () => ({ GameScreen: () => null }));
 vi.mock("@/components/games/imposter-discuss", () => ({ ImposterDiscuss: () => null }));
 vi.mock("@/components/games/imposter-result", () => ({ ImposterResult: () => null }));
-vi.mock("@/components/games/imposter-setup", () => ({ ImposterSetupWizard: () => null }));
+vi.mock("@/components/games/imposter-setup", () => ({ ImposterSetupForm: () => null }));
 vi.mock("@/components/games/deal-turn", () => ({ DealTurn: () => null }));
 vi.mock("@/components/games/pass-phone", () => ({ PassPhone: () => null }));
 vi.mock("@/lib/imposter-storage", () => storage);
@@ -84,8 +84,9 @@ import { DealTurn } from "@/components/games/deal-turn";
 import { GameScreen } from "@/components/games/game-screen";
 import { ImposterDiscuss } from "@/components/games/imposter-discuss";
 import { ImposterResult } from "@/components/games/imposter-result";
-import { ImposterSetupWizard } from "@/components/games/imposter-setup";
+import { ImposterSetupForm } from "@/components/games/imposter-setup";
 import { PassPhone } from "@/components/games/pass-phone";
+import { WolfPicker } from "@/components/games/wolf/wolf-picker";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
@@ -131,7 +132,8 @@ function nextPlayer() {
 }
 
 function ballot(): Node[] {
-  return nodes(pass().props.children).filter((n) => n.type === Pressable);
+  const picker = nodes(pass().props.children).find((n) => n.type === WolfPicker);
+  return picker ? nodes(WolfPicker(picker.props as unknown as Parameters<typeof WolfPicker>[0])).filter((n) => n.type === Pressable) : [];
 }
 
 function vote(name: string) {
@@ -145,7 +147,7 @@ async function start(setup: ImposterSetup) {
   for (const effect of hooks.effects) effect();
   await Promise.resolve();
   await Promise.resolve();
-  (find(ImposterSetupWizard).props.onStart as () => void)();
+  (find(ImposterSetupForm).props.onStart as () => void)();
 }
 
 function dealAll(count: number) {
@@ -222,7 +224,7 @@ describe("ImposterScreen onEnd", () => {
     dealAll(3);
     (find(ImposterDiscuss).props.onFinish as () => void)();
     (find(ImposterResult).props.onEnd as () => void)();
-    expect(find(ImposterSetupWizard).props.value).toEqual(valid);
+    expect(find(ImposterSetupForm).props.value).toEqual(valid);
   });
 });
 
@@ -266,54 +268,21 @@ describe("ImposterScreen look", () => {
   });
 });
 
-describe("ImposterScreen wizard", () => {
-  it("offers quick start only when a valid setup was saved", async () => {
+describe("ImposterScreen setup", () => {
+  it("fills the form with the last game's setup", async () => {
     storage.getStoredSetup.mockResolvedValue(valid);
     render();
     for (const effect of hooks.effects) effect();
     await Promise.resolve();
     await Promise.resolve();
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(true);
-
-    hooks.states = [];
-    storage.getStoredSetup.mockResolvedValue({ ...valid, players: [] });
-    render();
-    for (const effect of hooks.effects) effect();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(false);
+    expect(find(ImposterSetupForm).props.value).toEqual(valid);
   });
 
-  it("keeps the step and opens on the first step again after a game", async () => {
-    storage.getStoredSetup.mockResolvedValue(valid);
-    render();
-    for (const effect of hooks.effects) effect();
-    await Promise.resolve();
-    await Promise.resolve();
-    (find(ImposterSetupWizard).props.onStep as (n: number) => void)(2);
-    expect(find(ImposterSetupWizard).props.step).toBe(2);
-    (find(ImposterSetupWizard).props.onStart as () => void)();
-    dealAll(3);
-    (find(ImposterDiscuss).props.onFinish as () => void)();
-    (find(ImposterResult).props.onEnd as () => void)();
-    expect(find(ImposterSetupWizard).props.step).toBe(0);
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(true);
-  });
-
-  it("offers quick start after the first game on a device with nothing saved", async () => {
-    storage.getStoredSetup.mockResolvedValue(DEFAULT_SETUP);
-    render();
-    for (const effect of hooks.effects) effect();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(false);
-    (find(ImposterSetupWizard).props.onChange as (next: ImposterSetup) => void)(valid);
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(false);
-    (find(ImposterSetupWizard).props.onStart as () => void)();
-    dealAll(3);
-    (find(ImposterDiscuss).props.onFinish as () => void)();
-    (find(ImposterResult).props.onEnd as () => void)();
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(true);
+  it("numbers each deal turn and leads on to the discussion only from the last one", async () => {
+    await start(valid);
+    expect(pass().props).toMatchObject({ progress: "1 / 3", nextLabel: undefined });
+    dealAll(2);
+    expect(pass().props).toMatchObject({ progress: "3 / 3", nextLabel: "imposterGoDiscuss" });
   });
 });
 
@@ -398,10 +367,9 @@ describe("ImposterScreen start", () => {
     for (const effect of hooks.effects) effect();
     await Promise.resolve();
     await Promise.resolve();
-    expect(find(ImposterSetupWizard).props.quickStart).toBe(true);
     const edited: ImposterSetup = { ...valid, players: ["Ann", "Zed", "Cem"] };
-    (find(ImposterSetupWizard).props.onChange as (next: ImposterSetup) => void)(edited);
-    (find(ImposterSetupWizard).props.onStart as () => void)();
+    (find(ImposterSetupForm).props.onChange as (next: ImposterSetup) => void)(edited);
+    (find(ImposterSetupForm).props.onStart as () => void)();
     expect(storage.setStoredSetup).toHaveBeenCalledWith(edited);
     dealAll(1);
     expect(pass().props.name).toBe("Zed");

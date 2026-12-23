@@ -81,6 +81,7 @@ import { Pressable } from "react-native";
 import PlaneScreen from "@/app/games/plane";
 import { GamesPinSetup } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { PlaneOverlay } from "@/components/games/plane/plane-overlay";
 import { PlaneWorld } from "@/components/games/plane/plane-world";
 import { PLANE_COLORS } from "@ptracker/shared/paper-plane";
@@ -216,14 +217,14 @@ describe("PlaneScreen", () => {
 
   it("sizes the world from the play area while it waits", async () => {
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 + SOLO_HUD } } });
     await settle();
     expect(view.sync.mock.lastCall![0]).toMatchObject({ phase: "ready", width: 50 });
   });
 
   it("draws the page at the world's new width on the first layout", async () => {
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 480, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 480, height: 600 + SOLO_HUD } } });
     await settle();
     expect(props(PlaneWorld)).toMatchObject({ width: 480, height: 600, worldWidth: 80 });
   });
@@ -451,7 +452,7 @@ describe("PlaneScreen", () => {
   it("draws the page and its texts in the dark palette when the phone is dark", async () => {
     env.scheme = "dark";
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 + SOLO_HUD } } });
     await settle();
     expect(overlay().ink).toBe(PLANE_COLORS.dark.score);
     expect(props(PlaneWorld).dark).toBe(true);

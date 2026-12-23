@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import { AudioButton } from "@/components/words/WordParts";
 import { useLang } from "@/lib/i18n";
 import type { VocabWord } from "@/lib/vocab";
@@ -48,29 +48,29 @@ export default function WordsReviewPage() {
   const word = state ? currentWord(state) : null;
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader active="words" />
+      <SiteHeader active="words" />
       <main className="mx-auto max-w-md space-y-4 px-4 py-6">
-        <Link href="/words" className="text-sm text-gray-500">← {t.wordsBack}</Link>
+        <Link href="/words" className="text-sm text-gray-600">← {t.wordsBack}</Link>
         {loadFailed ? (
           <p className="text-sm text-gray-700">{t.wordsLoadFailed} <button type="button" onClick={start} className="font-semibold text-emerald-700 dark:text-emerald-400">{t.wordsRetry}</button></p>
         ) : null}
         {answerFailed ? <p className="text-sm text-red-600">{t.wordsAnswerFailed}</p> : null}
         {state && state.words.length === 0 ? <p className="text-gray-700">{t.wordsNothingToReview}</p> : null}
         {state && word ? (
-          <div className="space-y-4 rounded-xl bg-surface p-6 text-center">
-            <p className="text-xs text-gray-400">{state.index + 1} / {state.words.length}</p>
+          <div className="space-y-4 rounded-[14px] border border-gray-200 bg-surface p-6 text-center">
+            <p className="text-xs text-gray-600">{state.index + 1} / {state.words.length}</p>
             <div className="flex items-center justify-center gap-2">
               <h1 className="text-3xl font-bold text-gray-900">{word.word}</h1>
               <AudioButton url={word.audio_url} />
             </div>
-            {word.ipa ? <p className="text-gray-500">{word.ipa}</p> : null}
+            {word.ipa ? <p className="text-gray-600">{word.ipa}</p> : null}
             {state.revealed ? (
               <div className="space-y-2 text-left">
                 {word.meaning_tr ? <p className="text-center text-lg text-gray-900">{word.meaning_tr}</p> : null}
                 {word.senses[0] ? (
                   <p className="text-sm text-gray-700">
                     {word.senses[0].definition}
-                    {word.senses[0].example ? <span className="block italic text-gray-500">“{word.senses[0].example}”</span> : null}
+                    {word.senses[0].example ? <span className="block italic text-gray-600">“{word.senses[0].example}”</span> : null}
                   </p>
                 ) : null}
                 <div className="flex gap-2 pt-2">
@@ -84,7 +84,7 @@ export default function WordsReviewPage() {
           </div>
         ) : null}
         {state && state.words.length > 0 && reviewDone(state) ? (
-          <div className="space-y-3 rounded-xl bg-surface p-6 text-center">
+          <div className="space-y-3 rounded-[14px] border border-gray-200 bg-surface p-6 text-center">
             <p className="text-lg font-semibold text-gray-900">
               {fillTemplate(t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
             </p>

@@ -2,9 +2,7 @@
 
 import { useLang } from "@/lib/i18n";
 import { MAX_TIMER_MINUTES, type NightMode, type WolfSetup } from "@/lib/wolf-game";
-
-const pill = (active: boolean) =>
-  `flex-1 rounded-md px-3 py-2 text-sm transition ${active ? "bg-surface font-semibold text-gray-900 shadow-sm" : "text-gray-500"}`;
+import { choice, choiceLabel, choices, screen } from "../styles";
 
 export default function WolfRulesStep({
   value,
@@ -17,16 +15,16 @@ export default function WolfRulesStep({
   const set = (patch: Partial<WolfSetup>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-5">
+    <div className={screen}>
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-gray-500">{t.wolfNight}</h3>
-        <div className="flex rounded-lg bg-gray-100 p-1">
+        <h3 className={choiceLabel}>{t.wolfNight}</h3>
+        <div className={choices}>
           {(["pass", "narrator"] as NightMode[]).map((night) => (
             <button
               key={night}
               type="button"
               aria-pressed={value.night === night}
-              className={pill(value.night === night)}
+              className={choice(value.night === night)}
               onClick={() => set({ night })}
             >
               {night === "pass" ? t.wolfNightPass : t.wolfNightNarrator}
@@ -37,11 +35,11 @@ export default function WolfRulesStep({
       </section>
 
       <label className="block space-y-2">
-        <span className="text-sm font-medium text-gray-500">{t.imposterTimer}</span>
+        <span className={choiceLabel}>{t.imposterTimer}</span>
         <select
           value={value.timerMinutes}
           onChange={(e) => set({ timerMinutes: Number(e.target.value) })}
-          className="w-full rounded-lg border border-gray-200 bg-surface px-3 py-2 text-gray-900"
+          className="h-12 w-full rounded-xl border border-gray-400 bg-surface px-3.5 text-gray-900"
         >
           {Array.from({ length: MAX_TIMER_MINUTES + 1 }, (_, m) => (
             <option key={m} value={m}>
@@ -51,7 +49,7 @@ export default function WolfRulesStep({
         </select>
       </label>
 
-      <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-surface p-4">
+      <label className="flex items-center justify-between gap-3 rounded-[14px] bg-gray-100 p-4">
         <span className="text-gray-900">{t.wolfShowRoles}</span>
         <input
           type="checkbox"

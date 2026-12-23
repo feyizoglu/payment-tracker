@@ -6,12 +6,21 @@
   --background: #ffffff;
   --foreground: #171717;
   --surface: #ffffff;
+  /* Text tones that need a lighter shade on the dark surface. */
+  --late: #b91c1c;
+  --done: #15803d;
+  --link: #1d4ed8;
+  --note: #92400e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-late: var(--late);
+  --color-done: var(--done);
+  --color-link: var(--link);
+  --color-note: var(--note);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -25,6 +34,10 @@
   --background: rgb(3 7 18);
   --foreground: rgb(243 244 246);
   --surface: rgb(17 24 39);
+  --late: rgb(248 113 113);
+  --done: rgb(74 222 128);
+  --link: rgb(96 165 250);
+  --note: rgb(251 191 36);
 
   --color-gray-50: rgb(3 7 18);
   --color-gray-100: rgb(31 41 55);

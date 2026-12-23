@@ -2,7 +2,7 @@ import { Switch, Text, View } from "react-native";
 
 import { useLang } from "@ptracker/shared/i18n";
 import { MAX_TIMER_MINUTES, type NightMode, type WolfSetup } from "@ptracker/shared/wolf-game";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { GameChoice } from "@/components/games/game-choice";
 import { SelectField } from "@/components/ui/select-field";
 
 export function WolfRulesStep({ value, onChange }: { value: WolfSetup; onChange: (next: WolfSetup) => void }) {
@@ -11,7 +11,7 @@ export function WolfRulesStep({ value, onChange }: { value: WolfSetup; onChange:
 
   return (
     <View className="gap-5">
-      <SegmentedToggle
+      <GameChoice
         label={t.wolfNight}
         value={value.night}
         options={[
@@ -32,7 +32,7 @@ export function WolfRulesStep({ value, onChange }: { value: WolfSetup; onChange:
         onChange={(m) => set({ timerMinutes: Number(m) })}
       />
 
-      <View className="flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 p-4">
+      <View className="flex-row items-center justify-between gap-3 rounded-[14px] bg-gray-100 p-4">
         <Text className="flex-1 text-base text-gray-900">{t.wolfShowRoles}</Text>
         <Switch value={value.showRoles} onValueChange={(showRoles) => set({ showRoles })} />
       </View>

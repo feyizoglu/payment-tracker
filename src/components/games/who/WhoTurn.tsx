@@ -68,7 +68,7 @@ export default function WhoTurn({
     <button
       type="button"
       onClick={() => onAnswer(result)}
-      className={`flex flex-1 justify-center rounded-2xl p-5 text-3xl font-black ${align}`}
+      className={`flex flex-1 justify-center rounded-[26px] p-6 text-[32px] font-bold ${align}`}
       style={{ backgroundColor: WHO_ANSWER_COLORS[result], color: GAME_THEME.ink }}
     >
       {label}
@@ -76,23 +76,23 @@ export default function WhoTurn({
   );
 
   return (
-    <div className="relative flex min-h-[70vh] flex-1 flex-col gap-3">
+    <div className="relative flex min-h-[420px] flex-1 flex-col gap-2.5">
       <div
         data-card
-        className="pointer-events-none absolute inset-x-2 top-1/2 z-10 -translate-y-1/2 space-y-3 rounded-2xl px-4 py-6 text-center shadow-xl"
+        className="pointer-events-none absolute inset-x-2.5 top-1/2 z-10 -translate-y-1/2 space-y-3 rounded-[26px] px-4 py-7 text-center"
         style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
       >
         <p
           role="timer"
           aria-label={`${t.whoTimeLeft} ${left}`}
-          className="font-mono text-2xl font-bold"
+          className="text-[26px] font-bold tabular-nums"
           style={{ color: GAME_THEME.muted }}
         >
           {left}
         </p>
         <p
           key={card.id}
-          className={`animate-[game-fade_150ms_ease-out] break-words font-black leading-tight ${NAME_CLASS[nameSize(card.name)]}`}
+          className={`animate-[game-fade_150ms_ease-out] break-words font-bold leading-tight ${NAME_CLASS[nameSize(card.name)]}`}
         >
           {card.name}
         </p>

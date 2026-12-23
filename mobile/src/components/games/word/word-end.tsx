@@ -21,17 +21,17 @@ export function WordEnd({
   const { t } = useLang();
   const win = winner(scores);
   return (
-    <View className="gap-6 py-6">
+    <View className="grow gap-4">
       {outOfWords ? <Text className="text-center text-sm text-gray-500">{t.wordNoWordsLeft}</Text> : null}
       <Text
-        className="text-center text-3xl font-bold"
+        className="my-auto text-center text-[38px] font-bold leading-[46px]"
         style={{ color: win === null ? GAME_THEME.text : teamColor(win) }}>
         {win === null ? t.wordDraw : t.wordWins.replace("{team}", () => teams[win].name)}
       </Text>
       <WordScores teams={teams} scores={scores} />
       <PrimaryButton label={t.wordPlayAgain} onPress={onPlayAgain} />
-      <Pressable accessibilityRole="button" onPress={onNewGame} className="py-2">
-        <Text className="text-center text-sm text-gray-500">{t.wordNewGame}</Text>
+      <Pressable accessibilityRole="button" onPress={onNewGame} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold text-gray-700">{t.wordNewGame}</Text>
       </Pressable>
     </View>
   );

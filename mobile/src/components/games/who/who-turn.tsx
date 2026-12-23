@@ -66,31 +66,31 @@ export function WhoTurn({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => onAnswer(result)}
-      className={`flex-1 items-center rounded-3xl p-5 ${justify}`}
+      className={`flex-1 items-center rounded-[26px] p-6 ${justify}`}
       style={{ backgroundColor: WHO_ANSWER_COLORS[result] }}>
-      <Text className="text-3xl font-black" style={{ color: GAME_THEME.ink }}>
+      <Text className="text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
         {label}
       </Text>
     </Pressable>
   );
 
   return (
-    <View className="flex-1 gap-3">
+    <View className="flex-1 gap-2.5">
       {half("got", t.whoGotIt, "justify-start")}
       {half("pass", t.whoPass, "justify-end")}
-      <View style={[StyleSheet.absoluteFill, { justifyContent: "center", paddingHorizontal: 8, pointerEvents: "none" }]}>
-        <View className="items-center gap-3 rounded-3xl px-4 py-6" style={{ backgroundColor: GAME_THEME.bg }}>
+      <View style={[StyleSheet.absoluteFill, { justifyContent: "center", paddingHorizontal: 10, pointerEvents: "none" }]}>
+        <View className="items-center gap-3 rounded-[26px] px-4 py-7" style={{ backgroundColor: GAME_THEME.bg }}>
           <Text
             accessibilityRole="timer"
             accessibilityLabel={`${t.whoTimeLeft} ${left}`}
-            className="text-2xl font-bold"
+            className="text-[26px] font-bold leading-8"
             style={{ color: GAME_THEME.muted, fontVariant: ["tabular-nums"] }}>
             {left}
           </Text>
           <Text
             adjustsFontSizeToFit
             numberOfLines={3}
-            className="text-center font-black"
+            className="text-center font-bold"
             style={{ color: GAME_THEME.text, fontSize: font, lineHeight: Math.round(font * 1.15) }}>
             {card.name}
           </Text>

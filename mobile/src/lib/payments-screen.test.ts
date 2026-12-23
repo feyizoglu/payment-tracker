@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
+import type { EditDraft } from "@ptracker/shared/amount-lines";
 
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
@@ -10,17 +11,21 @@ const state = vi.hoisted(() => ({
   toggleView: (_v: string) => undefined as void,
   pills: null as null | { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void },
   toast: null as null | { text: string; onUndo: () => void },
+  retry: null as null | (() => void),
   sheet: null as null | {
     target: null | { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment };
     subtitle: string;
     toggling: boolean;
+    canManage: boolean;
     onClose: () => void;
-    onMoreOptions: (o: Occurrence) => void;
+    onChanged: () => void;
+    onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
     onEditSeries: (o: Occurrence) => void;
   },
   calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void },
   list: null as null | {
     occurrences: Occurrence[];
+    busyKeys: string[];
     onTogglePaid: (o: Occurrence) => Promise<void>;
     onOpen: (o: Occurrence) => void;
   },
@@ -35,7 +40,10 @@ vi.mock("react-native", async () => {
   const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
   return {
     ActivityIndicator: () => null,
-    Pressable: pass,
+    Pressable: ({ children, onPress }: { children?: unknown; onPress?: () => void }) => {
+      state.retry = onPress ?? null;
+      return h(Fragment, null, children as never);
+    },
     RefreshControl: () => null,
     ScrollView: pass,
     Text: ({ children }: { children?: unknown }) => {
@@ -116,6 +124,7 @@ vi.mock("@/components/payments-calendar", () => ({
 }));
 
 import Payments from "@/app/(app)/index";
+import { savingKey } from "@/lib/occurrences";
 import { refreshWidget } from "@/lib/widget-refresh";
 
 interface Root {
@@ -325,6 +334,45 @@ describe("Payments mark paid", () => {
     expect(patch).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a payment busy until its own change is stored, and holds the rest of its plan", async () => {
+    const other = { ...loan, id: "p-2" };
+    get.mockImplementation(async (url: string) => (url === "/api/payments?filter=all" ? [loan, other] : []));
+    const finish: Record<string, (v: unknown) => void> = {};
+    const patch = vi.fn((url: string) => new Promise((r) => (finish[url] = r)));
+    Object.assign(state.auth.api, { patch });
+    await render();
+    const second = () => list().occurrences.find((o) => o.sourceId === "p-2")!;
+    let changes: Promise<void>[] = [];
+    await act(async () => {
+      changes = [list().onTogglePaid(march()), list().onTogglePaid(second())];
+    });
+    await act(async () => {
+      finish["/api/payments/p-1"]({ ...loan, paid_installments: 3 });
+      await changes[0];
+    });
+    expect(list().busyKeys).toEqual([savingKey(second())]);
+    await act(async () => header().onNext());
+    await act(async () => list().onTogglePaid(second()));
+    expect(patch).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      finish["/api/payments/p-2"]({ ...other, paid_installments: 3 });
+      await changes[1];
+    });
+    expect(list().busyKeys).toEqual([]);
+    get.mockImplementation(async (url: string) => (url === "/api/payments?filter=all" ? [loan] : []));
+  });
+
+  it("takes the undo away once the lists are loaded again", async () => {
+    Object.assign(state.auth.api, { patch: vi.fn(async () => ({ ...loan, paid_installments: 3 })) });
+    await render();
+    await act(async () => list().onTogglePaid(march()));
+    expect(state.toast?.text).toBe("Loan paid");
+    state.toast = null;
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(state.toast).toBeNull();
+  });
+
   it("refetches and drops the tick when the request fails", async () => {
     const patch = vi.fn(async () => {
       throw new Error("offline");
@@ -339,6 +387,72 @@ describe("Payments mark paid", () => {
 
     expect(paymentFetches()).toBe(2);
     expect(march().isPaid).toBe(false);
+  });
+
+  it("takes the failure message away when the next tick goes through", async () => {
+    const patch = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...loan, paid_installments: 3 });
+    Object.assign(state.auth.api, { patch });
+    await render();
+    await act(async () => list().onTogglePaid(march()));
+    await flush();
+    expect(state.texts).toContain("offline");
+    await act(async () => list().onTogglePaid(march()));
+    state.texts = [];
+    await render();
+    expect(march().isPaid).toBe(true);
+    expect(state.texts).not.toContain("offline");
+  });
+
+  it("does not let an older load take a stored tick back", async () => {
+    Object.assign(state.auth.api, { patch: vi.fn(async () => ({ ...loan, paid_installments: 3 })) });
+    await render();
+    let answer: (v: Payment[]) => void = () => undefined;
+    get.mockImplementationOnce(() => new Promise((r) => (answer = r as typeof answer)));
+    await act(async () => {
+      state.sheet!.onChanged();
+    });
+    await act(async () => list().onTogglePaid(march()));
+    expect(march().isPaid).toBe(true);
+    get.mockImplementationOnce(async () => [{ ...loan, paid_installments: 3 }]);
+    await act(async () => answer([loan]));
+    await flush();
+    expect(march().isPaid).toBe(true);
+    expect(paymentFetches()).toBe(3);
+  });
+
+  it("keeps the newer load's lists when an older load answers late", async () => {
+    await render();
+    get.mockClear();
+    let answer: (v: Payment[]) => void = () => undefined;
+    get.mockImplementationOnce(() => new Promise((r) => (answer = r as typeof answer)));
+    await act(async () => {
+      state.sheet!.onChanged();
+    });
+    get.mockImplementationOnce(async () => [{ ...loan, paid_installments: 3 }]);
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(march().isPaid).toBe(true);
+    await act(async () => answer([loan]));
+    await flush();
+    expect(march().isPaid).toBe(true);
+    expect(paymentFetches()).toBe(2);
+  });
+
+  it("takes the failure message away when the banner's retry loads again", async () => {
+    const patch = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    Object.assign(state.auth.api, { patch });
+    await render();
+    await act(async () => {
+      await list().onTogglePaid(march());
+    });
+    await flush();
+    expect(state.texts).toContain("offline");
+    state.texts = [];
+    await act(async () => state.retry!());
+    await flush();
+    expect(state.texts).not.toContain("offline");
   });
 
   it("keeps the failure message on screen after the reload succeeds", async () => {
@@ -602,6 +716,53 @@ describe("Payments team filter and detail sheet", () => {
     expect(state.sheet!.target).toBeNull();
   });
 
+  it("lets a team member manage their own payment but not a teammate's", async () => {
+    const theirs: Payment = { ...base, id: "p-3", name: "Theirs", user_id: "u2", team_id: "t-1" };
+    const shared = {
+      ...team,
+      members: [
+        { team_id: "t-1", user_id: "u1", role: "member" as const, joined_at: "" },
+        { team_id: "t-1", user_id: "u2", role: "owner" as const, joined_at: "" },
+      ],
+    };
+    const replies: Record<string, unknown[]> = { "/api/payments?filter=all": [mine, theirs], "/api/teams": [shared] };
+    Object.assign(state.auth.api, { get: async (url: string) => replies[url] ?? [] });
+    await render();
+    await act(async () => state.list!.onOpen(state.list!.occurrences.find((o) => o.name === "Theirs")!));
+    expect(state.sheet!.target?.payment?.id).toBe("p-3");
+    expect(state.sheet!.canManage).toBe(false);
+    await act(async () => state.list!.onOpen(state.list!.occurrences.find((o) => o.name === "Mine")!));
+    expect(state.sheet!.target?.payment?.id).toBe("p-1");
+    expect(state.sheet!.canManage).toBe(true);
+  });
+
+  it("keeps the teams it knows when they do not load again", async () => {
+    await render();
+    expect(state.pills!.options.map((o) => o.label)).toContain(team.name);
+    const get = state.auth.api.get;
+    Object.assign(state.auth.api, {
+      get: async (url?: string) => {
+        if (url === "/api/teams") throw new Error("offline");
+        return (get as (url?: string) => Promise<unknown[]>)(url);
+      },
+    });
+    state.pills = null;
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(state.pills!.options.map((o) => o.label)).toContain(team.name);
+  });
+
+  it("adds a payment to the team the list is filtered by", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    await act(async () => state.pills!.onChange(team.id));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { team: team.id, teamName: team.name } });
+    await act(async () => state.pills!.onChange("personal"));
+    header().onAdd();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: {} });
+  });
+
   it("sends the sheet's edits to the occurrence and series screens", async () => {
     const { router } = await import("expo-router");
     await render();
@@ -610,6 +771,19 @@ describe("Payments team filter and detail sheet", () => {
     expect(router.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/occurrence-edit" }));
     state.sheet!.onEditSeries(line);
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment/[id]", params: { id: "p-1" } });
+  });
+
+  it("takes what was typed in the sheet to the occurrence screen", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    const line = state.list!.occurrences.find((o) => o.name === "Mine")!;
+    state.sheet!.onMoreOptions(line, { date: "2026-12-12", amount: "90" });
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pathname: "/occurrence-edit",
+        params: expect.objectContaining({ date: "2026-12-12", amount: "90" }),
+      })
+    );
   });
 });
 

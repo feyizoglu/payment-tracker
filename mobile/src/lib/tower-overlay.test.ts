@@ -10,6 +10,7 @@ vi.mock("@/components/ui/primary-button", () => ({ PrimaryButton: () => null }))
 
 import { Pressable, Text, View } from "react-native";
 import { TowerOverlay } from "@/components/games/tower/tower-overlay";
+import { SoloHud } from "@/components/games/solo-hud";
 import { PrimaryButton } from "@/components/ui/primary-button";
 
 type Props = Record<string, unknown> & { children?: unknown };
@@ -32,17 +33,18 @@ const texts = (all: Node[]) => all.filter((n) => n.type === Text);
 const words = (all: Node[]) => texts(all).map((n) => String(n.props.children));
 
 describe("TowerOverlay", () => {
-  it("shows only the score in the page's ink while playing, without catching taps", () => {
-    const all = render({ phase: "playing" });
-    expect(all[0].type).toBe(View);
+  it("shows the score and the best in the page's ink while playing, without catching taps", () => {
+    const hud = render({ phase: "playing" }).find((n) => n.type === SoloHud)!;
+    expect(hud.props).toEqual({ main: "7", side: "Best: 4", ink: INK });
+    const all = nodes(SoloHud(hud.props as unknown as Parameters<typeof SoloHud>[0]));
     expect(all[0].props.pointerEvents).toBe("none");
-    expect(words(all)).toEqual(["7"]);
+    expect(words(all)).toEqual(["7", "Best: 4"]);
     expect(texts(all).every((n) => (n.props.style as { color: string }).color === INK)).toBe(true);
   });
 
-  it("shows Perfect! under the score right after a perfect drop", () => {
+  it("shows Perfect! right after a perfect drop", () => {
     const all = render({ phase: "playing", perfect: true });
-    expect(words(all)).toEqual(["7", "Perfect!"]);
+    expect(words(all)).toEqual(["Perfect!"]);
     expect(texts(all).every((n) => (n.props.style as { color: string }).color === INK)).toBe(true);
   });
 

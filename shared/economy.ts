@@ -1,3 +1,4 @@
+import { canManage } from "./teams";
 import { parseAmount } from "./money";
 import type { Asset, Currency, ExchangeRates, FiatCurrency, GoldType, Team } from "./types";
 
@@ -92,12 +93,7 @@ export function assetTotalIn(
 // Editable by the asset's owner, or by an owner of the team it belongs to. The API
 // enforces the same rule; this only decides whether to show the controls.
 export function canManageAsset(asset: Asset, userId: string | undefined, teams: Team[]): boolean {
-  if (!userId) return false;
-  if (asset.user_id === userId) return true;
-  if (!asset.team_id) return false;
-
-  const team = teams.find((candidate) => candidate.id === asset.team_id);
-  return team?.members?.some((member) => member.user_id === userId && member.role === "owner") ?? false;
+  return canManage(asset, userId, teams);
 }
 
 const PALETTE = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#10B981", "#EC4899", "#F97316", "#14B8A6"];
@@ -107,6 +103,11 @@ export function hashColor(id: string): string {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (Math.imul(31, hash) + id.charCodeAt(i)) | 0;
   return PALETTE[Math.abs(hash) % PALETTE.length];
+}
+
+// Whether every typed price can be read. A blank one keeps the rate it had.
+export function goldPricesValid(tryPrices: Partial<Record<GoldType, string>>): boolean {
+  return Object.values(tryPrices).every((raw) => !raw?.trim() || parseAmount(raw) > 0);
 }
 
 // Manual gold entry: the user types today's prices in Turkish lira, which become

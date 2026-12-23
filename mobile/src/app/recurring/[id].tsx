@@ -26,7 +26,7 @@ const currencyOptions: SelectOption[] = ALLOWED_CURRENCIES.map((c) => ({
 export default function EditRecurringScreen() {
   const { t } = useLang();
   const { api } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, period } = useLocalSearchParams<{ id: string; period?: string }>();
 
   const [recurring, setRecurring] = useState<RecurringPayment | null>(null);
   const [form, setForm] = useState<RecurringSeriesState | null>(null);
@@ -43,7 +43,7 @@ export default function EditRecurringScreen() {
         if (cancelled) return;
         const found = (list ?? []).find((r) => r.id === id) ?? null;
         setRecurring(found);
-        setForm(found ? recurringSeriesState(found) : null);
+        setForm(found ? recurringSeriesState(found, period) : null);
         if (!found) setError(t.loadFailed);
       })
       .catch((e) => {
@@ -55,7 +55,7 @@ export default function EditRecurringScreen() {
     return () => {
       cancelled = true;
     };
-  }, [api, id, t.loadFailed]);
+  }, [api, id, period, t.loadFailed]);
 
   function set<K extends keyof RecurringSeriesState>(field: K, value: RecurringSeriesState[K]) {
     setForm((prev) => (prev ? { ...prev, [field]: value } : prev));
@@ -78,7 +78,7 @@ export default function EditRecurringScreen() {
     setBusy(true);
     setError(null);
     try {
-      await api.patch(`/api/recurring/${recurring.id}`, recurringSeriesToBody(form));
+      await api.patch(`/api/recurring/${recurring.id}`, recurringSeriesToBody(form, recurring));
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : t.loadFailed);

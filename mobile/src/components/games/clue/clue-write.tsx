@@ -35,10 +35,10 @@ export function ClueWrite({
   return (
     <PassPhone name={giver} revealed={revealed} revealLabel={t.clueShowWord} onReveal={onReveal}>
       <View className="gap-1">
-        <Text className="text-center text-sm font-semibold" style={[ink, { opacity: 0.8 }]}>
+        <Text className="text-center text-[15px]" style={ink}>
           {t.clueTheWord}
         </Text>
-        <Text className="text-center text-4xl font-black" style={ink}>
+        <Text className="text-center text-[44px] font-bold leading-[52px]" style={ink}>
           {word}
         </Text>
       </View>
@@ -60,10 +60,10 @@ export function ClueWrite({
           importantForAutofill="no"
           returnKeyType="done"
           maxLength={CLUE_MAX_LENGTH}
-          className="rounded-lg px-3 py-3 text-xl font-semibold"
-          style={{ color: GAME_THEME.ink, backgroundColor: "rgba(255, 255, 255, 0.7)" }}
+          className="h-14 rounded-[14px] px-4 py-0 text-xl font-semibold"
+          style={{ color: GAME_THEME.ink, backgroundColor: "#FFFFFF" }}
         />
-        <Text className="text-xs" style={[ink, { opacity: 0.8 }]}>
+        <Text className="text-sm" style={ink}>
           {t.clueClueHint}
         </Text>
         {said ? (
@@ -72,7 +72,9 @@ export function ClueWrite({
           </Text>
         ) : null}
       </View>
-      <GameButton label={t.clueDone} onPress={submit} disabled={error !== null} />
+      <View className="mt-auto">
+        <GameButton label={t.clueDone} onPress={submit} disabled={error !== null} />
+      </View>
     </PassPhone>
   );
 }

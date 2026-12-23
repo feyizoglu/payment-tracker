@@ -22,6 +22,7 @@ import {
 } from "@ptracker/shared/bill-hunt";
 import { GamesPinSetup, useEnterGameModeOnce } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { HuntOverlay } from "@/components/games/bills/hunt-overlay";
 import { HuntWorld, useHuntView } from "@/components/games/bills/hunt-world";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -143,12 +144,15 @@ export default function BillsScreen() {
 
   if (!pinReady) return <GamesPinSetup title={t.huntTitle} />;
 
+  const palette = dark ? HUNT_COLORS.dark : HUNT_COLORS.light;
   return (
-    <GameScreen title={t.huntTitle} tone="game" scroll={false} nav={!playing} confirmBack={playing}>
+    <GameScreen title={t.huntTitle} tone="game" scroll={false} bleed nav={!playing} confirmBack={playing}>
       <View
-        className="flex-1 overflow-hidden rounded-2xl"
+        className="flex-1 overflow-hidden"
+        style={{ backgroundColor: palette.bg, paddingTop: SOLO_HUD }}
         onLayout={(e) => {
-          const { width, height } = e.nativeEvent.layout;
+          const width = e.nativeEvent.layout.width;
+          const height = e.nativeEvent.layout.height - SOLO_HUD;
           pull.current.scale = huntViewport(width, height).scale;
           setSize({ w: width, h: height });
         }}
@@ -167,7 +171,7 @@ export default function BillsScreen() {
           best={best}
           newBest={newBest}
           guard={guard}
-          ink={(dark ? HUNT_COLORS.dark : HUNT_COLORS.light).ink}
+          ink={palette.ink}
           onStart={() => publish(huntStart(live.current))}
           onSpeedUp={() => publish(huntSpeedUp(live.current))}
           onCallBack={() => publish(huntCallBack(live.current, Math.random))}

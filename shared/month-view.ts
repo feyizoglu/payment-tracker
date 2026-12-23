@@ -1,3 +1,4 @@
+import { formatMoney, formatMoneyTotals } from "./money";
 import { startOfDay, sumByCurrency, type CurrencyTotals } from "./reports";
 import type { Occurrence } from "./types";
 
@@ -5,6 +6,7 @@ import type { Occurrence } from "./types";
 // groups and the "3 days overdue" labels. Shared by the web dashboard and the mobile app.
 
 const DAY_MS = 86_400_000;
+// "This week" is the next five days on purpose, not the rest of the calendar week.
 const WEEK_DAYS = 5;
 
 // `filter` is "all", "personal", or a team id, like filterAssets.
@@ -60,12 +62,17 @@ export function groupByUrgency(
   return { groups: groups.filter((g) => g.items.length > 0), paid };
 }
 
+// A payment made in several currencies has one occurrence for each, and is still one payment.
+export function countPayments(occurrences: Occurrence[]): number {
+  return new Set(occurrences.map((o) => `${o.kind}-${o.sourceId}-${o.installmentIndex ?? o.period}`)).size;
+}
+
 export interface PaidSummary {
   currency: string; // the headline currency: lira when there is any, else the first one found
   left: number;
   paid: number;
   due: number;
-  ratio: number; // paid share of `due`, 0 to 1
+  ratio: number; // paid share, 0 to 1: of `due` in one currency, of the payments with an amount in several
   // The other currencies, never converted.
   otherLeft: CurrencyTotals;
   otherPaid: CurrencyTotals;
@@ -81,15 +88,29 @@ export function summarizePaid(occurrences: Occurrence[]): PaidSummary {
   const { [currency]: mainLeft = 0, ...otherLeft } = left;
   const { [currency]: mainDue = 0, ...otherDue } = due;
   const { [currency]: mainPaid = 0, ...otherPaid } = paid;
+  const known = occurrences.filter((o) => o.amount != null);
+  const byCount = Object.keys(due).length > 1;
   return {
     currency,
     left: mainLeft,
     paid: mainPaid,
     due: mainDue,
-    ratio: mainDue ? mainPaid / mainDue : 0,
+    ratio: byCount ? countPayments(known.filter((o) => o.isPaid)) / countPayments(known) : mainDue ? mainPaid / mainDue : 0,
     otherLeft,
     otherPaid,
     otherDue,
     missing: occurrences.filter((o) => o.amount == null).length,
+  };
+}
+
+// The headline as text. `otherLeft` stands apart because it is set smaller than `left`.
+export function paidSummaryText(summary: PaidSummary, locale: string) {
+  const withOther = (amount: number, others: CurrencyTotals) =>
+    [formatMoney(amount, summary.currency, locale), formatMoneyTotals(others, locale)].filter(Boolean).join(" + ");
+  return {
+    left: formatMoney(summary.left, summary.currency, locale),
+    otherLeft: formatMoneyTotals(summary.otherLeft, locale),
+    paid: withOther(summary.paid, summary.otherPaid),
+    due: withOther(summary.due, summary.otherDue),
   };
 }

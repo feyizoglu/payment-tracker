@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, Loader2, LogOut } from "lucide-react";
-import EventsHeader from "@/components/events/EventsHeader";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import SiteHeader from "@/components/SiteHeader";
 import PinSetup from "@/components/lock/PinSetup";
+import { button, toolSize } from "@/components/ui/styles";
 import { useLang } from "@/lib/i18n";
 import { prepareGamesOffline } from "@/lib/games-offline";
 import {
@@ -32,7 +33,17 @@ const noSubscribe = () => () => {};
 
 // Plain <a> for the back link on purpose: offline, a full page load is answered by the
 // service worker, a client-side navigation is not.
-export default function GamesShell({ title, backHref, children }: { title?: string; backHref?: string; children: ReactNode }) {
+export default function GamesShell({
+  title,
+  backHref,
+  wide = false,
+  children,
+}: {
+  title?: string;
+  backHref?: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useLang();
   const router = useRouter();
   const { status } = useSession();
@@ -89,35 +100,37 @@ export default function GamesShell({ title, backHref, children }: { title?: stri
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <EventsHeader active="games" />
+      <SiteHeader active="games" />
       {access !== "allow" ? (
         <div className="flex justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
         </div>
       ) : (
-        <main className="max-w-2xl mx-auto px-4 py-6">
+        <main className={`mx-auto px-4 py-5 ${wide ? "max-w-[1120px] sm:px-6 lg:py-7" : "max-w-2xl"}`}>
           {lock === null ? null : !pinReady ? (
             <div className="mx-auto max-w-sm space-y-4 py-6">
               <div className="space-y-1 text-center">
-                <h1 className="text-xl font-bold text-gray-900">{t.pinSetTitle}</h1>
-                <p className="text-sm text-gray-500">{t.pinSetDesc}</p>
+                <h1 className="text-2xl font-semibold text-gray-900">{t.pinSetTitle}</h1>
+                <p className="text-base text-gray-600">{t.pinSetDesc}</p>
               </div>
               <PinSetup onDone={async (pin) => writeLock(enterGameMode(await setPin(lock, pin, randomSalt(), sha256Hex)))} />
             </div>
           ) : (
             <>
-              <div className="mb-4 flex items-center gap-2">
+              <div className={`flex items-center gap-1 ${wide ? "mb-5" : "mb-3"}`}>
                 {title && backHref && (
-                  <a href={backHref} className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100" aria-label={t.back}>
-                    <ArrowLeft className="w-5 h-5" />
+                  <a
+                    href={backHref}
+                    aria-label={t.back}
+                    className="-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-700 transition hover:bg-gray-100"
+                  >
+                    <ChevronLeft className="h-6 w-6" />
                   </a>
                 )}
-                {title && <h1 className="flex-1 font-bold text-gray-900">{title}</h1>}
-                <a
-                  href="/dashboard"
-                  className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-gray-500 hover:bg-gray-100"
-                >
-                  <LogOut className="w-4 h-4" />
+                {title && (
+                  <h1 className={`min-w-0 flex-1 font-semibold text-gray-900 ${wide ? "text-2xl" : "text-lg"}`}>{title}</h1>
+                )}
+                <a href="/dashboard" className={`${button.outline} ${toolSize} ml-auto shrink-0`}>
                   {t.gameModeExit}
                 </a>
               </div>

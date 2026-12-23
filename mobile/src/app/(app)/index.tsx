@@ -1,3 +1,4 @@
+import type { EditDraft } from "@ptracker/shared/amount-lines";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -9,9 +10,10 @@ import { useAuth } from "@/lib/auth-context";
 import { shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
-import { occurrenceKey } from "@/lib/occurrences";
+import { savingKey } from "@/lib/occurrences";
 import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
 import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
+import { canManage } from "@ptracker/shared/teams";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { buildPeople } from "@/lib/people";
 import { refreshWidget } from "@/lib/widget-refresh";
@@ -35,6 +37,7 @@ export default function Payments() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tickError, setTickError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const now = new Date();
@@ -42,8 +45,11 @@ export default function Payments() {
   const { year, month } = cursor; // month is 0-indexed
   const [view, setView] = useState<PaymentsView>("list");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const inFlight = useRef(new Set<string>());
+  // An answer from before another load or a stored tick is out of date.
+  const loadId = useRef(0);
+  const storedTicks = useRef(0);
   const [filter, setFilter] = useState("all");
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [toast, setToast] = useState<{ text: string; key: string; undo: MarkPaidPlan } | null>(null);
@@ -60,39 +66,60 @@ export default function Payments() {
   }, [monthParam, tap]);
 
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     setError(null);
     try {
-      const [p, r, tm] = await Promise.all([
-        api.get<Payment[]>("/api/payments?filter=all"),
-        api.get<RecurringPayment[]>("/api/recurring?filter=all"),
-        // Only tints the rows; a failure here must not hide the payments.
-        api.get<Team[]>("/api/teams").catch(() => [] as Team[]),
-      ]);
+      let lists: [Payment[], RecurringPayment[], Team[] | null];
+      let ticksBefore: number;
+      do {
+        ticksBefore = storedTicks.current;
+        lists = await Promise.all([
+          api.get<Payment[]>("/api/payments?filter=all"),
+          api.get<RecurringPayment[]>("/api/recurring?filter=all"),
+          // A failure here keeps the known teams and must not hide the payments.
+          api.get<Team[]>("/api/teams").catch(() => null),
+        ]);
+        if (id !== loadId.current) return;
+      } while (ticksBefore !== storedTicks.current);
+      const [p, r, tm] = lists;
       setPayments(p);
       setRecurrings(r);
-      setTeams(tm);
+      if (tm) setTeams(tm);
       refreshWidget();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t.loadFailed);
+      if (id === loadId.current) setError(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setReady(true);
     }
   }, [api]);
+
+  const showToast = useCallback((next: typeof toast) => {
+    clearTimeout(toastTimer.current);
+    setToast(next);
+    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  // An undo holds the counts from before; after any other change it would put back too much.
+  const reload = useCallback(() => {
+    showToast(null);
+    setTickError(null);
+    return load();
+  }, [load, showToast]);
 
   // Reloads on mount and every time a form modal closes and this tab regains focus,
   // which is how edits made in those modals show up here. Mark-paid edits the lists
   // in place instead (see onTogglePaid).
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      void reload();
+    }, [reload])
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await reload();
     setRefreshing(false);
-  }, [load]);
+  }, [reload]);
 
   const people = useMemo(() => buildPeople(teams, user), [teams, user]);
 
@@ -118,33 +145,28 @@ export default function Payments() {
     if (edit.recurrings) setRecurrings(edit.recurrings);
   }, []);
 
-  const showToast = useCallback((next: typeof toast) => {
-    clearTimeout(toastTimer.current);
-    setToast(next);
-    if (next) toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
-  }, []);
-
   // Resolves to whether the server took the change.
   const runPlan = useCallback(
     async (key: string, plan: MarkPaidPlan) => {
       inFlight.current.add(key);
-      setBusyKey(key);
+      setBusyKeys([...inFlight.current]);
+      setTickError(null);
       applyEdit(plan.optimistic);
       try {
         const req = plan.request;
         const reply = req.method === "PATCH" ? await api.patch(req.url, req.body) : await api.put(req.url, req.body);
+        storedTicks.current++;
         applyEdit(plan.confirmed(reply));
         refreshWidget();
         return true;
       } catch (e) {
         applyEdit(plan.rollback);
-        // load() clears the error first, so report the failure after it.
+        setTickError(e instanceof Error ? e.message : t.updateFailed);
         await load();
-        setError(e instanceof Error ? e.message : t.updateFailed);
         return false;
       } finally {
         inFlight.current.delete(key);
-        setBusyKey(null);
+        setBusyKeys([...inFlight.current]);
       }
     },
     [api, load, applyEdit, t.updateFailed]
@@ -152,7 +174,7 @@ export default function Payments() {
 
   const onTogglePaid = useCallback(
     async (o: Occurrence) => {
-      const key = occurrenceKey(o);
+      const key = savingKey(o);
       if (inFlight.current.has(key)) return;
       const undo = planUndoPaid(o, payments);
       showToast(null);
@@ -181,8 +203,8 @@ export default function Payments() {
   );
   const closeSheet = useCallback(() => setSheet(null), []);
 
-  const onMoreOptions = useCallback((o: Occurrence) => {
-    router.push(occurrenceEditRoute(o, toIsoDate(o.dueDate)));
+  const onMoreOptions = useCallback((o: Occurrence, draft?: EditDraft) => {
+    router.push(occurrenceEditRoute(o, toIsoDate(o.dueDate), draft));
   }, []);
 
   const onEditSeries = useCallback((o: Occurrence) => {
@@ -197,11 +219,13 @@ export default function Payments() {
     return owner ? `${place}, ${owner}` : place;
   }, [sheet, teams, people, user?.id, t.personal, t.you]);
 
-  // A new payment defaults to the day the calendar shows as chosen, tapped or not.
+  // A new payment defaults to the day the calendar shows as chosen, tapped or not, and to the
+  // team the list is filtered by.
   const onAdd = useCallback(() => {
     const day = view === "calendar" ? shownCalendarDay(selectedDay, year, month, new Date()) : selectedDay;
-    router.push({ pathname: "/payment-form", params: day ? { date: toIsoDate(day) } : {} });
-  }, [selectedDay, view, year, month]);
+    const team = teams.find((candidate) => candidate.id === activeFilter);
+    router.push({ pathname: "/payment-form", params: { ...(day ? { date: toIsoDate(day) } : {}), ...(team ? { team: team.id, teamName: team.name } : {}) } });
+  }, [selectedDay, view, year, month, activeFilter, teams]);
 
   if (!ready) {
     return (
@@ -226,7 +250,7 @@ export default function Payments() {
         className="flex-1 bg-gray-50"
         contentContainerClassName="gap-4 p-4 pb-24"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={load} /> : null}
+        {tickError || error ? <ErrorBanner message={(tickError ?? error)!} retryLabel={t.tryAgain} onRetry={reload} /> : null}
         <PaidSummary label={t.remaining} summary={summarizePaid(occurrences)} />
         <View className="flex-row items-center gap-3">
           <View className="flex-1">
@@ -251,7 +275,8 @@ export default function Payments() {
             occurrences={occurrences}
             people={people}
             meId={user?.id}
-            busyKey={busyKey}
+            busyKeys={busyKeys}
+            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -264,7 +289,8 @@ export default function Payments() {
             meId={user?.id}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
-            busyKey={busyKey}
+            busyKeys={busyKeys}
+            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -274,10 +300,11 @@ export default function Payments() {
       <PaymentSheet
         target={sheet}
         subtitle={sheetSubtitle}
-        toggling={busyKey !== null}
+        toggling={busyKeys.length > 0}
+        canManage={sheet !== null && canManage(sheet.occurrence, user?.id, teams)}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}
-        onChanged={load}
+        onChanged={reload}
         onEditSeries={onEditSeries}
         onMoreOptions={onMoreOptions}
       />

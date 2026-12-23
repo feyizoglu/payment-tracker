@@ -10,7 +10,7 @@ import type { EventDetail, EventExpense } from "@/types";
 import { useLang } from "@/lib/i18n";
 import { responseErrorText } from "@/lib/api-error";
 import { formatMinor, participantLabel } from "@/lib/split";
-import EventsHeader from "@/components/events/EventsHeader";
+import SiteHeader from "@/components/SiteHeader";
 import Participants from "@/components/events/Participants";
 import ExpenseForm from "@/components/events/ExpenseForm";
 import SettleUp from "@/components/events/SettleUp";
@@ -119,10 +119,10 @@ export default function EventPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <EventsHeader />
+      <SiteHeader active="events" />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <Link href="/events" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800">
+      <main className="max-w-[1120px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <Link href="/events" className="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-800">
           <ArrowLeft className="w-4 h-4" />
           {t.events}
         </Link>
@@ -132,7 +132,7 @@ export default function EventPage() {
             <div className="w-6 h-6 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : loaded.kind === "notFound" ? (
-          <p className="text-sm text-gray-500">{t.eventNotFound}</p>
+          <p className="text-sm text-gray-600">{t.eventNotFound}</p>
         ) : loaded.kind === "error" || !detail ? (
           <div className="flex items-center gap-3">
             <p className="text-sm text-red-600 dark:text-red-400">{t.loadFailed}</p>
@@ -142,18 +142,18 @@ export default function EventPage() {
           </div>
         ) : (
           <>
-            <div className="bg-surface rounded-2xl border border-gray-100 p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="bg-surface rounded-[14px] border border-gray-200 p-5 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-xl font-bold text-gray-900 truncate">{detail.name}</h1>
                   {!isOpen && (
-                    <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+                    <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
                       {t.closed}
                     </span>
                   )}
                 </div>
                 {detail.event_date && (
-                  <p className="text-sm text-gray-400 mt-0.5">
+                  <p className="text-sm text-gray-600 mt-0.5">
                     {parseISO(detail.event_date).toLocaleDateString(t.numberLocale)}
                   </p>
                 )}
@@ -181,7 +181,7 @@ export default function EventPage() {
 
             <Participants event={detail} myId={myId} editable={isOpen} onChanged={load} />
 
-            <section className="bg-surface rounded-2xl border border-gray-100 p-5">
+            <section className="bg-surface rounded-[14px] border border-gray-200 p-5">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold text-gray-900">{t.expenses}</h2>
                 {isOpen && editing === null && (
@@ -211,14 +211,14 @@ export default function EventPage() {
               )}
 
               {detail.expenses.length === 0 ? (
-                <p className="text-sm text-gray-400">—</p>
+                <p className="text-sm text-gray-600">—</p>
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {detail.expenses.map((expense) => (
                     <li key={expense.id} className="flex items-center gap-3 py-2.5">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900 truncate">{expense.description}</p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-600">
                           {t.paidBy}: {nameOf(expense.paid_by)} · {parseISO(expense.spent_on).toLocaleDateString(t.numberLocale)}
                         </p>
                       </div>
@@ -229,14 +229,14 @@ export default function EventPage() {
                         <div className="flex gap-1">
                           <button
                             onClick={() => setEditing(expense)}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50 transition"
+                            className="p-1.5 rounded-lg text-gray-600 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50 transition"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => deleteExpense(expense)}
                             aria-label={t.delete}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 transition"
+                            className="p-1.5 rounded-lg text-gray-600 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 transition"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -248,7 +248,7 @@ export default function EventPage() {
               )}
             </section>
 
-            <section className="bg-surface rounded-2xl border border-gray-100 p-5">
+            <section className="bg-surface rounded-[14px] border border-gray-200 p-5">
               <SettleUp event={detail} isOpen={isOpen} onChanged={load} />
             </section>
           </>

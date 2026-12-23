@@ -51,7 +51,7 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children?: unknown }) =>
     createElement(host.Host as never, { __type: "a", href, ...rest }, children as never),
 }));
-vi.mock("@/components/events/EventsHeader", () => ({ default: () => null }));
+vi.mock("@/components/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/lib/words-client", () => client);
 
 import { LanguageProvider, translationsFor } from "@/lib/i18n";

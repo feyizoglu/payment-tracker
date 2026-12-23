@@ -82,6 +82,7 @@ import { Pressable } from "react-native";
 import TowerScreen from "@/app/games/tower";
 import { GamesPinSetup } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
+import { SOLO_HUD } from "@/components/games/solo-hud";
 import { TowerOverlay } from "@/components/games/tower/tower-overlay";
 import { TowerWorld } from "@/components/games/tower/tower-world";
 import { TOWER_COLORS } from "@ptracker/shared/book-tower";
@@ -218,7 +219,7 @@ describe("TowerScreen", () => {
 
   it("draws the desk in the play area once it is laid out", async () => {
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 + SOLO_HUD } } });
     await settle();
     expect(props(TowerWorld)).toMatchObject({ width: 300, height: 600, sliding: false });
     expect(props(TowerWorld).stack).toHaveLength(1);
@@ -226,7 +227,7 @@ describe("TowerScreen", () => {
 
   it("drops a book on a tap, and shows Perfect! after a perfect drop", async () => {
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 + SOLO_HUD } } });
     await settle();
     await tap();
     expect(props(TowerWorld).sliding).toBe(true);
@@ -462,7 +463,7 @@ describe("TowerScreen", () => {
   it("draws the page and its texts in the dark palette when the phone is dark", async () => {
     env.scheme = "dark";
     await settle();
-    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } });
+    props(Pressable).onLayout({ nativeEvent: { layout: { width: 300, height: 600 + SOLO_HUD } } });
     await settle();
     expect(overlay().ink).toBe(TOWER_COLORS.dark.score);
     expect(props(TowerWorld).dark).toBe(true);

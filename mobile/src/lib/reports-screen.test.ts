@@ -144,11 +144,11 @@ describe("Reports month groups", () => {
     expect(state.texts).toEqual(["March 2026", "₺1,250.50 + $10.00", "April 2026", "₺1,250.50"]);
   });
 
-  it("hands the range's summary to PaidSummary with the missing count on", async () => {
+  it("hands the range's summary to PaidSummary", async () => {
     await render();
     await act(async () => state.pills!.onChange("quarter"));
     const expected: Summary = { currency: "TRY", left: 2501, paid: 0, due: 2501, ratio: 0, otherLeft: { USD: 10 }, otherPaid: {}, otherDue: { USD: 10 }, missing: 0 };
-    expect(state.summary).toEqual({ label: "Left in this range", summary: expected, showMissing: true });
+    expect(state.summary).toEqual({ label: "Left in this range", summary: expected });
   });
 });
 

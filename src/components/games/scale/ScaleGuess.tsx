@@ -4,6 +4,7 @@ import { useLang } from "@/lib/i18n";
 import type { ScalePair } from "@/lib/scale-game";
 import ScaleNeedle from "./ScaleNeedle";
 import { ScaleEnds } from "./ScaleTrack";
+import { action, screen } from "../styles";
 
 // The team moves the needle; Lock in takes a second tap.
 export default function ScaleGuess({
@@ -26,17 +27,23 @@ export default function ScaleGuess({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-5 py-4">
-      <p className="break-words text-center text-2xl font-bold" style={{ color }}>
-        {team}
-      </p>
-      <p className="text-center text-gray-500">{t.scaleGuessHint}</p>
-      <ScaleEnds pair={pair} />
-      <ScaleNeedle value={needle} onMove={onMove} />
+    <div className={screen}>
+      <div className="my-auto space-y-6">
+        <div className="space-y-1.5 text-center">
+          <p className="break-words text-[38px] font-bold leading-[44px]" style={{ color }}>
+            {team}
+          </p>
+          <p className="leading-[23px] text-gray-500">{t.scaleGuessHint}</p>
+        </div>
+        <div className="space-y-2.5">
+          <ScaleEnds pair={pair} />
+          <ScaleNeedle value={needle} onMove={onMove} />
+        </div>
+      </div>
       <button
         type="button"
         onClick={onLock}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+        className={action.primary}
       >
         {confirming ? t.scaleConfirm : t.scaleLockIn}
       </button>

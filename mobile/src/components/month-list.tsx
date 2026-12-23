@@ -1,15 +1,16 @@
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
-import { groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
+import { countPayments, groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
 import { sumByCurrency } from "@ptracker/shared/reports";
-import type { Occurrence } from "@ptracker/shared/types";
+import { canManage } from "@ptracker/shared/teams";
+import type { Occurrence, Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { OccurrenceRow } from "@/components/occurrence-row";
 import { Icon } from "@/components/ui/icon";
-import { occurrenceKey } from "@/lib/occurrences";
+import { occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 
 const TITLE_KEYS = {
@@ -28,7 +29,8 @@ export function MonthList({
   occurrences,
   people,
   meId,
-  busyKey,
+  busyKeys,
+  teams,
   onTogglePaid,
   onOpen,
 }: {
@@ -37,7 +39,8 @@ export function MonthList({
   occurrences: Occurrence[];
   people: People;
   meId?: string;
-  busyKey: string | null;
+  busyKeys: string[];
+  teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -46,13 +49,14 @@ export function MonthList({
   const { groups, paid } = groupByUrgency(occurrences, year, month, new Date());
   const sum = (items: Occurrence[]) => formatMoneyTotals(sumByCurrency(items), t.numberLocale);
   const rows = (items: Occurrence[]) =>
-    items.map((o) => (
+    items.map((o, i) => (
       <OccurrenceRow
-        key={occurrenceKey(o)}
+        key={`${occurrenceKey(o)}-${i}`}
         occurrence={o}
         people={people}
         meId={meId}
-        busy={busyKey === occurrenceKey(o)}
+        busy={busyKeys.includes(savingKey(o))}
+        canManage={canManage(o, meId, teams)}
         onTogglePaid={onTogglePaid}
         onOpen={onOpen}
       />
@@ -82,7 +86,7 @@ export function MonthList({
             onPress={() => setPaidOpen((open) => !open)}
             className="min-h-[52px] flex-row items-center gap-2.5 px-4 active:opacity-60">
             <Text className="flex-1 text-[15px] font-semibold text-green-700">
-              {fillTemplate(t.groupPaid, { n: String(paid.length) })}
+              {fillTemplate(t.groupPaid, { n: String(countPayments(paid)) })}
             </Text>
             <Text className="shrink text-right text-[13px] text-gray-600">{sum(paid)}</Text>
             <Icon name={paidOpen ? "up" : "down"} size={20} />

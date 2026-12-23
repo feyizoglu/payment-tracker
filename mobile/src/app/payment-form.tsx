@@ -40,23 +40,25 @@ const QUICK_COUNTS = ["1", "3", "6", "9", "12"];
 export default function PaymentFormScreen() {
   const { t, lang } = useLang();
   const { api, user } = useAuth();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; team?: string; teamName?: string }>();
 
   const [form, setForm] = useState<PaymentFormState>(() =>
-    emptyPaymentForm({ startDate: params.date || toIsoDate(new Date()) })
+    emptyPaymentForm({ startDate: params.date || toIsoDate(new Date()), teamId: params.team ?? "" })
   );
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [teams, setTeams] = useState<Team[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Teams are optional context: if the request fails the form still works as a
-  // personal payment, so the failure is swallowed rather than blocking the screen.
+  // Teams are optional context: if the request fails the form still works for the team it was
+  // opened for or as a personal payment, so the failure does not block the screen.
   useEffect(() => {
     let cancelled = false;
     api
       .get<Team[]>("/api/teams")
       .then((list) => {
-        if (!cancelled) setTeams(list ?? []);
+        if (cancelled) return;
+        setTeams(list ?? []);
+        setForm((prev) => (list?.some((team) => team.id === prev.teamId) ? prev : { ...prev, teamId: "", targetUserId: "" }));
       })
       .catch(() => {});
     return () => {
@@ -70,9 +72,15 @@ export default function PaymentFormScreen() {
   }
 
   const members = useMemo(
-    () => assignableMembers(teams, form.teamId, user?.id),
+    () => assignableMembers(teams ?? [], form.teamId, user?.id),
     [teams, form.teamId, user?.id]
   );
+
+  // Until the list is here, the team the form was opened for is the only one known.
+  const teamOptions = (teams ?? (params.team ? [{ id: params.team, name: params.teamName ?? "" }] : [])).map((team) => ({
+    value: team.id,
+    label: team.name,
+  }));
 
   const isRecurring = form.entryKind === "recurring";
 
@@ -248,11 +256,11 @@ export default function PaymentFormScreen() {
         formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
       />
 
-      {teams.length > 0 ? (
+      {teamOptions.length > 0 ? (
         <Field label={t.addWhere}>
           <Pills
             value={form.teamId}
-            options={[{ value: "", label: t.personalOption }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+            options={[{ value: "", label: t.personalOption }, ...teamOptions]}
             onChange={(next) => set("teamId", next)}
           />
         </Field>

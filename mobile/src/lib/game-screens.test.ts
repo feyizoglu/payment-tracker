@@ -25,6 +25,7 @@ vi.mock("react-native", () => ({
   View: () => null,
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+vi.mock("@/components/ui/icon-button", () => ({ IconButton: () => null }));
 vi.mock("@/lib/game-theme", () => ({ gameDarkVars: { dark: true } }));
 vi.mock("@ptracker/shared/i18n", () => ({ useLang: () => ({ t: { back: "BACK", gameModeExit: "EXIT" } }) }));
 vi.mock("@/lib/app-lock-context", () => ({ useAppLock: () => ({ ready: true, lock: s.lock, update: s.update }) }));
@@ -36,12 +37,13 @@ vi.mock("@/components/lock/pin-setup", () => ({ PinSetup: () => null }));
 vi.mock("@/components/lock/pin-screen", () => ({ PinScreen: () => null }));
 
 import { router } from "expo-router";
-import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native";
 import AppLockScreen from "@/app/app-lock";
 import { GameScreen } from "@/components/games/game-screen";
 import { GamesPinSetup } from "@/components/games/game-mode-entry";
 import { PinScreen } from "@/components/lock/pin-screen";
 import { PinSetup } from "@/components/lock/pin-setup";
+import { IconButton } from "@/components/ui/icon-button";
 import { GAME_THEME } from "@ptracker/shared/imposter";
 import { gameDarkVars } from "@/lib/game-theme";
 
@@ -66,7 +68,7 @@ function text(node: unknown): string {
 
 function pressable(label: string, props: { confirmBack?: boolean; onBack?: () => void } = {}) {
   const tree = GameScreen({ title: "Game", children: null, ...props }) as Node;
-  return nodes(tree).find((n) => n.type === Pressable && text(n).includes(label));
+  return nodes(tree).find((n) => (n.type === IconButton ? n.props.label === label : n.type === Pressable && text(n).includes(label)));
 }
 
 beforeEach(() => {
@@ -149,44 +151,37 @@ describe("GameScreen header slots", () => {
   const header = (props: { right?: ReactElement; nav?: boolean } = {}) => {
     const tree = GameScreen({ title: "Game", children: null, ...props }) as Node;
     const row = nodes(tree).find((n) => n.type === View && String(n.props.className).includes("border-b"))!;
-    return (row.props.children as unknown[]).map((child) => text(child));
+    return nodes(row.props.children).flatMap((n) => (n.type === IconButton ? [n.props.label] : n.type === Pressable || n.type === Text ? [text(n)] : []))
+      .filter((label, i, all) => label !== all[i - 1]);
   };
 
-  it("puts the exit on the left on the games list in game mode, where there is no back", () => {
+  it("shows the exit after the title on the games list in game mode, where there is no back", () => {
     s.lock = { ...withPin, gameMode: true };
-    expect(header()).toEqual(["EXIT", "Game", ""]);
+    expect(header()).toEqual(["Game", "EXIT"]);
   });
 
-  it("keeps the back on the left and the exit on the right on the other game screens", () => {
+  it("leads back to the list, with no exit of its own, on the other game screens", () => {
     s.lock = { ...withPin, gameMode: true };
     s.path = "/games/imposter";
-    expect(header()).toEqual(["‹ BACK", "Game", "EXIT"]);
+    expect(header()).toEqual(["BACK", "Game"]);
   });
 
-  it("shows the screen's own action on the right", () => {
+  it("shows the screen's own action before the exit", () => {
     s.lock = { ...withPin, gameMode: true };
-    expect(header({ right: createElement(Pressable, null, "FLAG") })).toEqual(["EXIT", "Game", "FLAG"]);
+    expect(header({ right: createElement(Pressable, null, "FLAG") })).toEqual(["Game", "FLAG", "EXIT"]);
   });
 
   it("has no exit outside game mode", () => {
-    expect(header()).toEqual(["‹ BACK", "Game", ""]);
+    expect(header()).toEqual(["BACK", "Game"]);
   });
 
   it("hides every header control when asked, keeping only the title", () => {
     s.lock = { ...withPin, gameMode: true };
+    expect(header({ nav: false, right: createElement(Pressable, null, "FLAG") })).toEqual(["Game"]);
     s.path = "/games/who";
-    expect(header({ nav: false })).toEqual(["", "Game", ""]);
-    expect(header({ nav: false, right: createElement(Pressable, null, "FLAG") })).toEqual(["", "Game", ""]);
-    const tree = GameScreen({ title: "Game", children: null, nav: false }) as Node;
-    expect(nodes(tree).some((n) => n.type === Pressable)).toBe(false);
+    expect(header({ nav: false })).toEqual(["Game"]);
     s.lock = withPin;
-    expect(header({ nav: false })).toEqual(["", "Game", ""]);
-  });
-
-  it("keeps today's header when not told otherwise", () => {
-    s.lock = { ...withPin, gameMode: true };
-    s.path = "/games/who";
-    expect(header({ nav: true })).toEqual(["‹ BACK", "Game", "EXIT"]);
+    expect(header({ nav: false })).toEqual(["Game"]);
   });
 });
 
@@ -212,13 +207,13 @@ describe("GameScreen tone and body", () => {
   it("follows the app theme by default", () => {
     const tree = screen();
     expect(tree.type).toBe(KeyboardAvoidingView);
-    expect(String(tree.props.className)).toContain("bg-surface");
+    expect(String(tree.props.className)).toContain("bg-gray-50");
     expect(nodes(tree).some((n) => n.props.style === gameDarkVars)).toBe(false);
   });
 
   it("draws the game tone on the fixed dark background with the dark palette", () => {
     const tree = screen({ tone: "game" });
-    expect(String(tree.props.className)).not.toContain("bg-surface");
+    expect(String(tree.props.className)).not.toContain("bg-gray-50");
     expect(styles(tree)).toContainEqual({ backgroundColor: GAME_THEME.bg });
     const themed = nodes(tree).find((n) => n.type === View && n.props.style === gameDarkVars)!;
     expect(text(themed)).toContain("BODY");

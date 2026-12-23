@@ -21,9 +21,9 @@ export function WordTeamsStep({
       {value.teams.map((team, i) => {
         const full = team.players.length >= WORD_MAX_TEAM;
         return (
-          <View key={i} className="gap-2 rounded-2xl p-3" style={{ backgroundColor: teamColor(i) }}>
+          <View key={i} className="gap-2 rounded-[18px] p-3" style={{ backgroundColor: teamColor(i) }}>
             <TextInput
-              className="py-1 text-xl font-bold"
+              className="h-11 px-1.5 py-0 text-xl font-bold"
               style={{ color: GAME_THEME.ink }}
               value={team.name}
               onChangeText={(name) => setTeam(i, { ...team, name })}
@@ -34,10 +34,10 @@ export function WordTeamsStep({
             {team.players.map((name, p) => (
               <View
                 key={p}
-                className="flex-row items-center gap-2 rounded-xl px-3"
+                className="flex-row items-center rounded-xl pl-3.5"
                 style={{ backgroundColor: "rgba(255, 255, 255, 0.35)" }}>
                 <TextInput
-                  className="flex-1 py-2.5 text-lg font-semibold"
+                  className="h-11 flex-1 py-0 text-lg font-semibold"
                   style={{ color: GAME_THEME.ink }}
                   value={name}
                   onChangeText={(next) =>
@@ -51,8 +51,7 @@ export function WordTeamsStep({
                   onPress={() => setTeam(i, { ...team, players: team.players.filter((_, j) => j !== p) })}
                   accessibilityRole="button"
                   accessibilityLabel={t.wordRemovePlayer}
-                  hitSlop={8}
-                  className="px-2 py-2">
+                  className="h-11 w-11 items-center justify-center active:opacity-60">
                   <Text className="text-lg" style={{ color: GAME_THEME.ink }}>
                     ✕
                   </Text>
@@ -64,9 +63,9 @@ export function WordTeamsStep({
               accessibilityRole="button"
               accessibilityState={{ disabled: full }}
               onPress={() => setTeam(i, { ...team, players: [...team.players, ""] })}
-              className={`rounded-xl border border-dashed py-3 ${full ? "opacity-50" : ""}`}
+              className={`min-h-11 items-center justify-center rounded-xl border border-dashed ${full ? "opacity-50" : ""}`}
               style={{ borderColor: "rgba(17, 24, 39, 0.4)" }}>
-              <Text className="text-center text-sm font-semibold" style={{ color: GAME_THEME.ink }}>
+              <Text className="text-center text-[15px] font-semibold" style={{ color: GAME_THEME.ink }}>
                 + {t.wordAddPlayer}
               </Text>
             </Pressable>
@@ -76,8 +75,8 @@ export function WordTeamsStep({
       <Pressable
         accessibilityRole="button"
         onPress={() => onChange(shuffleTeams(value, Math.random))}
-        className="rounded-lg border border-gray-200 py-3">
-        <Text className="text-center text-base text-gray-600">🔀 {t.wordShuffle}</Text>
+        className="min-h-[52px] items-center justify-center rounded-xl border border-gray-300 active:opacity-60">
+        <Text className="text-center text-base font-semibold text-gray-700">{t.wordShuffle}</Text>
       </Pressable>
     </View>
   );

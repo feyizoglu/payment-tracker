@@ -1,6 +1,7 @@
+import { quickEditAmounts, type EditDraft } from "@ptracker/shared/amount-lines";
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
-import { formatMoneyTotals, parseAmount } from "@ptracker/shared/money";
+import { formatMoneyTotals } from "@ptracker/shared/money";
 import { installmentOccurrences } from "@ptracker/shared/payments";
 import { sumByCurrency } from "@ptracker/shared/reports";
 import type { Occurrence, Payment } from "@ptracker/shared/types";
@@ -32,7 +33,7 @@ interface SheetActions {
   onTogglePaid: (o: Occurrence) => void;
   onChanged: () => void; // something was saved or deleted; the lists are stale
   onEditSeries: (o: Occurrence) => void;
-  onMoreOptions: (o: Occurrence) => void;
+  onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
 }
 
 function ActionRow({ title, hint, danger = false, onPress }: { title: string; hint?: string; danger?: boolean; onPress: () => void }) {
@@ -75,6 +76,7 @@ function SheetBody({
   target,
   subtitle,
   toggling,
+  canManage,
   busy,
   setBusy,
   leave,
@@ -83,7 +85,7 @@ function SheetBody({
   onChanged,
   onEditSeries,
   onMoreOptions,
-}: SheetActions & { target: SheetTarget; subtitle: string; toggling: boolean; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
+}: SheetActions & { target: SheetTarget; subtitle: string; toggling: boolean; canManage: boolean; busy: boolean; setBusy: (busy: boolean) => void; leave: (action: () => void) => void }) {
   const { t, lang } = useLang();
   const { api } = useAuth();
   const { occurrence: o, lines, payment } = target;
@@ -91,9 +93,11 @@ function SheetBody({
   const initialDate = toIsoDate(o.dueDate);
 
   // A reminder with no amount yet opens on the amount, the one thing it is waiting for.
-  const [step, setStep] = useState<"view" | "edit" | "delete">(o.amount == null ? "edit" : "view");
-  const [amount, setAmount] = useState(o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 }));
+  const [step, setStep] = useState<"view" | "edit" | "delete">(o.amount == null && canManage ? "edit" : "view");
+  const initialAmount = o.amount == null ? "" : o.amount.toLocaleString(t.numberLocale, { maximumFractionDigits: 2 });
+  const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(initialDate);
+  const unsaved = step === "edit" && (amount !== initialAmount || date !== initialDate);
   const [scope, setScope] = useState<"one" | "forward">("one");
   const [error, setError] = useState<string | null>(null);
 
@@ -112,24 +116,39 @@ function SheetBody({
   }
 
   function save() {
-    const value = parseAmount(amount);
-    if (!(value > 0)) {
+    const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
+    if (!amounts) {
       setError(t.amountPositive);
       return;
     }
     const { url, body } = decideEditSubmit({
       occurrence: o,
+      payment,
       reset: false,
       scope,
       date,
       initialDate,
-      amounts: [{ currency: o.currency, amount: value }],
+      amounts,
     });
     void send(() => api.put(url, body));
   }
 
   // The short form holds one amount; an occurrence paid in several currencies needs the full one.
   const editOne = () => (lines.length > 1 ? leave(() => onMoreOptions(o)) : setStep("edit"));
+
+  // What was typed goes along to the full form.
+  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount, scope } : undefined;
+  const paidButton = (tone?: "outline") => (
+    <PrimaryButton
+      label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
+      tone={tone}
+      disabled={toggling || busy || unsaved}
+      onPress={() => {
+        onClose();
+        onTogglePaid(o);
+      }}
+    />
+  );
 
   return (
     <>
@@ -148,26 +167,23 @@ function SheetBody({
       {step === "view" ? (
         <>
           <Text className="text-[32px] font-bold leading-[38px] text-gray-900" adjustsFontSizeToFit numberOfLines={1}>
-            {formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
+            {o.amount == null ? t.noAmountYet : formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </Text>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
-          <PrimaryButton
-            label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}
-            disabled={toggling}
-            onPress={() => {
-              onClose();
-              onTogglePaid(o);
-            }}
-          />
-          <View>
-            <ActionRow title={recurring ? t.editThisMonth : t.editThisInstallment} hint={t.editThisHint} onPress={editOne} />
-            <ActionRow
-              title={t.editSeries}
-              hint={recurring ? t.editSeriesHintRecurring : t.editSeriesHint}
-              onPress={() => leave(() => onEditSeries(o))}
-            />
-            <ActionRow title={t.deleteSeries} danger onPress={() => setStep("delete")} />
-          </View>
+          {canManage ? (
+            <>
+              {paidButton()}
+              <View>
+                <ActionRow title={recurring ? t.editThisMonth : t.editThisInstallment} hint={t.editThisHint} onPress={editOne} />
+                <ActionRow
+                  title={t.editSeries}
+                  hint={recurring ? t.editSeriesHintRecurring : t.editSeriesHint}
+                  onPress={() => leave(() => onEditSeries(o))}
+                />
+                <ActionRow title={t.deleteSeries} danger onPress={() => setStep("delete")} />
+              </View>
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -192,8 +208,9 @@ function SheetBody({
             />
           ) : null}
           <PrimaryButton label={busy ? t.saving : t.save} onPress={save} busy={busy} />
+          {o.amount == null ? paidButton("outline") : null}
           <View>
-            <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o))} />
+            <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o, draft))} />
             {o.amount == null ? (
               <>
                 <ActionRow title={t.editSeries} hint={t.editSeriesHintRecurring} onPress={() => leave(() => onEditSeries(o))} />
@@ -232,15 +249,17 @@ export function PaymentSheet({
   target,
   subtitle,
   toggling,
+  canManage,
   ...actions
 }: SheetActions & {
   target: SheetTarget | null;
   subtitle: string;
   toggling: boolean; // a paid tick is still being saved
+  canManage: boolean; // someone else's payment is only shown
 }) {
   const { t } = useLang();
-  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; opened: number } | null>(null);
-  if (target && target !== shown?.target) setShown({ target, subtitle, opened: (shown?.opened ?? 0) + 1 });
+  const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; canManage: boolean; opened: number } | null>(null);
+  if (target && target !== shown?.target) setShown({ target, subtitle, canManage, opened: (shown?.opened ?? 0) + 1 });
 
   // iOS cannot present the next screen while this one is still leaving, so there the action waits.
   const [busy, setBusy] = useState(false);
@@ -263,7 +282,7 @@ export function PaymentSheet({
         pending.current = null;
         action?.();
       }}>
-      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} toggling={toggling} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
+      {shown ? <SheetBody key={shown.opened} target={shown.target} subtitle={shown.subtitle} toggling={toggling} canManage={shown.canManage} busy={busy} setBusy={setBusy} leave={leave} {...actions} /> : null}
     </BottomSheet>
   );
 }

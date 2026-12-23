@@ -3,6 +3,7 @@
 import { useLang } from "@/lib/i18n";
 import { canHeal, pickOptions, type GameState } from "@/lib/wolf-game";
 import WolfPicker from "./WolfPicker";
+import { screen } from "../styles";
 
 // The witch's choices on the narrator's witch line: only the narrator sees this screen.
 export default function WolfWitch({
@@ -24,7 +25,7 @@ export default function WolfWitch({
   const { heal, poison } = state.potions;
 
   return (
-    <div className="space-y-4">
+    <div className={screen}>
       {victim !== null && <p className="text-lg font-semibold">{t.wolfTaskWitch.replace("{name}", () => names[victim])}</p>}
       {!heal && !poison && <p>{t.wolfNoPotions}</p>}
       {victim !== null && canHeal(state) && (
@@ -32,7 +33,7 @@ export default function WolfWitch({
           type="button"
           aria-pressed={night.heal}
           onClick={onHeal}
-          className={`w-full rounded-xl border-current py-3 font-semibold ${night.heal ? "border-4" : "border-2"}`}
+          className={`w-full min-h-[54px] rounded-[14px] border-current px-3 font-semibold ${night.heal ? "border-4" : "border-2"}`}
         >
           {night.heal ? "✓ " : ""}
           {t.wolfHeal.replace("{name}", () => names[victim])}

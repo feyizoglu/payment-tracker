@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 
 import { GAME_THEME } from "@ptracker/shared/who-game";
 
-// Dark tiles with the side's colour as border and name, for players or teams.
+// The side's colour fills its tile, for players or teams.
 export function WhoScores({
   names,
   colors,
@@ -17,12 +17,12 @@ export function WhoScores({
       {names.map((name, i) => (
         <View
           key={i}
-          className="grow basis-[45%] items-center rounded-xl border-2 p-3"
-          style={{ backgroundColor: GAME_THEME.bg, borderColor: colors[i] }}>
-          <Text numberOfLines={1} className="text-sm font-semibold" style={{ color: colors[i] }}>
+          className="grow basis-[45%] flex-row items-center justify-between gap-2 rounded-[14px] border-2 px-4 py-2.5"
+          style={{ backgroundColor: colors[i], borderColor: GAME_THEME.bg }}>
+          <Text numberOfLines={1} className="flex-1 text-base font-semibold" style={{ color: GAME_THEME.ink }}>
             {name}
           </Text>
-          <Text className="text-3xl font-bold" style={{ color: GAME_THEME.text }}>
+          <Text className="text-[26px] font-bold leading-8" style={{ color: GAME_THEME.ink }}>
             {scores[i]}
           </Text>
         </View>

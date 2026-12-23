@@ -1,8 +1,9 @@
 "use client";
 
 import { useLang } from "@/lib/i18n";
-import { GAME_THEME, fillTemplate, type WordTeam } from "@/lib/word-game";
+import { fillTemplate, type WordTeam } from "@/lib/word-game";
 import WordScores from "./WordScores";
+import { action, screen } from "../styles";
 
 // Hands the phone to the next describer. It sits on that team's colour.
 export default function WordHandoff({
@@ -22,21 +23,20 @@ export default function WordHandoff({
 }) {
   const { t } = useLang();
   return (
-    <div className="space-y-6 py-4 text-center">
-      <p className="text-2xl font-bold">
+    <div className={`${screen} text-center`}>
+      <p className="mt-auto break-words text-[32px] font-bold leading-10">
         {fillTemplate(t.wordGiveTo, { name: describer, team: teamName })}
       </p>
-      <p className="text-sm opacity-80">{t.wordHandoffHint}</p>
+      <p className="text-[15px]">{t.wordHandoffHint}</p>
       <WordScores teams={teams} scores={scores} />
       <button
         type="button"
         onClick={onBegin}
-        className="w-full rounded-lg py-3 text-lg font-semibold"
-        style={{ backgroundColor: GAME_THEME.bg, color: GAME_THEME.text }}
+        className={`${action.dark} mt-auto`}
       >
         {t.wordBegin}
       </button>
-      <button type="button" onClick={onEnd} className="text-sm font-semibold underline opacity-80">
+      <button type="button" onClick={onEnd} className="min-h-12 text-[17px] font-semibold">
         {t.wordEndGame}
       </button>
     </div>

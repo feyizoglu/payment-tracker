@@ -23,17 +23,19 @@ export function WordHandoff({
 }) {
   const { t } = useLang();
   return (
-    <View className="gap-6 py-6">
-      <Text className="text-center text-2xl font-bold" style={{ color: GAME_THEME.ink }}>
+    <View className="grow gap-4">
+      <Text className="mt-auto text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
         {fillTemplate(t.wordGiveTo, { name: describer, team: teamName })}
       </Text>
-      <Text className="text-center text-sm" style={{ color: GAME_THEME.ink, opacity: 0.8 }}>
+      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.wordHandoffHint}
       </Text>
       <WordScores teams={teams} scores={scores} />
-      <GameButton label={t.wordBegin} onPress={onBegin} />
-      <Pressable accessibilityRole="button" onPress={onEnd} className="py-2">
-        <Text className="text-center text-sm font-semibold underline" style={{ color: GAME_THEME.ink }}>
+      <View className="mt-auto">
+        <GameButton label={t.wordBegin} onPress={onBegin} />
+      </View>
+      <Pressable accessibilityRole="button" onPress={onEnd} className="min-h-12 items-center justify-center active:opacity-60">
+        <Text className="text-center text-[17px] font-semibold" style={{ color: GAME_THEME.ink }}>
           {t.wordEndGame}
         </Text>
       </Pressable>

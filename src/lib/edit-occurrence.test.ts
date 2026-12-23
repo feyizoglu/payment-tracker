@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
-import { Occurrence } from "@/types";
+import { Occurrence, Payment } from "@/types";
 
 function recurringOcc(over: Partial<Occurrence> = {}): Occurrence {
   return {
@@ -64,6 +64,32 @@ describe("decideEditSubmit", () => {
     });
     expect(url).toBe("/api/payments/p1/override");
     expect(body).toEqual({ installment_index: 2, due_date: "2026-07-05", amounts });
+  });
+
+  it("leaves a reminder's date out when only the amount changes, so the month follows the series", () => {
+    const { url, body } = decideEditSubmit({
+      occurrence: recurringOcc(), reset: false, scope: "one",
+      date: "2026-07-15", initialDate: "2026-07-15", amounts,
+    });
+    expect(url).toBe("/api/recurring/r1/entry");
+    expect(body).toEqual({ period: "2026-07-01", amounts });
+  });
+
+  it("keeps an installment on the plan's day, or on its own stored day, when only the amount changes", () => {
+    const plan: Payment = {
+      id: "p1", team_id: null, user_id: "u1", name: "X", amount: 1200, currency: "TRY", start_date: "2026-05-10",
+      day_of_month: 10, total_installments: 12, paid_installments: 0, created_at: "",
+    };
+    const moved: Payment = {
+      ...plan,
+      overrides: [{ id: "o1", payment_id: "p1", installment_index: 2, due_date: "2026-07-18", amount: null, created_at: "" }],
+    };
+    const save = (payment: Payment | undefined, date: string) =>
+      decideEditSubmit({ occurrence: installmentOcc(), payment, reset: false, scope: "one", date, initialDate: date, amounts }).body;
+    expect(save(plan, "2026-07-10")).toEqual({ installment_index: 2, due_date: null, amounts });
+    expect(save(moved, "2026-07-18")).toEqual({ installment_index: 2, due_date: "2026-07-18", amounts });
+    // Without the plan it cannot tell whether the date is a stored one, so it does not drop it.
+    expect(save(undefined, "2026-07-18")).toEqual({ installment_index: 2, due_date: "2026-07-18", amounts });
   });
 
   it("reset suppresses forward and clears the recurring date override", () => {

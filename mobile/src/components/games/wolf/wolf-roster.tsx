@@ -9,15 +9,15 @@ export function WolfRoster({ state, onStart }: { state: GameState; onStart: () =
   const { t } = useLang();
   const ink = { color: GAME_THEME.ink };
   return (
-    <View className="gap-4">
-      <Text className="text-center text-xl font-bold" style={ink}>
+    <View className="grow gap-4">
+      <Text className="pt-2 text-center text-[26px] font-bold leading-8" style={ink}>
         {t.wolfAllRoles}
       </Text>
       <View className="gap-2">
         {state.setup.players.map((name, seat) => (
           <View
             key={seat}
-            className="flex-row items-center justify-between rounded-xl px-4 py-2.5"
+            className="flex-row items-center justify-between min-h-[50px] rounded-[14px] px-4 py-2.5"
             style={{ backgroundColor: playerColor(seat) }}>
             <Text className="text-base font-semibold" style={ink}>
               {name}
@@ -28,7 +28,9 @@ export function WolfRoster({ state, onStart }: { state: GameState; onStart: () =
           </View>
         ))}
       </View>
-      <GameButton label={t.wolfStartNight} onPress={onStart} />
+      <View className="mt-auto">
+        <GameButton label={t.wolfStartNight} onPress={onStart} />
+      </View>
     </View>
   );
 }

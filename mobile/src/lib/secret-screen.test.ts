@@ -76,7 +76,7 @@ import { Text } from "react-native";
 import { GamesPinSetup } from "@/components/games/game-mode-entry";
 import { GameScreen } from "@/components/games/game-screen";
 import { SecretBoard, SecretKeyboard, SecretResult, SecretReveal } from "@/components/games/secret/secret-parts";
-import { SECRET_COLORS, secretCardsFor } from "@ptracker/shared/secret-word";
+import { secretCardsFor } from "@ptracker/shared/secret-word";
 
 type Props = Record<string, unknown> & { children?: unknown };
 type Node = ReactElement<Props>;
@@ -193,7 +193,6 @@ describe("SecretScreen", () => {
     const keyboard = find(SecretKeyboard);
     expect(keyboard.round.card.id).toBe(EN[1].id);
     expect(keyboard.round.lang).toBe("en");
-    expect(keyboard.palette).toBe(SECRET_COLORS.dark);
     expect(storage.setStoredSecretSeen).toHaveBeenLastCalledWith("en", [EN[0].id, EN[1].id]);
   });
 
@@ -309,12 +308,12 @@ describe("SecretScreen", () => {
     expect(find(SecretBoard)).toBeUndefined();
     const area = nodes(render()).find((n) => n.type === View && typeof n.props.onLayout === "function")!;
     (area.props.onLayout as (e: unknown) => void)({ nativeEvent: { layout: { width: 320, height: 240 } } });
-    expect(find(SecretBoard)).toMatchObject({ width: 320, height: 240, palette: SECRET_COLORS.light });
+    expect(find(SecretBoard)).toMatchObject({ width: 320, height: 240 });
   });
 
   it("shows the hint, the streak and the short-guess note above the keyboard", async () => {
     await settle();
-    expect(texts()).toContain("Hint: 🐾 Animals");
+    expect(texts()).toContain("Hint: Animals");
     expect(texts()).toContain("Streak: 0");
     for (const l of "ABC") find(SecretKeyboard).onKey(l);
     find(SecretKeyboard).onKey("Enter");

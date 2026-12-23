@@ -4,9 +4,10 @@ import { PanResponder, Pressable, Text, View } from "react-native";
 import { useLang } from "@ptracker/shared/i18n";
 import { SCALE_MAX, SCALE_MIN, fillTemplate, needleAt } from "@ptracker/shared/scale-game";
 import { ScaleBar } from "@/components/games/scale/scale-track";
+import { Icon } from "@/components/ui/icon";
 
 // The line as an adjustable control: touch it to put the needle there, drag to follow, or
-// nudge by one with ◀ ▶ or a screen reader's increment and decrement.
+// nudge by one with the arrow buttons or a screen reader's increment and decrement.
 export function ScaleNeedle({ value, onMove }: { value: number; onMove: (needle: number) => void }) {
   const { t } = useLang();
   // The responder is made once, so it reads the line's width and the latest callback from here.
@@ -32,16 +33,15 @@ export function ScaleNeedle({ value, onMove }: { value: number; onMove: (needle:
     live.current.onMove = onMove;
   }, [onMove]);
 
-  const nudge = (label: string, mark: string, by: number, off: boolean) => (
+  const nudge = (label: string, icon: "back" | "forward", by: number, off: boolean) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: off }}
       disabled={off}
       onPress={() => onMove(value + by)}
-      hitSlop={8}
-      className={`rounded-xl border border-gray-200 px-6 py-3 ${off ? "opacity-40" : ""}`}>
-      <Text className="text-xl text-gray-900">{mark}</Text>
+      className={`h-14 w-14 items-center justify-center rounded-[14px] border border-[#6B7280] active:opacity-60 ${off ? "opacity-40" : ""}`}>
+      <Icon name={icon} size={24} tone="strong" />
     </Pressable>
   );
 
@@ -70,11 +70,11 @@ export function ScaleNeedle({ value, onMove }: { value: number; onMove: (needle:
         <ScaleBar needle={value} />
       </View>
       <View className="flex-row items-center justify-between gap-3">
-        {nudge(t.scaleNudgeLeft, "◀", -1, value <= SCALE_MIN)}
+        {nudge(t.scaleNudgeLeft, "back", -1, value <= SCALE_MIN)}
         <Text importantForAccessibility="no" accessibilityElementsHidden className="text-2xl font-bold text-gray-900">
           {value}
         </Text>
-        {nudge(t.scaleNudgeRight, "▶", 1, value >= SCALE_MAX)}
+        {nudge(t.scaleNudgeRight, "forward", 1, value >= SCALE_MAX)}
       </View>
     </View>
   );

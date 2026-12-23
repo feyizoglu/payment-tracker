@@ -114,6 +114,7 @@ export default function WordScreen() {
         key={state.turnsPlayed}
         card={state.card}
         teamName={setup.teams[team].name}
+        describer={describer(state)}
         mode={setup.mode}
         endsAt={state.endsAt}
         pausedAt={state.pausedAt}

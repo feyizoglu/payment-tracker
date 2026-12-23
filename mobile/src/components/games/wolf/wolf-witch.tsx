@@ -36,7 +36,7 @@ export function WolfWitch({
           accessibilityRole="button"
           accessibilityState={{ selected: night.heal }}
           onPress={onHeal}
-          className={`rounded-xl border-gray-300 py-3 ${night.heal ? "border-4" : "border-2"}`}>
+          className={`min-h-[54px] items-center justify-center rounded-[14px] border-gray-300 px-3 ${night.heal ? "border-4" : "border-2"}`}>
           <Text className="text-center text-base font-semibold text-gray-900">
             {`${night.heal ? "✓ " : ""}${t.wolfHeal.replace("{name}", () => names[victim])}`}
           </Text>

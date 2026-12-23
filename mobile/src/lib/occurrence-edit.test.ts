@@ -5,6 +5,7 @@ import {
   findOccurrence,
   initialAmountLines,
   parseAmountLines,
+  formAmounts,
   occurrenceEditRoute,
   seriesEditRoute,
   shouldShowScope,
@@ -103,6 +104,28 @@ describe("findOccurrence", () => {
 
   it("returns null when nothing matches", () => {
     expect(findOccurrence(list, { kind: "recurring", sourceId: "r1", period: "2026-09-01" })).toBeNull();
+  });
+});
+
+describe("formAmounts", () => {
+  const initial = [{ currency: "TRY", amount: "100" }];
+
+  it("leaves an untouched instalment on the plan's share", () => {
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [...initial], initialLines: initial })).toEqual([]);
+  });
+
+  it("saves a changed amount, an instalment's own amount and a reminder's amount", () => {
+    const own: Payment = {
+      ...payment,
+      overrides: [{ id: "o1", payment_id: "p1", installment_index: 2, due_date: null, amount: 100, created_at: "" }],
+    };
+    const saved = [{ currency: "TRY", amount: 100 }];
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [{ currency: "TRY", amount: "90" }], initialLines: initial })).toEqual([
+      { currency: "TRY", amount: 90 },
+    ]);
+    expect(formAmounts({ occurrence: installmentOcc, payment: own, lines: initial, initialLines: initial })).toEqual(saved);
+    expect(formAmounts({ occurrence: recurringOcc, lines: initial, initialLines: initial })).toEqual(saved);
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [{ currency: "TRY", amount: "x" }], initialLines: initial })).toBeNull();
   });
 });
 
@@ -242,6 +265,16 @@ describe("reset path", () => {
 });
 
 describe("routes", () => {
+  it("carries what was typed in the short form", () => {
+    expect(occurrenceEditRoute(installmentOcc, "2026-08-10", { date: "2026-08-20", amount: "", scope: "forward" }).params).toMatchObject({
+      dueDate: "2026-08-10",
+      date: "2026-08-20",
+      amount: "",
+      scope: "forward",
+    });
+    expect(occurrenceEditRoute(installmentOcc, "2026-08-10").params).not.toHaveProperty("amount");
+  });
+
   it("round-trips an installment occurrence through parseOccurrenceRef", () => {
     const { params } = occurrenceEditRoute(installmentOcc, "2026-08-10");
     expect(params.dueDate).toBe("2026-08-10");
@@ -263,7 +296,7 @@ describe("routes", () => {
 
   it("points at the matching series screen", () => {
     expect(seriesEditRoute(installmentOcc)).toEqual({ pathname: "/payment/[id]", params: { id: "p1" } });
-    expect(seriesEditRoute(recurringOcc)).toEqual({ pathname: "/recurring/[id]", params: { id: "r1" } });
+    expect(seriesEditRoute(recurringOcc)).toEqual({ pathname: "/recurring/[id]", params: { id: "r1", period: "2026-08-01" } });
   });
 });
 
