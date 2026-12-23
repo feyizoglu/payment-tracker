@@ -362,3 +362,15 @@ as $$
 $$;
 
 revoke all on function vocab_word_answer(uuid, uuid, boolean) from public, anon, authenticated;
+
+-- An older database may still have policies, under names this file no longer knows, that let the
+-- anon key in. Keep this block last: it removes every policy.
+do $$
+declare
+  p record;
+begin
+  for p in select tablename, policyname from pg_policies where schemaname = 'public' loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end;
+$$;

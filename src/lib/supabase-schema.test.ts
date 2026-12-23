@@ -12,6 +12,14 @@ describe("supabase-schema.sql", () => {
   });
 
   it("gives no policy, so the public anon key reaches no row", () => {
-    expect(sql).not.toMatch(/create policy/i);
+    expect(sql).not.toMatch(/create\s+policy/i);
+    expect(sql).not.toMatch(/disable\s+row\s+level\s+security/i);
+  });
+
+  it("drops the policies an older database still has, after everything else", () => {
+    const last = sql.trim().split(/^do \$\$/im).at(-1) ?? "";
+    expect(last).toMatch(/from pg_policies where schemaname = 'public'/i);
+    expect(last).toMatch(/drop policy %I on public\.%I/i);
+    expect(last.trim()).toMatch(/end;?\s*\$\$;$/i);
   });
 });
