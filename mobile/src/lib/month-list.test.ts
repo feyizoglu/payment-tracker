@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
-import type { Occurrence } from "@ptracker/shared/types";
+import type { Occurrence, Team } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
   texts: [] as { className?: string; children?: unknown }[],
   rows: [] as string[],
   busy: [] as [string, string, boolean][],
+  canManage: [] as boolean[],
   toggle: null as null | { accessibilityState: { expanded: boolean }; onPress: () => void },
 }));
 
@@ -31,9 +32,10 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
 });
 vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/occurrence-row", () => ({
-  OccurrenceRow: ({ occurrence, busy }: { occurrence: Occurrence; busy: boolean }) => {
+  OccurrenceRow: ({ occurrence, busy, canManage }: { occurrence: Occurrence; busy: boolean; canManage: boolean }) => {
     state.rows.push(occurrence.name);
     state.busy.push([occurrence.name, occurrence.currency, busy]);
+    state.canManage.push(canManage);
     return null;
   },
 }));
@@ -65,16 +67,22 @@ function occ(name: string, day: number, over: Partial<Occurrence> = {}): Occurre
   };
 }
 
-async function render(occurrences: Occurrence[], month = 11, busyKeys: string[] = []) {
+async function render(
+  occurrences: Occurrence[],
+  month = 11,
+  busyKeys: string[] = [],
+  access: { meId?: string; teams: Team[] } = { teams: [] }
+) {
   state.texts = [];
   state.rows = [];
   state.busy = [];
+  state.canManage = [];
   state.toggle = null;
   if (!root) root = createRoot(container());
   await act(async () =>
     root?.render(
       createElement(MonthList, {
-        year: 2026, month, occurrences, people: {}, busyKeys, teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month, occurrences, people: {}, busyKeys, ...access, onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );
@@ -141,6 +149,28 @@ describe("MonthList busy rows", () => {
       ["Loan", "USD", true],
       ["Car", "TRY", false],
     ]);
+  });
+});
+
+describe("MonthList row access", () => {
+  const team = (id: string, role: "owner" | "member"): Team => ({
+    id, name: id, created_by: "u2", created_at: "2026-01-01",
+    members: [{ team_id: id, user_id: "me", role, joined_at: "2026-01-01" }],
+  });
+
+  it("lets the user manage their own rows and the rows of teams they own, not those of teams they only joined", async () => {
+    await render(
+      [
+        occ("Mine", 26, { user_id: "me" }),
+        occ("Joined", 27, { user_id: "u2", team_id: "t-member" }),
+        occ("Owned", 28, { user_id: "u2", team_id: "t-owner" }),
+      ],
+      11,
+      [],
+      { meId: "me", teams: [team("t-member", "member"), team("t-owner", "owner")] }
+    );
+    expect(state.rows).toEqual(["Mine", "Joined", "Owned"]);
+    expect(state.canManage).toEqual([true, false, true]);
   });
 });
 

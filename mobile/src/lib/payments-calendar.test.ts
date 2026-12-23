@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
-import type { Occurrence } from "@ptracker/shared/types";
+import type { Occurrence, Team } from "@ptracker/shared/types";
 
 interface Rec {
   type: "View" | "Text" | "Pressable";
   props: Record<string, unknown>;
 }
 
-const rendered = vi.hoisted(() => ({ records: [] as Rec[], rows: [] as [string, boolean][] }));
+const rendered = vi.hoisted(() => ({ records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -25,8 +25,9 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments" }, lang: "en" }),
 }));
 vi.mock("@/components/occurrence-row", () => ({
-  OccurrenceRow: ({ occurrence, busy }: { occurrence: Occurrence; busy: boolean }) => {
+  OccurrenceRow: ({ occurrence, busy, canManage }: { occurrence: Occurrence; busy: boolean; canManage: boolean }) => {
     rendered.rows.push([occurrence.name, busy]);
+    rendered.manage.push([occurrence.name, canManage]);
     return null;
   },
 }));
@@ -64,10 +65,12 @@ async function renderCalendar(
   month: number,
   occurrences: Occurrence[],
   people: People = {},
-  busyKeys: string[] = []
+  busyKeys: string[] = [],
+  access: { meId?: string; teams: Team[] } = { teams: [] }
 ) {
   rendered.records = [];
   rendered.rows = [];
+  rendered.manage = [];
   root = createRoot(container());
   await act(async () =>
     root?.render(
@@ -79,7 +82,7 @@ async function renderCalendar(
         selectedDay: null,
         onSelectDay,
         busyKeys,
-        teams: [],
+        ...access,
         onTogglePaid: () => undefined,
         onOpen: () => undefined,
       })
@@ -210,6 +213,23 @@ describe("PaymentsCalendar busy rows", () => {
     expect(rendered.rows).toEqual([
       ["Loan", true],
       ["Power", false],
+    ]);
+  });
+});
+
+describe("PaymentsCalendar row access", () => {
+  it("lets the user manage their own payment on the day and not a teammate's in a team they only joined", async () => {
+    const day = new Date(2026, 6, 2);
+    const team: Team = {
+      id: "t1", name: "Home", created_by: "u2", created_at: "2026-01-01",
+      members: [{ team_id: "t1", user_id: "me", role: "member", joined_at: "2026-01-01" }],
+    };
+    const teammate: Occurrence = { ...occ("Rent", day, "u2", false), team_id: "t1" };
+    const mine = occ("Gym", day, "me", false);
+    await renderCalendar(2026, 6, [teammate, mine], {}, [], { meId: "me", teams: [team] });
+    expect(rendered.manage).toEqual([
+      ["Rent", false],
+      ["Gym", true],
     ]);
   });
 });

@@ -1,0 +1,124 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { createRequire } from "node:module";
+import { act, createElement } from "react";
+import type { Payment } from "@ptracker/shared/types";
+
+const state = vi.hoisted(() => ({
+  form: null as null | { onSubmit: () => void },
+  date: null as null | { value: string; onChange: (v: string) => void },
+  lines: null as null | { lines: { currency: string; amount: string }[] },
+  put: vi.fn(async (_url: string, _body: unknown) => undefined),
+  payments: [] as unknown[],
+}));
+
+vi.mock("react-native", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
+  return { Pressable: pass, Text: () => null, View: pass };
+});
+vi.mock("expo-router", () => ({
+  router: { back: vi.fn() },
+  useLocalSearchParams: () => ({ kind: "installment", sourceId: "p1", installmentIndex: "2", period: "", dueDate: "2026-08-10" }),
+}));
+vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@ptracker/shared/i18n")>();
+  const t = actual.translationsFor("en");
+  return { ...actual, useLang: () => ({ lang: "en", t }) };
+});
+vi.mock("@/lib/auth-context", () => {
+  const auth = {
+    api: {
+      get: async (url: string) => (url.startsWith("/api/payments") ? state.payments : []),
+      put: state.put,
+    },
+    user: { id: "u1" },
+  };
+  return { useAuth: () => auth };
+});
+vi.mock("@/components/ui/form-screen", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  return {
+    FormScreen: (props: { onSubmit: () => void; footer: unknown; children?: unknown }) => {
+      state.form = props;
+      return h(Fragment, null, props.footer as never, props.children as never);
+    },
+  };
+});
+vi.mock("@/components/ui/date-field", () => ({
+  DateField: (props: NonNullable<typeof state.date>) => {
+    state.date = props;
+    return null;
+  },
+}));
+vi.mock("@/components/ui/amount-lines", () => ({
+  AmountLines: (props: NonNullable<typeof state.lines>) => {
+    state.lines = props;
+    return null;
+  },
+}));
+vi.mock("@/components/ui/radio-group", () => ({ RadioGroup: () => null }));
+vi.mock("@/components/ui/select-field", () => ({}));
+
+import OccurrenceEditScreen from "@/app/occurrence-edit";
+
+interface Root {
+  render(node: unknown): void;
+  unmount(): void;
+}
+const { createRoot } = createRequire(import.meta.url)("react-dom/client") as {
+  createRoot: (container: unknown) => Root;
+};
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+
+function container() {
+  const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
+  return { nodeType: 1, nodeName: "DIV", tagName: "DIV", ownerDocument: { nodeType: 9, ...listeners }, ...listeners };
+}
+
+const plan: Payment = {
+  id: "p1",
+  team_id: null,
+  user_id: "u1",
+  name: "Laptop",
+  amount: 1200,
+  currency: "TRY",
+  start_date: "2026-06-10",
+  day_of_month: 10,
+  total_installments: 12,
+  paid_installments: 0,
+  created_at: "",
+};
+
+beforeEach(() => {
+  vi.stubGlobal("window", { HTMLIFrameElement: class {} });
+  state.form = null;
+  state.date = null;
+  state.lines = null;
+  state.put.mockClear();
+  state.payments = [plan];
+});
+
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = null;
+  vi.unstubAllGlobals();
+});
+
+describe("OccurrenceEditScreen submit", () => {
+  it("keeps the plan's share when only the date of an instalment without its own amount changes", async () => {
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    expect(state.date?.value).toBe("2026-08-10");
+    expect(state.lines?.lines).toEqual([{ currency: "TRY", amount: "100" }]);
+    await act(async () => state.date!.onChange("2026-08-20"));
+    await act(async () => state.form!.onSubmit());
+    expect(state.put).toHaveBeenCalledWith("/api/payments/p1/override", {
+      installment_index: 2,
+      due_date: "2026-08-20",
+      amounts: [],
+    });
+  });
+});
