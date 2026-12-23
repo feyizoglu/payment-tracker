@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   toggleView: (_v: string) => undefined as void,
   pills: null as null | { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void },
   toast: null as null | { text: string; onUndo: () => void },
+  retry: null as null | (() => void),
   sheet: null as null | {
     target: null | { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment };
     subtitle: string;
@@ -39,7 +40,10 @@ vi.mock("react-native", async () => {
   const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
   return {
     ActivityIndicator: () => null,
-    Pressable: pass,
+    Pressable: ({ children, onPress }: { children?: unknown; onPress?: () => void }) => {
+      state.retry = onPress ?? null;
+      return h(Fragment, null, children as never);
+    },
     RefreshControl: () => null,
     ScrollView: pass,
     Text: ({ children }: { children?: unknown }) => {
@@ -414,6 +418,41 @@ describe("Payments mark paid", () => {
     await flush();
     expect(march().isPaid).toBe(true);
     expect(paymentFetches()).toBe(3);
+  });
+
+  it("keeps the newer load's lists when an older load answers late", async () => {
+    await render();
+    get.mockClear();
+    let answer: (v: Payment[]) => void = () => undefined;
+    get.mockImplementationOnce(() => new Promise((r) => (answer = r as typeof answer)));
+    await act(async () => {
+      state.sheet!.onChanged();
+    });
+    get.mockImplementationOnce(async () => [{ ...loan, paid_installments: 3 }]);
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(march().isPaid).toBe(true);
+    await act(async () => answer([loan]));
+    await flush();
+    expect(march().isPaid).toBe(true);
+    expect(paymentFetches()).toBe(2);
+  });
+
+  it("takes the failure message away when the banner's retry loads again", async () => {
+    const patch = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    Object.assign(state.auth.api, { patch });
+    await render();
+    await act(async () => {
+      await list().onTogglePaid(march());
+    });
+    await flush();
+    expect(state.texts).toContain("offline");
+    state.texts = [];
+    await act(async () => state.retry!());
+    await flush();
+    expect(state.texts).not.toContain("offline");
   });
 
   it("keeps the failure message on screen after the reload succeeds", async () => {

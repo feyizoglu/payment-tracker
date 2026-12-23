@@ -89,6 +89,15 @@ describe("Dashboard", () => {
     expect(shows("Could not update")).toBe(false);
   });
 
+  it("takes the failure message away when the lists load again on another try", async () => {
+    serve(() => new Refused());
+    await render();
+    await click("Loan: mark as paid");
+    expect(shows("Could not update")).toBe(true);
+    await click("Try again");
+    expect(shows("Could not update")).toBe(false);
+  });
+
   it("does not let an older load take a stored tick back", async () => {
     let answer: (v: unknown) => void = () => undefined;
     let slow = false;
@@ -110,6 +119,26 @@ describe("Dashboard", () => {
     await submit();
     await click("Back to the month");
     await click("Loan: mark as paid");
+    expect(shows("Paid (1)")).toBe(true);
+    await run(() => answer([loan]));
+    expect(shows("Paid (1)")).toBe(true);
+    expect(loads(fetch)).toBe(3);
+  });
+
+  it("keeps the newer load's lists when an older load answers late", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    let next: "refuse" | "hold" | "new" = "refuse";
+    const fetch = stubFetch((url) => {
+      if (url !== "/api/payments?filter=all") return lists[url];
+      if (next === "refuse") return new Refused();
+      if (next === "new") return [{ ...loan, paid_installments: 3 }];
+      return new Promise((r) => (answer = r));
+    });
+    await render();
+    next = "hold";
+    await click("Try again");
+    next = "new";
+    await click("Try again");
     expect(shows("Paid (1)")).toBe(true);
     await run(() => answer([loan]));
     expect(shows("Paid (1)")).toBe(true);
