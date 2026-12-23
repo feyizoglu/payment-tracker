@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
+import type { EditDraft } from "@ptracker/shared/amount-lines";
 
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
@@ -17,7 +18,7 @@ const state = vi.hoisted(() => ({
     canManage: boolean;
     onClose: () => void;
     onChanged: () => void;
-    onMoreOptions: (o: Occurrence) => void;
+    onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
     onEditSeries: (o: Occurrence) => void;
   },
   calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void },
@@ -700,6 +701,19 @@ describe("Payments team filter and detail sheet", () => {
     expect(router.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/occurrence-edit" }));
     state.sheet!.onEditSeries(line);
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment/[id]", params: { id: "p-1" } });
+  });
+
+  it("takes what was typed in the sheet to the occurrence screen", async () => {
+    const { router } = await import("expo-router");
+    await render();
+    const line = state.list!.occurrences.find((o) => o.name === "Mine")!;
+    state.sheet!.onMoreOptions(line, { date: "2026-12-12", amount: "90" });
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pathname: "/occurrence-edit",
+        params: expect.objectContaining({ date: "2026-12-12", amount: "90" }),
+      })
+    );
   });
 });
 
