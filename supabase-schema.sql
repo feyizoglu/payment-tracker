@@ -113,7 +113,8 @@ alter table recurring_entries add column if not exists due_date date;
 -- keep a single series row without rewriting history.
 alter table recurring_payments add column if not exists day_changes jsonb;
 
--- Enable Row Level Security
+-- Row level security is on for every table, with no policies: only the server's service-role
+-- client may touch them, never the public anon key.
 alter table users enable row level security;
 alter table teams enable row level security;
 alter table team_members enable row level security;
@@ -122,75 +123,6 @@ alter table assets enable row level security;
 alter table payment_overrides enable row level security;
 alter table recurring_payments enable row level security;
 alter table recurring_entries enable row level security;
-
--- RLS Policies: service role bypasses all (used by API)
--- Users can read themselves
-create policy "Users can read own profile"
-  on users for select using (true);
-
-create policy "Service role can manage users"
-  on users for all using (true);
-
--- Teams: members can read their teams
-create policy "Team members can view teams"
-  on teams for select
-  using (
-    id in (select team_id from team_members where user_id = (
-      select id from users where email = current_setting('request.jwt.claims', true)::json->>'email'
-    ))
-  );
-
--- Payments: team members can see team payments
-create policy "Team members can view payments"
-  on payments for select using (true);
-
-create policy "Authenticated users can insert payments"
-  on payments for insert with check (true);
-
-create policy "Users can update their own payments"
-  on payments for update using (true);
-
-create policy "Users can delete their own payments"
-  on payments for delete using (true);
-
--- Assets policies
-create policy "Users can view their own and team assets"
-  on assets for select using (true);
-
-create policy "Users can insert assets"
-  on assets for insert with check (true);
-
-create policy "Users can delete their own assets"
-  on assets for delete using (true);
-
--- Recurring payments policies (service role bypasses; mirror payments)
-create policy "Members can view recurring payments"
-  on recurring_payments for select using (true);
-create policy "Users can insert recurring payments"
-  on recurring_payments for insert with check (true);
-create policy "Users can update recurring payments"
-  on recurring_payments for update using (true);
-create policy "Users can delete recurring payments"
-  on recurring_payments for delete using (true);
-
-create policy "Members can view recurring entries"
-  on recurring_entries for select using (true);
-create policy "Users can insert recurring entries"
-  on recurring_entries for insert with check (true);
-create policy "Users can update recurring entries"
-  on recurring_entries for update using (true);
-create policy "Users can delete recurring entries"
-  on recurring_entries for delete using (true);
-
--- Payment overrides policies (service role bypasses; mirror payments)
-drop policy if exists "Members can view payment overrides" on payment_overrides;
-drop policy if exists "Users can insert payment overrides" on payment_overrides;
-drop policy if exists "Users can update payment overrides" on payment_overrides;
-drop policy if exists "Users can delete payment overrides" on payment_overrides;
-create policy "Members can view payment overrides" on payment_overrides for select using (true);
-create policy "Users can insert payment overrides" on payment_overrides for insert with check (true);
-create policy "Users can update payment overrides" on payment_overrides for update using (true);
-create policy "Users can delete payment overrides" on payment_overrides for delete using (true);
 
 -- Mobile push notification device tokens
 create table if not exists devices (
@@ -203,16 +135,6 @@ create table if not exists devices (
 );
 
 alter table devices enable row level security;
-
--- Devices policies (service role bypasses; mirror other tables)
-drop policy if exists "Users can view devices" on devices;
-drop policy if exists "Users can insert devices" on devices;
-drop policy if exists "Users can update devices" on devices;
-drop policy if exists "Users can delete devices" on devices;
-create policy "Users can view devices" on devices for select using (true);
-create policy "Users can insert devices" on devices for insert with check (true);
-create policy "Users can update devices" on devices for update using (true);
-create policy "Users can delete devices" on devices for delete using (true);
 
 -- Shared event expense splitting. RLS on with no policies: only the server's
 -- service-role client may touch these tables, never the public anon key.
@@ -440,3 +362,15 @@ as $$
 $$;
 
 revoke all on function vocab_word_answer(uuid, uuid, boolean) from public, anon, authenticated;
+
+-- An older database may still have policies, under names this file no longer knows, that let the
+-- anon key in. Keep this block last: it removes every policy.
+do $$
+declare
+  p record;
+begin
+  for p in select tablename, policyname from pg_policies where schemaname = 'public' loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end;
+$$;
