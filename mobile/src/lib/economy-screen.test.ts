@@ -12,13 +12,18 @@ const state = vi.hoisted(() => ({
   pressables: [] as { label: string; onPress: () => void }[],
   groups: [] as unknown[],
   gateRenders: 0,
+  teams: [] as { id: string; name: string }[],
+  focus: () => undefined as void,
 }));
 
 vi.mock("expo-router", async () => {
   const { useEffect } = await import("react");
   return {
     router: { push: vi.fn() },
-    useFocusEffect: (cb: () => void) => useEffect(() => cb(), [cb]),
+    useFocusEffect: (cb: () => void) => {
+      state.focus = cb;
+      useEffect(() => cb(), [cb]);
+    },
   };
 });
 vi.mock("react-native", async () => {
@@ -68,7 +73,7 @@ vi.mock("@/components/tab-screen", async () => {
 });
 vi.mock("@/lib/auth-context", () => {
   const assets = [{ id: "a1", user_id: "u1", team_id: null, bank_name: "Bank", currency: "USD", amount: 5, created_at: "" }];
-  const api = { get: async (path: string) => (path === "/api/assets" ? assets : []) };
+  const api = { get: async (path: string) => (path === "/api/assets" ? assets : state.teams) };
   return { useAuth: () => ({ api, user: { id: "u1" } }) };
 });
 vi.mock("@/lib/economy-storage", () => ({
@@ -116,6 +121,7 @@ beforeEach(() => {
   state.pressables = [];
   state.groups = [];
   state.gateRenders = 0;
+  state.teams = [];
 });
 
 afterEach(async () => {
@@ -151,5 +157,18 @@ describe("Economy modal routes", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/asset/[id]", params: { id: "a1" } });
     group.onAdd("Bank");
     expect(router.push).toHaveBeenCalledWith({ pathname: "/asset-form", params: { bankName: "Bank" } });
+  });
+});
+
+describe("Economy team filter", () => {
+  it("shows every asset again when the filtered team is gone", async () => {
+    state.teams = [{ id: "t-1", name: "Ev" }];
+    await mount();
+    state.groups = [];
+    await act(async () => press("Ev"));
+    expect(state.groups).toEqual([]);
+    state.teams = [];
+    await act(async () => state.focus());
+    await vi.waitFor(() => expect(state.groups.length).toBeGreaterThan(0));
   });
 });

@@ -77,6 +77,23 @@ describe("Dashboard", () => {
     expect(loads(fetch)).toBe(2);
   });
 
+  it("takes a refused tick back in the payment's open dialog too", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const fetch = serve(() => new Promise((r) => (answer = r)));
+    await render();
+    await run(() => {
+      (tick()!.props.onClick as () => void)();
+    });
+    await click("Paid (1)");
+    await click("Loan10 Nov Tue");
+    expect(shows("Mark as unpaid")).toBe(true);
+    await run(() => answer(new Refused()));
+    expect(shows("Mark as unpaid")).toBe(false);
+    await click("Mark as paid");
+    expect(sent(fetch)?.body).toEqual({ paid_installments: 3 });
+    await run(() => answer(null));
+  });
+
   it("takes the failure message away when the next tick goes through", async () => {
     let refuse = true;
     serve(() => (refuse ? new Refused() : null));

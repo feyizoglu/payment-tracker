@@ -114,6 +114,15 @@ describe("formAmounts", () => {
     expect(formAmounts({ occurrence: installmentOcc, payment, lines: [...initial], initialLines: initial })).toEqual([]);
   });
 
+  it("does not take an added row left blank for a change", () => {
+    const blank = { currency: "USD", amount: " " };
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [...initial, blank], initialLines: initial })).toEqual([]);
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [...initial, { ...blank, amount: "5" }], initialLines: initial })).toEqual([
+      { currency: "TRY", amount: 100 },
+      { currency: "USD", amount: 5 },
+    ]);
+  });
+
   it("saves a changed amount, an instalment's own amount and a reminder's amount", () => {
     const own: Payment = {
       ...payment,

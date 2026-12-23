@@ -26,7 +26,7 @@ import type { EditDraft } from "@/lib/amount-lines";
 import { formatMonthYear, shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
-import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@/lib/mark-paid";
+import { planMarkPaid, planUndoPaid, withPaidState, type ListEdit, type MarkPaidPlan } from "@/lib/mark-paid";
 import { parseMonthParam } from "@/lib/month-param";
 import { filterByTeam, summarizePaid } from "@/lib/month-view";
 import { savingKey } from "@/lib/occurrences";
@@ -390,7 +390,7 @@ function Dashboard() {
       ) : null}
       {open?.kind === "payment" ? (
         <PaymentDialog
-          target={open.target}
+          target={withPaidState(open.target, payments, recurrings)}
           place={placeOf(open.target.occurrence)}
           toggling={busyKeys.length > 0}
           canManage={canManage(open.target.occurrence, meId, teams)}

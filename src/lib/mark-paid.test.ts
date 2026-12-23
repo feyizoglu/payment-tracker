@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planMarkPaid, planUndoPaid, withRecurringEntry, type ListEdit } from "./mark-paid";
+import { planMarkPaid, planUndoPaid, withPaidState, withRecurringEntry, type ListEdit } from "./mark-paid";
 import type { Occurrence, Payment, RecurringEntry, RecurringPayment } from "@/types";
 
 const payment = (over: Partial<Payment> = {}): Payment => ({
@@ -233,5 +233,29 @@ describe("planUndoPaid", () => {
       method: "PUT",
       body: { period: "2026-11-01", is_paid: false },
     });
+  });
+});
+
+describe("withPaidState", () => {
+  it("gives an opened instalment the paid count of the list, and leaves the rest as it was opened", () => {
+    const opened = { occurrence: installment({ isPaid: true }), lines: [installment({ isPaid: true })], payment: payment({ paid_installments: 3 }) };
+    const next = withPaidState(opened, [payment({ paid_installments: 2, amount: 900 })], []);
+    expect(next.occurrence).toEqual(installment());
+    expect(next.lines).toEqual([installment()]);
+    expect(next.payment).toEqual(payment({ paid_installments: 2 }));
+  });
+
+  it("follows a reminder's month, one without an entry included", () => {
+    const opened = { occurrence: monthly({ isPaid: true }), lines: [monthly({ isPaid: true })] };
+    expect(withPaidState(opened, [], [recurring([entry()])]).occurrence.isPaid).toBe(false);
+    expect(withPaidState(opened, [], [recurring()]).occurrence.isPaid).toBe(false);
+  });
+
+  it("is the same object when nothing changed or the series is not in the list", () => {
+    const opened = { occurrence: installment(), lines: [installment()], payment: payment() };
+    expect(withPaidState(opened, [payment()], [])).toBe(opened);
+    expect(withPaidState(opened, [], [])).toBe(opened);
+    const bill = { occurrence: monthly({ isPaid: true }), lines: [monthly({ isPaid: true })] };
+    expect(withPaidState(bill, [], [])).toBe(bill);
   });
 });

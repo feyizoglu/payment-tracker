@@ -170,6 +170,20 @@ describe("PaymentSheet", () => {
     expect(state.texts).toContain("15 March 2026, Personal, You");
   });
 
+  it("keeps what was typed when the paid state changes, and starts over when it is opened again", async () => {
+    const target = (isPaid: boolean) => ({ occurrence: { ...installment, isPaid }, lines: [{ ...installment, isPaid }], payment: loan });
+    await show(target(true));
+    await press("Edit this installment");
+    await act(async () => state.amount!.onChangeText("90"));
+    await show(target(false));
+    expect(state.amount!.value).toBe("90");
+    await show(null);
+    await show(target(false));
+    expect(state.amount).toBeNull();
+    await press("Mark as paid");
+    expect(calls.onTogglePaid).toHaveBeenCalledWith(target(false).occurrence);
+  });
+
   it("keeps the exact amount when only the date is changed", async () => {
     const third = { ...installment, amount: 12.345 };
     const override = { id: "o-1", payment_id: "p-1", installment_index: 2, due_date: null, amount: 12.345, created_at: "" };

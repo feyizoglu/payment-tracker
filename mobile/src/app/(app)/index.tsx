@@ -11,7 +11,7 @@ import { shownCalendarDay } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
 import { savingKey } from "@/lib/occurrences";
-import { planMarkPaid, planUndoPaid, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
+import { planMarkPaid, planUndoPaid, withPaidState, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
 import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
 import { canManage } from "@ptracker/shared/teams";
 import { fillTemplate } from "@ptracker/shared/word-game";
@@ -201,6 +201,7 @@ export default function Payments() {
     },
     [occurrences, payments]
   );
+  const sheetTarget = useMemo(() => sheet && withPaidState(sheet, payments, recurrings), [sheet, payments, recurrings]);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   const onMoreOptions = useCallback((o: Occurrence, draft?: EditDraft) => {
@@ -298,7 +299,7 @@ export default function Payments() {
       </ScrollView>
       {toast ? <UndoToast text={toast.text} undoLabel={t.undo} onUndo={onUndo} /> : null}
       <PaymentSheet
-        target={sheet}
+        target={sheetTarget}
         subtitle={sheetSubtitle}
         toggling={busyKeys.length > 0}
         canManage={sheet !== null && canManage(sheet.occurrence, user?.id, teams)}

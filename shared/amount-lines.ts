@@ -94,9 +94,11 @@ export function formAmounts(params: {
   initialLines: AmountLine[];
 }): CurrencyAmount[] | null {
   const { occurrence, payment, lines, initialLines } = params;
+  const filled = (rows: AmountLine[]) => rows.filter((row) => row.amount.trim() !== "");
+  const before = filled(initialLines);
+  const after = filled(lines);
   const untouched =
-    lines.length === initialLines.length &&
-    lines.every((line, i) => line.amount === initialLines[i].amount && line.currency === initialLines[i].currency);
+    after.length === before.length && after.every((line, i) => line.amount === before[i].amount && line.currency === before[i].currency);
   return untouched && !hasOwnAmount(occurrence, payment) ? [] : parseAmountLines(lines);
 }
 
