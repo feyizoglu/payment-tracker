@@ -11,7 +11,8 @@ import { occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { fillTemplate } from "@/lib/word-game";
-import type { Occurrence } from "@/types";
+import { canManage } from "@/lib/teams";
+import type { Occurrence, Team } from "@/types";
 
 const TITLE_KEYS = {
   late: "groupLate",
@@ -28,6 +29,7 @@ export default function MonthList({
   people,
   meId,
   busyKeys,
+  teams,
   onTogglePaid,
   onOpen,
 }: {
@@ -37,6 +39,7 @@ export default function MonthList({
   people: People;
   meId?: string;
   busyKeys: string[];
+  teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -53,6 +56,7 @@ export default function MonthList({
         people={people}
         meId={meId}
         busy={busyKeys.includes(savingKey(o))}
+        canManage={canManage(o, meId, teams)}
         onTogglePaid={onTogglePaid}
         onOpen={onOpen}
       />

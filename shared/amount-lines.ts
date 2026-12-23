@@ -66,6 +66,28 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
   return amounts;
 }
 
+// An instalment without its own amount follows the plan's total.
+function hasOwnAmount(occurrence: Occurrence, payment?: Payment): boolean {
+  if (occurrence.kind === "recurring") return true;
+  const override = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
+  return !!override?.amounts?.length || override?.amount != null;
+}
+
+// What the full form saves. The share of the plan it was filled with is only stored once it is
+// changed, or a later change of the plan's total would skip this instalment. Null on an invalid row.
+export function formAmounts(params: {
+  occurrence: Occurrence;
+  payment?: Payment;
+  lines: AmountLine[];
+  initialLines: AmountLine[];
+}): CurrencyAmount[] | null {
+  const { occurrence, payment, lines, initialLines } = params;
+  const untouched =
+    lines.length === initialLines.length &&
+    lines.every((line, i) => line.amount === initialLines[i].amount && line.currency === initialLines[i].currency);
+  return untouched && !hasOwnAmount(occurrence, payment) ? [] : parseAmountLines(lines);
+}
+
 // What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
 // alone is taken from the stored one, and an instalment without its own amount keeps following the
 // plan's total. A month without an amount can still move to another day.
@@ -80,9 +102,7 @@ export function quickEditAmounts(params: {
   const { occurrence, payment, text, initialText, moved } = params;
   if (occurrence.amount == null && text.trim() === "") return moved ? [] : null;
   if (occurrence.amount != null && text === initialText) {
-    const override = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
-    const own = occurrence.kind === "recurring" || !!override?.amounts?.length || override?.amount != null;
-    return own ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
+    return hasOwnAmount(occurrence, payment) ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
   }
   const amount = parseAmount(text);
   return amount > 0 ? [{ currency: occurrence.currency, amount }] : null;

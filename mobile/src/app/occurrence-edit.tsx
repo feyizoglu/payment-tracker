@@ -16,8 +16,8 @@ import { formatDayLong } from "@/lib/calendar";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import {
   findOccurrence,
+  formAmounts,
   initialAmountLines,
-  parseAmountLines,
   parseOccurrenceRef,
   shouldShowScope,
   type AmountLine,
@@ -43,6 +43,7 @@ export default function OccurrenceEditScreen() {
   const [initialDate, setInitialDate] = useState("");
   const [date, setDate] = useState("");
   const [lines, setLines] = useState<AmountLine[]>([]);
+  const [initial, setInitial] = useState<{ payment?: Payment; lines: AmountLine[] }>({ lines: [] });
   const [scope, setScope] = useState<"one" | "forward">("one");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,9 @@ export default function OccurrenceEditScreen() {
         setOccurrence(found);
         setInitialDate(iso);
         setDate(iso);
-        setLines(initialAmountLines(found, payments ?? [], recurrings ?? []));
+        const filled = initialAmountLines(found, payments ?? [], recurrings ?? []);
+        setLines(filled);
+        setInitial({ payment: payments?.find((p) => p.id === found.sourceId), lines: filled });
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : t.loadFailed);
@@ -106,7 +109,7 @@ export default function OccurrenceEditScreen() {
   async function submit(reset: boolean) {
     if (!occurrence) return;
 
-    const amounts = reset ? [] : parseAmountLines(lines);
+    const amounts = reset ? [] : formAmounts({ occurrence, payment: initial.payment, lines, initialLines: initial.lines });
     if (amounts === null) {
       setError(t.amountPositive);
       return;

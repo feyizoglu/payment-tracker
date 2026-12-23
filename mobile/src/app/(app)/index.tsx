@@ -66,12 +66,12 @@ export default function Payments() {
       const [p, r, tm] = await Promise.all([
         api.get<Payment[]>("/api/payments?filter=all"),
         api.get<RecurringPayment[]>("/api/recurring?filter=all"),
-        // Only tints the rows; a failure here must not hide the payments.
-        api.get<Team[]>("/api/teams").catch(() => [] as Team[]),
+        // A failure here keeps the known teams and must not hide the payments.
+        api.get<Team[]>("/api/teams").catch(() => null),
       ]);
       setPayments(p);
       setRecurrings(r);
-      setTeams(tm);
+      if (tm) setTeams(tm);
       refreshWidget();
     } catch (e) {
       setError(e instanceof Error ? e.message : t.loadFailed);
@@ -259,6 +259,7 @@ export default function Payments() {
             people={people}
             meId={user?.id}
             busyKeys={busyKeys}
+            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -272,6 +273,7 @@ export default function Payments() {
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             busyKeys={busyKeys}
+            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />

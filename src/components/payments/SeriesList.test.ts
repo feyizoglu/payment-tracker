@@ -53,6 +53,12 @@ describe("SeriesList", () => {
     expect(tick().props.disabled).toBe(true);
   });
 
+  it("does not offer the ticks of someone else's plan", async () => {
+    await render({ payments: [{ ...loan, user_id: "u-2" }] });
+    await click("Loan: Number of Installments");
+    await expect(click("15 Mar 2026: mark as paid")).rejects.toThrow("is disabled");
+  });
+
   it("shows what is left of a plan in each currency", async () => {
     const override = {
       id: "o-1", payment_id: "p-1", installment_index: 1, due_date: null, amount: null, created_at: "",

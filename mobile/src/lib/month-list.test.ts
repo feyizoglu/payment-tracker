@@ -74,7 +74,7 @@ async function render(occurrences: Occurrence[], month = 11, busyKeys: string[] 
   await act(async () =>
     root?.render(
       createElement(MonthList, {
-        year: 2026, month, occurrences, people: {}, busyKeys, onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month, occurrences, people: {}, busyKeys, teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );

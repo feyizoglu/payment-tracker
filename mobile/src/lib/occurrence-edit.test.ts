@@ -5,6 +5,7 @@ import {
   findOccurrence,
   initialAmountLines,
   parseAmountLines,
+  formAmounts,
   occurrenceEditRoute,
   seriesEditRoute,
   shouldShowScope,
@@ -103,6 +104,28 @@ describe("findOccurrence", () => {
 
   it("returns null when nothing matches", () => {
     expect(findOccurrence(list, { kind: "recurring", sourceId: "r1", period: "2026-09-01" })).toBeNull();
+  });
+});
+
+describe("formAmounts", () => {
+  const initial = [{ currency: "TRY", amount: "100" }];
+
+  it("leaves an untouched instalment on the plan's share", () => {
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [...initial], initialLines: initial })).toEqual([]);
+  });
+
+  it("saves a changed amount, an instalment's own amount and a reminder's amount", () => {
+    const own: Payment = {
+      ...payment,
+      overrides: [{ id: "o1", payment_id: "p1", installment_index: 2, due_date: null, amount: 100, created_at: "" }],
+    };
+    const saved = [{ currency: "TRY", amount: 100 }];
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [{ currency: "TRY", amount: "90" }], initialLines: initial })).toEqual([
+      { currency: "TRY", amount: 90 },
+    ]);
+    expect(formAmounts({ occurrence: installmentOcc, payment: own, lines: initial, initialLines: initial })).toEqual(saved);
+    expect(formAmounts({ occurrence: recurringOcc, lines: initial, initialLines: initial })).toEqual(saved);
+    expect(formAmounts({ occurrence: installmentOcc, payment, lines: [{ currency: "TRY", amount: "x" }], initialLines: initial })).toBeNull();
   });
 });
 

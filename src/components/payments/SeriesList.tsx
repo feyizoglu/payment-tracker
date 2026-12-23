@@ -109,7 +109,7 @@ function PaymentRow({
                   role="checkbox"
                   aria-checked={inst.isPaid}
                   aria-label={fillTemplate(inst.isPaid ? t.markUnpaidLabel : t.markPaidLabel, { name: day })}
-                  disabled={busyKeys.includes(savingKey(occurrence))}
+                  disabled={!manage || busyKeys.includes(savingKey(occurrence))}
                   onClick={() => onTogglePaid(occurrence)}
                   className="flex h-11 w-[52px] shrink-0 items-center justify-center disabled:opacity-50"
                 >

@@ -31,8 +31,8 @@ function nodes(node: unknown): Node[] {
   return [el, ...nodes(el.props.children)];
 }
 
-const row = (o: Occurrence, busy = false) =>
-  OccurrenceRow({ occurrence: o, people, meId: "me", busy, onTogglePaid, onOpen }) as Node;
+const row = (o: Occurrence, busy = false, canManage = true) =>
+  OccurrenceRow({ occurrence: o, people, meId: "me", busy, canManage, onTogglePaid, onOpen }) as Node;
 const texts = (tree: Node) => nodes(tree).filter((n) => n.type === Text).map((n) => n.props.children);
 const buttons = (tree: Node) => nodes(tree).filter((n) => n.type === Pressable);
 
@@ -68,6 +68,13 @@ describe("OccurrenceRow", () => {
     expect(onOpen).not.toHaveBeenCalled();
     (rest.props.onPress as () => void)();
     expect(onOpen).toHaveBeenCalledWith(bill);
+  });
+
+  it("locks the circle of a payment only its owner can change", () => {
+    const [circle, rest] = buttons(row(bill, false, false));
+    expect(circle.props.disabled).toBe(true);
+    expect(circle.props.accessibilityState).toEqual({ checked: false, disabled: true });
+    expect(rest.props.disabled).toBeFalsy();
   });
 
   it("locks the circle, not the row, while its change is being saved", () => {

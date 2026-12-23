@@ -18,6 +18,7 @@ export default function OccurrenceRow({
   people,
   meId,
   busy,
+  canManage,
   onTogglePaid,
   onOpen,
 }: {
@@ -25,6 +26,7 @@ export default function OccurrenceRow({
   people: People;
   meId?: string;
   busy: boolean;
+  canManage: boolean; // the server refuses a tick on someone else's payment
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -38,7 +40,7 @@ export default function OccurrenceRow({
         role="checkbox"
         aria-checked={o.isPaid}
         aria-label={fillTemplate(o.isPaid ? t.markUnpaidLabel : t.markPaidLabel, { name: o.name })}
-        disabled={busy}
+        disabled={busy || !canManage}
         onClick={() => onTogglePaid(o)}
         className="group flex h-16 w-[52px] shrink-0 items-center justify-center disabled:opacity-50"
       >

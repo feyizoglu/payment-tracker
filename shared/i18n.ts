@@ -29,7 +29,6 @@ const translations = {
     featureTeamTitle: "Team Sharing",
     featureTeamDesc: "Create teams and invite members to share and manage payments together.",
     // Dashboard
-    monthlyTotal: "Monthly Total",
     all: "All",
     personal: "Personal",
     monthly: "Monthly",
@@ -37,12 +36,9 @@ const translations = {
     teams: "Teams",
     signOut: "Sign out",
     noPayments: "No payments found",
-    noPaymentsHint: 'Click "Add Payment" to get started',
     // Calendar
     paid: "paid",
     total: "total",
-    noPaymentsDay: "— no payments",
-    installmentOf: "Installment",
     of: "of",
     // Payment Form
     addPaymentTitle: "Add Payment",
@@ -50,19 +46,13 @@ const translations = {
     paymentNamePlaceholder: "e.g. Car loan, Laptop installment",
     totalAmount: "Total Amount",
     firstPaymentDate: "First Payment Date",
-    firstPaymentDateHint: "Each installment will be due on the same day of subsequent months.",
     numberOfInstallments: "Number of Installments",
     monthlyPayment: "Monthly payment",
-    addToTeam: "Add to Team (optional)",
     personalOption: "Personal",
     cancel: "Cancel",
     adding: "Adding…",
     // Payment Form - amount mode
-    amountMode: "Entry Mode",
-    totalMode: "Total Amount",
-    perInstallmentMode: "Per Installment",
     perInstallmentAmount: "Installment Amount",
-    addedBy: "Added by",
     addFor: "Add for",
     myself: "Myself",
     // Payment Card
@@ -73,10 +63,8 @@ const translations = {
     editPayment: "Edit Payment",
     save: "Save",
     // Date Range Report
-    dateRangeReport: "Date Range",
     startDate: "Start Date",
     endDate: "End Date",
-    totalDue: "Total Due",
     remaining: "Remaining",
     noPaymentsRange: "No payments in this range",
     // Teams Panel
@@ -108,7 +96,6 @@ const translations = {
     ratesUpdated: "Rates updated",
     ratesError: "Could not fetch rates",
     goldError: "Gold price unavailable",
-    enterGoldManually: "Enter manually",
     manualGoldTitle: "Enter Gold Prices",
     manualGoldDesc: "Enter current prices in Turkish Lira (₺). They will be converted to your display currency automatically.",
     manualGoldNoTRY: "No exchange rate available. Please refresh rates first.",
@@ -119,7 +106,6 @@ const translations = {
     addingAsset: "Adding…",
     addAssetTitle: "Add Asset",
     editAsset: "Edit Asset",
-    ratesLastUpdated: "Last updated",
     goldGrams: "g",
     never: "Never",
     // Gold types
@@ -142,7 +128,6 @@ const translations = {
     recurringDeleteConfirm: "This reminder and all its monthly entries will be deleted. Continue?",
     dayOfMonthLabel: "Day of month",
     noEndDate: "No end date",
-    untilMonth: "Until",
     // Installment overrides
     editInstallment: "Edit Installment",
     installmentDate: "Date",
@@ -167,7 +152,6 @@ const translations = {
     dayRange: "Day of month must be between 1 and 31",
     paymentDeleteConfirm: "This payment and all its installments will be deleted. Continue?",
     // Economy
-    accountsCount: "{count} accounts",
     assetDeleteConfirm: "This asset will be deleted. Continue?",
     currencyUSD: "US Dollar",
     currencyEUR: "Euro",
@@ -402,7 +386,6 @@ const translations = {
     huntTagline: "Bounce coins, pay the bills",
     huntTag: "Aim",
     imposterTitle: "Imposter",
-    imposterDesc: "Everyone sees the secret word except the imposter. Talk it out and find them.",
     imposterPlayers: "Players",
     imposterAddPlayer: "Add player",
     imposterPlayerName: "Name",
@@ -473,7 +456,6 @@ const translations = {
     imposterSummaryMinutes: "{n} min",
     imposterSummaryNoTimer: "no timer",
     wordTitle: "Describe It",
-    wordDesc: "Describe the word to your team without saying it. Two teams, one phone.",
     wordStepTeams: "Teams",
     wordStepWords: "Words",
     wordStepRules: "Rules",
@@ -576,7 +558,6 @@ const translations = {
     pinBackToGames: "Back to games",
     // Wolf Night
     wolfTitle: "Wolf Night",
-    wolfDesc: "A few players are secretly wolves. Talk by day, vote, and find them before they win.",
     wolfRoleWolf: "Wolf",
     wolfRoleVillager: "Villager",
     wolfRoleSeer: "Seer",
@@ -686,7 +667,6 @@ const translations = {
     wolfNewGame: "New game",
     // Hot Potato
     potatoTitle: "Hot Potato",
-    potatoDesc: "Say an answer and pass the phone on before the hidden fuse goes off. Whoever holds it loses a life.",
     potatoLives: "Lives",
     potatoErrLives: "Choose 1 to 5 lives",
     potatoFuse: "Fuse",
@@ -730,7 +710,6 @@ const translations = {
     potatoTaskArts: "A word about the arts starting with {letter}",
     // Who Am I?
     whoTitle: "Who Am I?",
-    whoDesc: "Hold the phone to your forehead and guess the name on it from the others' hints.",
     whoStepPlayers: "Players",
     whoStepCards: "Cards",
     whoStepRules: "Rules",
@@ -782,7 +761,6 @@ const translations = {
     whoNewGame: "New game",
     // Scale
     scaleTitle: "Scale",
-    scaleDesc: "One clue, one needle: find the hidden spot between two opposites.",
     scaleTurns: "Turns per team",
     scaleTurnsHint: "Each turn, the team's next player gives the clue.",
     scaleErrRules: "Choose 4, 6 or 8 turns per team",
@@ -816,7 +794,6 @@ const translations = {
     scaleNewGame: "New game",
     // One Clue
     clueTitle: "One Clue",
-    clueDesc: "Everyone writes one clue for a secret word, and clues that match are thrown out. Together, help one player guess it.",
     clueStepPlayers: "Players",
     clueStepRules: "Rules",
     clueDeck: "Words per game",
@@ -873,14 +850,11 @@ const translations = {
     cluePlayAgain: "Play again",
     clueNewGame: "New game",
     planeTitle: "Paper Plane",
-    planeDesc: "Tap to climb, let go to glide. Fly through the gaps as far as you can.",
     planeKeyHint: "Tap or press Space to climb.",
     towerTitle: "Book Tower",
-    towerDesc: "Stack books as high as you can. One tap drops the next book.",
     towerKeyHint: "Tap or press Space to drop.",
     towerPerfect: "Perfect!",
     secretTitle: "Secret Word",
-    secretDesc: "Find the hidden five-letter word in six tries. Each guess shows which letters fit.",
     secretHint: "Hint: {category}",
     secretStreak: "Streak: {n}",
     secretShort: "Five letters, please.",
@@ -933,7 +907,6 @@ const translations = {
     featureTeamTitle: "Takım Paylaşımı",
     featureTeamDesc: "Takım oluştur ve üyeleri davet ederek ödemeleri birlikte yönetin.",
     // Dashboard
-    monthlyTotal: "Aylık Toplam",
     all: "Tümü",
     personal: "Kişisel",
     monthly: "Aylık",
@@ -941,12 +914,9 @@ const translations = {
     teams: "Takımlar",
     signOut: "Çıkış yap",
     noPayments: "Ödeme bulunamadı",
-    noPaymentsHint: '"Ödeme Ekle" butonuna tıklayarak başlayın',
     // Calendar
     paid: "ödendi",
     total: "toplam",
-    noPaymentsDay: "— ödeme yok",
-    installmentOf: "Taksit",
     of: "/",
     // Payment Form
     addPaymentTitle: "Ödeme Ekle",
@@ -954,19 +924,13 @@ const translations = {
     paymentNamePlaceholder: "ör. Araba kredisi, Laptop taksiti",
     totalAmount: "Toplam Tutar",
     firstPaymentDate: "İlk Ödeme Tarihi",
-    firstPaymentDateHint: "Her taksit, sonraki aylarda aynı gün ödenecektir.",
     numberOfInstallments: "Taksit Sayısı",
     monthlyPayment: "Aylık ödeme",
-    addToTeam: "Takıma ekle (isteğe bağlı)",
     personalOption: "Kişisel",
     cancel: "İptal",
     adding: "Ekleniyor…",
     // Payment Form - amount mode
-    amountMode: "Giriş Modu",
-    totalMode: "Toplam Tutar",
-    perInstallmentMode: "Taksit Başına",
     perInstallmentAmount: "Taksit Tutarı",
-    addedBy: "Ekleyen",
     addFor: "Adına ekle",
     myself: "Kendim",
     // Payment Card
@@ -977,10 +941,8 @@ const translations = {
     editPayment: "Ödemeyi Düzenle",
     save: "Kaydet",
     // Date Range Report
-    dateRangeReport: "Tarih Aralığı",
     startDate: "Başlangıç",
     endDate: "Bitiş",
-    totalDue: "Toplam",
     remaining: "Kalan",
     noPaymentsRange: "Bu aralıkta ödeme yok",
     // Teams Panel
@@ -1012,7 +974,6 @@ const translations = {
     ratesUpdated: "Kurlar güncellendi",
     ratesError: "Kurlar alınamadı",
     goldError: "Altın fiyatı alınamadı",
-    enterGoldManually: "Manuel gir",
     manualGoldTitle: "Altın Fiyatlarını Gir",
     manualGoldDesc: "Güncel fiyatları Türk Lirası (₺) cinsinden girin. Otomatik olarak seçili para birimine çevrilecektir.",
     manualGoldNoTRY: "Döviz kuru mevcut değil. Lütfen önce kurları güncelleyin.",
@@ -1023,7 +984,6 @@ const translations = {
     addingAsset: "Ekleniyor…",
     addAssetTitle: "Varlık Ekle",
     editAsset: "Varlığı Düzenle",
-    ratesLastUpdated: "Son güncelleme",
     goldGrams: "g",
     never: "Hiç",
     // Gold types
@@ -1046,7 +1006,6 @@ const translations = {
     recurringDeleteConfirm: "Bu hatırlatıcı ve tüm aylarındaki kayıtlar silinecek. Devam edilsin mi?",
     dayOfMonthLabel: "Ayın günü",
     noEndDate: "Bitiş yok",
-    untilMonth: "Bitiş",
     // Installment overrides
     editInstallment: "Taksiti Düzenle",
     installmentDate: "Tarih",
@@ -1071,7 +1030,6 @@ const translations = {
     dayRange: "Ayın günü 1 ile 31 arasında olmalı",
     paymentDeleteConfirm: "Bu ödeme ve tüm taksitleri silinecek. Devam edilsin mi?",
     // Ekonomi
-    accountsCount: "{count} hesap",
     assetDeleteConfirm: "Bu varlık silinecek. Devam edilsin mi?",
     currencyUSD: "Amerikan Doları",
     currencyEUR: "Euro",
@@ -1304,7 +1262,6 @@ const translations = {
     huntTagline: "Paraları sektir, faturaları öde",
     huntTag: "Nişan",
     imposterTitle: "Imposter",
-    imposterDesc: "Imposter dışında herkes gizli kelimeyi görür. Konuşun ve imposter'ı bulun.",
     imposterPlayers: "Oyuncular",
     imposterAddPlayer: "Oyuncu ekle",
     imposterPlayerName: "İsim",
@@ -1375,7 +1332,6 @@ const translations = {
     imposterSummaryMinutes: "{n} dakika",
     imposterSummaryNoTimer: "süre yok",
     wordTitle: "Anlat Bul",
-    wordDesc: "Kelimeyi söylemeden takımına anlat. İki takım, tek telefon.",
     wordStepTeams: "Takımlar",
     wordStepWords: "Kelimeler",
     wordStepRules: "Kurallar",
@@ -1478,7 +1434,6 @@ const translations = {
     pinBackToGames: "Oyunlara dön",
     // Kurt Gecesi
     wolfTitle: "Kurt Gecesi",
-    wolfDesc: "Birkaç oyuncu gizlice kurttur. Gündüz konuşun, oylayın ve onlar kazanmadan kurtları bulun.",
     wolfRoleWolf: "Kurt",
     wolfRoleVillager: "Köylü",
     wolfRoleSeer: "Kâhin",
@@ -1588,7 +1543,6 @@ const translations = {
     wolfNewGame: "Yeni oyun",
     // Sıcak Patates
     potatoTitle: "Sıcak Patates",
-    potatoDesc: "Bir cevap söyle ve gizli fitil bitmeden telefonu sıradakine ver. Fitil bittiğinde telefon kimdeyse bir can kaybeder.",
     potatoLives: "Can",
     potatoErrLives: "1 ile 5 arasında can seç",
     potatoFuse: "Fitil",
@@ -1632,7 +1586,6 @@ const translations = {
     potatoTaskArts: "{letter} ile başlayan, sanatla ilgili bir kelime",
     // Who Am I?
     whoTitle: "Ben Kimim?",
-    whoDesc: "Telefonu alnına tut, arkadaşlarının ipuçlarıyla ekrandaki ismi tahmin et.",
     whoStepPlayers: "Oyuncular",
     whoStepCards: "Kartlar",
     whoStepRules: "Kurallar",
@@ -1684,7 +1637,6 @@ const translations = {
     whoNewGame: "Yeni oyun",
     // Ölçek
     scaleTitle: "Ölçek",
-    scaleDesc: "Tek ipucu, tek ibre: iki zıt uç arasındaki gizli noktayı bul.",
     scaleTurns: "Takım başına tur",
     scaleTurnsHint: "Her turda ipucunu takımın sıradaki oyuncusu verir.",
     scaleErrRules: "Takım başına 4, 6 ya da 8 tur seç",
@@ -1718,7 +1670,6 @@ const translations = {
     scaleNewGame: "Yeni oyun",
     // One Clue
     clueTitle: "Tek İpucu",
-    clueDesc: "Herkes gizli kelime için tek kelimelik bir ipucu yazar, aynı olan ipuçları silinir. Bir oyuncunun kelimeyi bulmasına birlikte yardım edin.",
     clueStepPlayers: "Oyuncular",
     clueStepRules: "Kurallar",
     clueDeck: "Oyundaki kelime sayısı",
@@ -1775,14 +1726,11 @@ const translations = {
     cluePlayAgain: "Tekrar oyna",
     clueNewGame: "Yeni oyun",
     planeTitle: "Kağıt Uçak",
-    planeDesc: "Dokun, yüksel; bırak, süzül. Boşluklardan geçerek olabildiğince uzağa uç.",
     planeKeyHint: "Yükselmek için dokun ya da Boşluk tuşuna bas.",
     towerTitle: "Kitap Kulesi",
-    towerDesc: "Kitapları olabildiğince yükseğe diz. Bir dokunuş sıradaki kitabı bırakır.",
     towerKeyHint: "Bırakmak için dokun ya da Boşluk tuşuna bas.",
     towerPerfect: "Tam!",
     secretTitle: "Gizli Kelime",
-    secretDesc: "Gizli beş harfli kelimeyi altı denemede bul. Her tahmin hangi harflerin tuttuğunu gösterir.",
     secretHint: "İpucu: {category}",
     secretStreak: "Seri: {n}",
     secretShort: "Beş harf yaz.",

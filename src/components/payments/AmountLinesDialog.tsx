@@ -7,7 +7,7 @@ import CurrencySelect from "@/components/ui/CurrencySelect";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
 import { button, dialogSize, input, label } from "@/components/ui/styles";
-import { initialAmountLines, parseAmountLines, type AmountLine } from "@/lib/amount-lines";
+import { formAmounts, initialAmountLines, type AmountLine } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
@@ -35,7 +35,8 @@ export default function AmountLinesDialog({
   const initialDate = toIsoDate(o.dueDate);
   const [date, setDate] = useState(initialDate);
   const [scope, setScope] = useState<Scope>("one");
-  const [lines, setLines] = useState<AmountLine[]>(() => initialAmountLines(o, payments, recurrings));
+  const [initialLines] = useState(() => initialAmountLines(o, payments, recurrings));
+  const [lines, setLines] = useState<AmountLine[]>(initialLines);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +44,7 @@ export default function AmountLinesDialog({
     setLines((prev) => prev.map((line, at) => (at === i ? { ...line, ...patch } : line)));
 
   async function submit(reset: boolean) {
-    const amounts = reset ? [] : parseAmountLines(lines);
+    const amounts = reset ? [] : formAmounts({ occurrence: o, payment: payments.find((p) => p.id === o.sourceId), lines, initialLines });
     if (!amounts) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({ occurrence: o, reset, scope, date, initialDate, amounts });
     setBusy(true);

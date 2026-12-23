@@ -665,6 +665,22 @@ describe("Payments team filter and detail sheet", () => {
     expect(state.sheet!.canManage).toBe(true);
   });
 
+  it("keeps the teams it knows when they do not load again", async () => {
+    await render();
+    expect(state.pills!.options.map((o) => o.label)).toContain(team.name);
+    const get = state.auth.api.get;
+    Object.assign(state.auth.api, {
+      get: async (url?: string) => {
+        if (url === "/api/teams") throw new Error("offline");
+        return (get as (url?: string) => Promise<unknown[]>)(url);
+      },
+    });
+    state.pills = null;
+    await act(async () => state.sheet!.onChanged());
+    await flush();
+    expect(state.pills!.options.map((o) => o.label)).toContain(team.name);
+  });
+
   it("sends the sheet's edits to the occurrence and series screens", async () => {
     const { router } = await import("expo-router");
     await render();

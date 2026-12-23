@@ -79,6 +79,7 @@ async function renderCalendar(
         selectedDay: null,
         onSelectDay,
         busyKeys,
+        teams: [],
         onTogglePaid: () => undefined,
         onOpen: () => undefined,
       })
