@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { addTarget, teamIdsOf } from "@/lib/team-access";
+import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   const userId = user.id;
 
   const myTeamIds = await teamIdsOf(db, userId);
+  if (!myTeamIds) return NextResponse.json({ error: TEAMS_UNREADABLE }, { status: 500 });
 
   if (teamId && !myTeamIds.includes(teamId)) {
     return NextResponse.json({ error: "You are not in this team" }, { status: 403 });

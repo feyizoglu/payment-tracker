@@ -71,6 +71,7 @@ const post = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(getSessionUser).mockResolvedValue({ id: "me", email: "me@example.com" } as never);
 });
 
@@ -90,9 +91,10 @@ describe.each([
     expect(reads[0].filters).toEqual([["eq", "team_id", "joined"]]);
   });
 
-  it("refuses a team when the memberships cannot be read", async () => {
-    fakeDb(true);
-    expect((await GET(get("team_id=mine"))).status).toBe(403);
+  it.each(["team_id=mine", "filter=all"])("fails on %s when the memberships cannot be read, instead of a short list", async (query) => {
+    const { reads } = fakeDb(true);
+    expect((await GET(get(query))).status).toBe(500);
+    expect(reads).toEqual([]);
   });
 
   it("keeps the personal and the all lists as they were", async () => {
@@ -121,8 +123,12 @@ describe.each([
     expect(await attempt({ team_id: "theirs" })).toEqual({ status: 403, inserts: [] });
   });
 
-  it("refuses when the memberships cannot be read", async () => {
-    expect(await attempt({ team_id: "mine" }, true)).toEqual({ status: 403, inserts: [] });
+  it("adds nothing when the memberships cannot be read", async () => {
+    expect(await attempt({ team_id: "mine" }, true)).toEqual({ status: 500, inserts: [] });
+  });
+
+  it("refuses an outsider adding for a member of the team", async () => {
+    expect(await attempt({ team_id: "theirs", target_user_id: "stranger" })).toEqual({ status: 403, inserts: [] });
   });
 
   it("lets a member add their own, and anyone add without a team", async () => {
@@ -139,6 +145,12 @@ describe.each([
   it("refuses an owner adding for someone outside the team", async () => {
     expect(await attempt({ team_id: "mine", target_user_id: "stranger" })).toEqual({ status: 403, inserts: [] });
   });
+});
+
+it("fails the asset list when the memberships cannot be read", async () => {
+  const { reads } = fakeDb(true);
+  expect((await assets.GET(get(""))).status).toBe(500);
+  expect(reads).toEqual([]);
 });
 
 it("does not log who adds a payment or what it is", async () => {
