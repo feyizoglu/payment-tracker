@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import type { Payment } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
-  draft: {} as { date?: string; amount?: string },
+  draft: {} as { date?: string; amount?: string; scope?: string },
   form: null as null | { onSubmit: () => void },
   date: null as null | { value: string; onChange: (v: string) => void },
   lines: null as null | { lines: { currency: string; amount: string }[]; onChange: (v: { currency: string; amount: string }[]) => void },
@@ -136,6 +136,14 @@ describe("OccurrenceEditScreen submit", () => {
       due_date: "2026-08-20",
       amounts: [{ currency: "TRY", amount: 90 }],
     });
+  });
+
+  it("keeps the choice to move the following ones too", async () => {
+    state.draft = { date: "2026-08-20", scope: "forward" };
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    await act(async () => state.form!.onSubmit());
+    expect(state.put).toHaveBeenCalledWith("/api/payments/p1/day-forward", { from_installment_index: 2, day: 20, amounts: [] });
   });
 
   it("does not store the date when only the amount changes", async () => {

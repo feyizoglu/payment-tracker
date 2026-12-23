@@ -83,14 +83,16 @@ export function summarizePaid(occurrences: Occurrence[]): PaidSummary {
   const { [currency]: mainLeft = 0, ...otherLeft } = left;
   const { [currency]: mainDue = 0, ...otherDue } = due;
   const { [currency]: mainPaid = 0, ...otherPaid } = paid;
-  const priced = occurrences.filter((o) => o.amount != null);
+  // A payment made in several currencies has one occurrence for each.
+  const countPayments = (items: Occurrence[]) =>
+    new Set(items.filter((o) => o.amount != null).map((o) => `${o.kind}-${o.sourceId}-${o.installmentIndex ?? o.period}`)).size;
   const byCount = Object.keys(due).length > 1;
   return {
     currency,
     left: mainLeft,
     paid: mainPaid,
     due: mainDue,
-    ratio: byCount ? priced.filter((o) => o.isPaid).length / priced.length : mainDue ? mainPaid / mainDue : 0,
+    ratio: byCount ? countPayments(occurrences.filter((o) => o.isPaid)) / countPayments(occurrences) : mainDue ? mainPaid / mainDue : 0,
     otherLeft,
     otherPaid,
     otherDue,

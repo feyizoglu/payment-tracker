@@ -385,6 +385,37 @@ describe("Payments mark paid", () => {
     expect(march().isPaid).toBe(false);
   });
 
+  it("takes the failure message away when the next tick goes through", async () => {
+    const patch = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...loan, paid_installments: 3 });
+    Object.assign(state.auth.api, { patch });
+    await render();
+    await act(async () => list().onTogglePaid(march()));
+    await flush();
+    expect(state.texts).toContain("offline");
+    await act(async () => list().onTogglePaid(march()));
+    state.texts = [];
+    await render();
+    expect(march().isPaid).toBe(true);
+    expect(state.texts).not.toContain("offline");
+  });
+
+  it("does not let an older load take a stored tick back", async () => {
+    Object.assign(state.auth.api, { patch: vi.fn(async () => ({ ...loan, paid_installments: 3 })) });
+    await render();
+    let answer: (v: Payment[]) => void = () => undefined;
+    get.mockImplementationOnce(() => new Promise((r) => (answer = r as typeof answer)));
+    await act(async () => {
+      state.sheet!.onChanged();
+    });
+    await act(async () => list().onTogglePaid(march()));
+    expect(march().isPaid).toBe(true);
+    get.mockImplementationOnce(async () => [{ ...loan, paid_installments: 3 }]);
+    await act(async () => answer([loan]));
+    await flush();
+    expect(march().isPaid).toBe(true);
+    expect(paymentFetches()).toBe(3);
+  });
+
   it("keeps the failure message on screen after the reload succeeds", async () => {
     const patch = vi.fn(async () => {
       throw new Error("Forbidden");
@@ -687,7 +718,7 @@ describe("Payments team filter and detail sheet", () => {
     await render();
     await act(async () => state.pills!.onChange(team.id));
     header().onAdd();
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { team: team.id } });
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: { team: team.id, teamName: team.name } });
     await act(async () => state.pills!.onChange("personal"));
     header().onAdd();
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/payment-form", params: {} });

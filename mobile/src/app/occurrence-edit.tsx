@@ -38,8 +38,9 @@ export default function OccurrenceEditScreen() {
     installmentIndex?: string;
     period?: string;
     dueDate?: string; // 'yyyy-MM-dd' — identifies which month to rebuild
-    date?: string; // typed in the short form, as is `amount`
+    date?: string; // typed in the short form, as are the next two
     amount?: string;
+    scope?: string;
   }>();
 
   const [occurrence, setOccurrence] = useState<Occurrence | null>(null);
@@ -47,7 +48,7 @@ export default function OccurrenceEditScreen() {
   const [date, setDate] = useState("");
   const [lines, setLines] = useState<AmountLine[]>([]);
   const [initial, setInitial] = useState<{ payment?: Payment; lines: AmountLine[] }>({ lines: [] });
-  const [scope, setScope] = useState<"one" | "forward">("one");
+  const [scope, setScope] = useState<"one" | "forward">(params.scope === "forward" ? "forward" : "one");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

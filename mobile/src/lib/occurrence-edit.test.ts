@@ -266,10 +266,11 @@ describe("reset path", () => {
 
 describe("routes", () => {
   it("carries what was typed in the short form", () => {
-    expect(occurrenceEditRoute(installmentOcc, "2026-08-10", { date: "2026-08-20", amount: "" }).params).toMatchObject({
+    expect(occurrenceEditRoute(installmentOcc, "2026-08-10", { date: "2026-08-20", amount: "", scope: "forward" }).params).toMatchObject({
       dueDate: "2026-08-10",
       date: "2026-08-20",
       amount: "",
+      scope: "forward",
     });
     expect(occurrenceEditRoute(installmentOcc, "2026-08-10").params).not.toHaveProperty("amount");
   });

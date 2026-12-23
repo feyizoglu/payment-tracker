@@ -137,7 +137,7 @@ function SheetBody({
   const editOne = () => (lines.length > 1 ? leave(() => onMoreOptions(o)) : setStep("edit"));
 
   // What was typed goes along to the full form.
-  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount } : undefined;
+  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount, scope } : undefined;
   const paidButton = (tone?: "outline") => (
     <PrimaryButton
       label={o.isPaid ? t.markAsUnpaid : t.markAsPaid}

@@ -77,6 +77,7 @@ export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string, dra
       period: occurrence.period ?? "",
       dueDate,
       ...(draft ? { date: draft.date } : {}),
+      ...(draft?.scope ? { scope: draft.scope } : {}),
       ...(draft?.amount !== undefined ? { amount: draft.amount } : {}),
     },
   };

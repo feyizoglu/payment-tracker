@@ -83,6 +83,11 @@ describe("summarizePaid", () => {
     expect(summarizePaid([lira[0], { ...dollars, isPaid: true }]).ratio).toBe(1);
   });
 
+  it("counts a payment made in two currencies once", () => {
+    const both = [occ(1, { isPaid: true }), occ(1, { isPaid: true, currency: "USD", amount: 5 })];
+    expect(summarizePaid([...both, occ(2)]).ratio).toBe(0.5);
+  });
+
   it("uses the other currency when there is no lira", () => {
     const summary = summarizePaid([occ(1, { currency: "EUR", amount: 40 })]);
     expect(summary).toMatchObject({ currency: "EUR", left: 40, due: 40, ratio: 0, otherLeft: {} });

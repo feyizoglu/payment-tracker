@@ -57,6 +57,7 @@ export function initialAmountLines(
 export interface EditDraft {
   date: string; // 'yyyy-MM-dd'
   amount?: string; // only when it was changed
+  scope?: "one" | "forward";
 }
 
 export function withDraft(lines: AmountLine[], draft?: EditDraft): AmountLine[] {

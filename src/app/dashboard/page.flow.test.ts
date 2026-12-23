@@ -77,6 +77,45 @@ describe("Dashboard", () => {
     expect(loads(fetch)).toBe(2);
   });
 
+  it("takes the failure message away when the next tick goes through", async () => {
+    let refuse = true;
+    serve(() => (refuse ? new Refused() : null));
+    await render();
+    await click("Loan: mark as paid");
+    expect(shows("Could not update")).toBe(true);
+    refuse = false;
+    await click("Loan: mark as paid");
+    expect(shows("Paid (1)")).toBe(true);
+    expect(shows("Could not update")).toBe(false);
+  });
+
+  it("does not let an older load take a stored tick back", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    let slow = false;
+    let stored = loan;
+    const fetch = stubFetch((url, init) => {
+      if (init?.method) return (stored = { ...loan, paid_installments: 3 });
+      if (url !== "/api/payments?filter=all") return lists[url];
+      if (!slow) return [stored];
+      slow = false;
+      return new Promise((r) => (answer = r));
+    });
+    await render();
+    slow = true;
+    await click("Power24 Nov Tue");
+    await click("Close");
+    await click("All series");
+    await click("Loan: Edit the whole series");
+    stored = loan;
+    await submit();
+    await click("Back to the month");
+    await click("Loan: mark as paid");
+    expect(shows("Paid (1)")).toBe(true);
+    await run(() => answer([loan]));
+    expect(shows("Paid (1)")).toBe(true);
+    expect(loads(fetch)).toBe(3);
+  });
+
   it("sends one change while the first is still running", async () => {
     let finish: (v: unknown) => void = () => undefined;
     const fetch = serve(() => new Promise((r) => (finish = r)));
@@ -224,6 +263,18 @@ describe("Dashboard", () => {
     expect(field({ inputMode: "decimal" }).props.value).toBe("90");
     await submit();
     expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: "2026-11-12", amounts: [{ currency: "TRY", amount: 90 }] });
+  });
+
+  it("keeps the choice to move the following ones too in the full form", async () => {
+    const fetch = serve();
+    await render();
+    await click("Loan10 Nov Tue");
+    await click("Edit this installment");
+    await type({ type: "date" }, "2026-11-12", 1);
+    await type({ type: "radio" }, "on", 1);
+    await click("Add another currency or reset");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1/day-forward", body: { day: 12 } });
   });
 
   it("shows every series and comes back to the month", async () => {

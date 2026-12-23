@@ -118,7 +118,7 @@ export default function PaymentDialog({
     action(o);
   };
   // What was typed goes along to the full form.
-  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount } : undefined;
+  const draft = unsaved ? { date, amount: amount === initialAmount ? undefined : amount, scope } : undefined;
   const paidButton = (look: string) => (
     <button
       type="button"

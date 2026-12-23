@@ -36,7 +36,7 @@ export default function AmountLinesDialog({
   const recurring = o.kind === "recurring";
   const initialDate = toIsoDate(o.dueDate);
   const [date, setDate] = useState(draft?.date ?? initialDate);
-  const [scope, setScope] = useState<Scope>("one");
+  const [scope, setScope] = useState<Scope>(draft?.scope ?? "one");
   const [initialLines] = useState(() => initialAmountLines(o, payments, recurrings));
   const [lines, setLines] = useState<AmountLine[]>(() => withDraft(initialLines, draft));
   const [busy, setBusy] = useState(false);

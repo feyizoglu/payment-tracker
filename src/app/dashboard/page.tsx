@@ -70,6 +70,7 @@ function Dashboard() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tickError, setTickError] = useState<string | null>(null);
   const [cursor, setCursor] = useState(() => {
     const start = parseMonthParam(searchParams.get("month")) ?? new Date();
     return { year: start.getFullYear(), month: start.getMonth() };
@@ -83,6 +84,9 @@ function Dashboard() {
   const [pickedColor, setPickedColor] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const inFlight = useRef(new Set<string>());
+  // An answer from before another load or a stored tick is out of date.
+  const loadId = useRef(0);
+  const storedTicks = useRef(0);
   const [toast, setToast] = useState<{ text: string; key: string; undo: MarkPaidPlan } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -97,13 +101,20 @@ function Dashboard() {
   }, [status, router]);
 
   const loadPayments = useCallback(async () => {
-    const lists = await Promise.all(
-      ["/api/payments?filter=all", "/api/recurring?filter=all"].map((url) =>
-        fetch(url)
-          .then((res) => (res.ok ? res.json() : null))
-          .catch(() => null)
-      )
-    );
+    const id = ++loadId.current;
+    let lists: unknown[];
+    let ticksBefore: number;
+    do {
+      ticksBefore = storedTicks.current;
+      lists = await Promise.all(
+        ["/api/payments?filter=all", "/api/recurring?filter=all"].map((url) =>
+          fetch(url)
+            .then((res) => (res.ok ? res.json() : null))
+            .catch(() => null)
+        )
+      );
+      if (id !== loadId.current) return;
+    } while (ticksBefore !== storedTicks.current);
     const [nextPayments, nextRecurrings] = lists as [Payment[] | null, RecurringPayment[] | null];
     if (nextPayments) setPayments(nextPayments);
     if (nextRecurrings) setRecurrings(nextRecurrings);
@@ -139,6 +150,7 @@ function Dashboard() {
   // An undo holds the counts from before; after any other change it would put back too much.
   const reload = useCallback(() => {
     showToast(null);
+    setTickError(null);
     return loadPayments();
   }, [loadPayments, showToast]);
 
@@ -147,6 +159,7 @@ function Dashboard() {
     async (key: string, plan: MarkPaidPlan) => {
       inFlight.current.add(key);
       setBusyKeys([...inFlight.current]);
+      setTickError(null);
       applyEdit(plan.optimistic);
       const { url, method, body } = plan.request;
       const res = await fetch(url, {
@@ -154,12 +167,14 @@ function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }).catch(() => null);
-      if (res?.ok) applyEdit(plan.confirmed(await res.json().catch(() => null)));
-      else {
+      if (res?.ok) {
+        const reply = await res.json().catch(() => null);
+        storedTicks.current++;
+        applyEdit(plan.confirmed(reply));
+      } else {
         applyEdit(plan.rollback);
-        // loadPayments() clears the error first, so report the failure after it.
+        setTickError(t.updateFailed);
         await loadPayments();
-        setError(t.updateFailed);
       }
       inFlight.current.delete(key);
       setBusyKeys([...inFlight.current]);
@@ -290,7 +305,7 @@ function Dashboard() {
           </div>
         </div>
 
-        {error ? <ErrorBanner message={error} retryLabel={t.tryAgain} onRetry={() => void reload()} /> : null}
+        {tickError || error ? <ErrorBanner message={(tickError ?? error)!} retryLabel={t.tryAgain} onRetry={() => void reload()} /> : null}
 
         {!ready ? null : allSeries ? (
           <>

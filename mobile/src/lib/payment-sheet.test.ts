@@ -212,7 +212,7 @@ describe("PaymentSheet", () => {
     await press("Edit this installment");
     await act(async () => state.date!.onChange("2026-04-02"));
     await press("Add another currency or reset");
-    expect(calls.onMoreOptions).toHaveBeenLastCalledWith(installment, { date: "2026-04-02" });
+    expect(calls.onMoreOptions).toHaveBeenLastCalledWith(installment, { date: "2026-04-02", scope: "one" });
     await show({ occurrence: bill, lines: [bill] });
     await act(async () => state.amount!.onChangeText("500"));
     await press("Add another currency or reset");
