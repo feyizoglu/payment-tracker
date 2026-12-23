@@ -105,6 +105,10 @@ describe("edit", () => {
     expect(validateAssetEdit({ bankName: "Akbank", amount: "0", currency: "USD" }, messages)).toBe("amount-positive");
   });
 
+  it("rejects an edited amount with trailing garbage", () => {
+    expect(validateAssetEdit({ bankName: "Akbank", amount: "12abc", currency: "USD" }, messages)).toBe("amount-positive");
+  });
+
   it("reads typed amounts by the asset's own currency", () => {
     expect(assetEditToBody({ bankName: "Akbank", amount: "12.480,50", currency: "TRY" }).amount).toBe(12480.5);
     expect(assetEditToBody({ bankName: "Akbank", amount: "12.345", currency: "GRAM_ALTIN" }).amount).toBe(12.345);
