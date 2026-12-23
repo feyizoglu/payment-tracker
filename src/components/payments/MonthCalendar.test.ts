@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+
+vi.mock("react/jsx-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("react/jsx-dev-runtime", async (load) => (await import("@/test-utils/host")).hostRuntime(await load()));
+vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIcons(await load()));
+
+import MonthCalendar from "@/components/payments/MonthCalendar";
+import { LanguageProvider } from "@/lib/i18n";
+import { click, mount, shows, unmount } from "@/test-utils/host";
+import type { Occurrence } from "@/types";
+
+const loan: Occurrence = {
+  kind: "installment", sourceId: "p-1", name: "Loan", currency: "TRY", user_id: "u-1", team_id: null,
+  dueDate: new Date(2026, 2, 15), amount: 100, isPaid: false, installmentIndex: 2, totalInstallments: 12,
+};
+const bill: Occurrence = {
+  kind: "recurring", sourceId: "r-1", name: "Power", currency: "TRY", user_id: "u-1", team_id: null,
+  dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
+};
+const calls = { onSelectDay: vi.fn(), onOpen: vi.fn() };
+const render = (day: Date) =>
+  mount(
+    createElement(
+      LanguageProvider,
+      { initialLang: "en" },
+      createElement(MonthCalendar, { year: 2026, month: 2, occurrences: [loan, bill], day, ...calls })
+    )
+  );
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(unmount);
+
+describe("MonthCalendar", () => {
+  it("opens a payment tapped in the selected day's list", async () => {
+    await render(new Date(2026, 2, 15));
+    await click("Loan");
+    expect(calls.onOpen).toHaveBeenCalledWith(loan);
+  });
+
+  it("says when the selected day has no payments", async () => {
+    await render(new Date(2026, 2, 10));
+    expect(shows("No payments on this day")).toBe(true);
+  });
+
+  it("asks for the amount of a payment that has none", async () => {
+    await render(new Date(2026, 2, 24));
+    expect(shows("Enter amount")).toBe(true);
+    expect(shows("No payments on this day")).toBe(false);
+  });
+});

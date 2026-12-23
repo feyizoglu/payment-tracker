@@ -108,6 +108,20 @@ describe("PaymentDialog", () => {
     expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/entry", method: "PUT", body: { period: "2026-03-01", due_date: "2026-03-28", amounts: [] } });
   });
 
+  it("keeps the exact amount of a month when only its date is changed", async () => {
+    const fetch = stubFetch(() => ({}));
+    const billed = { ...bill, amount: 12.345 };
+    await open({ occurrence: billed, lines: [billed] });
+    await click("Edit this month");
+    await type({ type: "date" }, "2026-03-28");
+    await submit();
+    expect(sent(fetch)).toEqual({
+      url: "/api/recurring/r-1/entry",
+      method: "PUT",
+      body: { period: "2026-03-01", due_date: "2026-03-28", amounts: [{ currency: "TRY", amount: 12.345 }] },
+    });
+  });
+
   it("marks a month without an amount paid or unpaid", async () => {
     await open({ occurrence: bill, lines: [bill] });
     await click("Mark as paid");
