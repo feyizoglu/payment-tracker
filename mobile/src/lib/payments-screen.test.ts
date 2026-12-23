@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   sheet: null as null | {
     target: null | { occurrence: Occurrence; lines: Occurrence[]; payment?: Payment };
     subtitle: string;
+    toggling: boolean;
     onClose: () => void;
     onMoreOptions: (o: Occurrence) => void;
     onEditSeries: (o: Occurrence) => void;
@@ -293,6 +294,35 @@ describe("Payments mark paid", () => {
     expect(list().occurrences.find((o) => o.sourceId === "p-1")).toMatchObject({ installmentIndex: 3, isPaid: true });
     expect(refreshWidget).toHaveBeenCalledTimes(2);
     expect(paymentFetches()).toBe(1);
+  });
+
+  it("ignores a second change to a payment until the first is stored", async () => {
+    let resolve: (v: unknown) => void = () => undefined;
+    const patch = vi.fn(() => new Promise((r) => (resolve = r)));
+    Object.assign(state.auth.api, { patch });
+    await render();
+
+    let first: Promise<void> = Promise.resolve();
+    await act(async () => {
+      first = list().onTogglePaid(march());
+    });
+    expect(state.sheet?.toggling).toBe(true);
+    await act(async () => {
+      await list().onTogglePaid(march());
+    });
+    expect(patch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolve({ ...loan, paid_installments: 3 });
+      await first;
+    });
+    expect(state.sheet?.toggling).toBe(false);
+    await act(async () => {
+      const second = list().onTogglePaid(march());
+      resolve({ ...loan, paid_installments: 2 });
+      await second;
+    });
+    expect(patch).toHaveBeenCalledTimes(2);
   });
 
   it("refetches and drops the tick when the request fails", async () => {

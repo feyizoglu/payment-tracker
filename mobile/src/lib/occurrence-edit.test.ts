@@ -145,6 +145,17 @@ describe("initialAmountLines — installment", () => {
     expect(initialAmountLines(installmentOcc, [withLegacy], [])).toEqual([{ currency: "TRY", amount: "75" }]);
   });
 
+  it("saves an untouched override with three decimals unchanged", () => {
+    const amounts = [{ currency: "TRY", amount: 33.333 }];
+    const withOverride: Payment = {
+      ...payment,
+      overrides: [
+        { id: "o1", payment_id: "p1", installment_index: 2, due_date: null, amount: null, amounts, created_at: "" },
+      ],
+    };
+    expect(parseAmountLines(initialAmountLines(installmentOcc, [withOverride], []))).toEqual(amounts);
+  });
+
   it("falls back to the occurrence itself when the series is missing", () => {
     expect(initialAmountLines(installmentOcc, [], [])).toEqual([{ currency: "TRY", amount: "100" }]);
   });

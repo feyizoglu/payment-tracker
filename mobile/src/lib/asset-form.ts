@@ -1,4 +1,5 @@
 import { isGoldType } from "@ptracker/shared/economy";
+import { amountInput, parseAmount, parseQuantity } from "@ptracker/shared/money";
 import type { Asset, Currency } from "@ptracker/shared/types";
 
 // Pure form logic for the asset create/edit screens, kept out of the .tsx so the node
@@ -15,6 +16,7 @@ export interface AssetFormState {
 export interface AssetEditState {
   bankName: string;
   amount: string;
+  currency: Currency; // read-only: decides how the amount is read
 }
 
 export interface AssetMessages {
@@ -34,13 +36,17 @@ export function emptyAssetForm(overrides: Partial<AssetFormState> = {}): AssetFo
 }
 
 export function assetEditState(asset: Asset): AssetEditState {
-  return { bankName: asset.bank_name, amount: String(asset.amount) };
+  return { bankName: asset.bank_name, amount: amountInput(asset.amount), currency: asset.currency };
+}
+
+function readAmount(state: { amount: string; currency: Currency }): number {
+  return isGoldType(state.currency) ? parseQuantity(state.amount) : parseAmount(state.amount);
 }
 
 export function validateAssetForm(state: AssetFormState, messages: AssetMessages): string | null {
   if (!state.bankName.trim()) return messages.fillRequired;
 
-  const amount = parseFloat(state.amount);
+  const amount = readAmount(state);
   if (!Number.isFinite(amount) || amount <= 0) return messages.amountPositive;
 
   return null;
@@ -49,7 +55,7 @@ export function validateAssetForm(state: AssetFormState, messages: AssetMessages
 export function validateAssetEdit(state: AssetEditState, messages: AssetMessages): string | null {
   if (!state.bankName.trim()) return messages.fillRequired;
 
-  const amount = parseFloat(state.amount);
+  const amount = readAmount(state);
   if (!Number.isFinite(amount) || amount <= 0) return messages.amountPositive;
 
   return null;
@@ -61,7 +67,7 @@ export function assetFormToBody(state: AssetFormState): Record<string, unknown> 
   return {
     bank_name: state.bankName.trim(),
     currency: state.currency,
-    amount: Number(state.amount),
+    amount: readAmount(state),
     team_id: teamId,
     target_user_id: teamId && state.targetUserId ? state.targetUserId : undefined,
   };
@@ -71,7 +77,7 @@ export function assetFormToBody(state: AssetFormState): Record<string, unknown> 
 // them change either, and re-denominating an existing asset would silently rewrite its
 // value rather than convert it.
 export function assetEditToBody(state: AssetEditState): Record<string, unknown> {
-  return { bank_name: state.bankName.trim(), amount: Number(state.amount) };
+  return { bank_name: state.bankName.trim(), amount: readAmount(state) };
 }
 
 // The unit hint shown next to the amount field: grams/pieces for gold, nothing for fiat

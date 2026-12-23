@@ -43,6 +43,7 @@ export default function Payments() {
   const [view, setView] = useState<PaymentsView>("list");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const inFlight = useRef(new Set<string>());
   const [filter, setFilter] = useState("all");
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [toast, setToast] = useState<{ text: string; key: string; undo: MarkPaidPlan } | null>(null);
@@ -126,6 +127,7 @@ export default function Payments() {
   // Resolves to whether the server took the change.
   const runPlan = useCallback(
     async (key: string, plan: MarkPaidPlan) => {
+      inFlight.current.add(key);
       setBusyKey(key);
       applyEdit(plan.optimistic);
       try {
@@ -141,6 +143,7 @@ export default function Payments() {
         setError(e instanceof Error ? e.message : t.updateFailed);
         return false;
       } finally {
+        inFlight.current.delete(key);
         setBusyKey(null);
       }
     },
@@ -150,6 +153,7 @@ export default function Payments() {
   const onTogglePaid = useCallback(
     async (o: Occurrence) => {
       const key = occurrenceKey(o);
+      if (inFlight.current.has(key)) return;
       const undo = planUndoPaid(o, payments);
       showToast(null);
       // Undo is offered once the change is stored, so the two requests cannot cross.
@@ -270,6 +274,7 @@ export default function Payments() {
       <PaymentSheet
         target={sheet}
         subtitle={sheetSubtitle}
+        toggling={busyKey !== null}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}
         onChanged={load}

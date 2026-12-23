@@ -18,6 +18,19 @@ export function parseAmount(text: string): number {
   return Number(`${match[1].replace(/[.,]/g, "") || "0"}.${match[2] || "0"}`);
 }
 
+// Gold weights and counts. Unlike money they do have three decimals, so a lone separator is always
+// the decimal point: "12,345" is 12.345 grams.
+export function parseQuantity(text: string): number {
+  const value = text.replace(/\s/g, "");
+  return /^\d*[.,]\d+$/.test(value) ? Number(value.replace(",", ".")) : parseAmount(value);
+}
+
+// Seeds an amount field. A stored amount with exactly three decimals would read back as thousands
+// ("12.345"), so that case gets a trailing zero.
+export function amountInput(amount: number): string {
+  return String(amount).replace(/^\d+\.\d{3}$/, "$&0");
+}
+
 export function formatMoney(amount: number, currency: string, locale: string): string {
   const text = amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${getCurrencySymbol(currency)}${text}`;

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import type { Occurrence, Payment } from "@ptracker/shared/types";
 
-type Press = { label: string; onPress: () => void };
+type Press = { label: string; onPress: () => void; disabled?: boolean };
 
 const state = vi.hoisted(() => ({
   os: "android",
@@ -131,13 +131,13 @@ const bill: Occurrence = {
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
 
-async function show(target: SheetTarget | null) {
+async function show(target: SheetTarget | null, toggling = false) {
   state.texts = [];
   state.presses = [];
   state.amount = null;
   state.scope = null;
   root ??= createRoot(container());
-  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", ...calls })));
+  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", toggling, ...calls })));
 }
 
 async function press(label: string) {
@@ -175,6 +175,14 @@ describe("PaymentSheet", () => {
     await press("Mark as paid");
     expect(calls.onClose).toHaveBeenCalledTimes(1);
     expect(calls.onTogglePaid).toHaveBeenCalledWith(installment);
+  });
+
+  it("cannot mark a payment while another tick is still being saved", async () => {
+    const markButton = () => state.presses.findLast((p) => p.label === "Mark as paid");
+    await show({ occurrence: installment, lines: [installment], payment: loan }, true);
+    expect(markButton()?.disabled).toBe(true);
+    await show({ occurrence: installment, lines: [installment], payment: loan });
+    expect(markButton()?.disabled).toBe(false);
   });
 
   it("saves a new amount and date for this installment only", async () => {

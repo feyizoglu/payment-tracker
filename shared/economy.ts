@@ -1,3 +1,4 @@
+import { parseAmount } from "./money";
 import type { Asset, Currency, ExchangeRates, FiatCurrency, GoldType, Team } from "./types";
 
 // Pure economy logic shared by the web page and the mobile Economy tab: currency
@@ -122,8 +123,7 @@ export function manualGoldToRates(
   for (const gold of GOLD_TYPES) {
     const raw = tryPrices[gold.value];
     if (raw == null || raw.trim() === "") continue;
-    // Accept the comma decimal separator a Turkish keyboard produces.
-    const price = parseFloat(raw.replace(",", "."));
+    const price = parseAmount(raw);
     if (!Number.isFinite(price) || price <= 0) continue;
     updated[gold.value] = price * usdPerTRY;
   }
