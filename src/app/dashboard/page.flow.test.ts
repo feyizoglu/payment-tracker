@@ -51,7 +51,7 @@ describe("Dashboard", () => {
     await render();
     expect(shows("November 2026")).toBe(true);
     expect(shows("₺100.00")).toBe(true);
-    expect(shows("1 payments have no amount yet and are not in the total")).toBe(true);
+    expect(shows("1 payment has no amount yet and is not in the total")).toBe(true);
   });
 
   it("ticks a payment at once, then takes it back to the count from before", async () => {

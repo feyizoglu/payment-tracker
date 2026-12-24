@@ -329,7 +329,7 @@ describe("WordsReviewPage", () => {
     expect(text()).toContain("bütçe");
     await click(t.wordsKnow);
     expect(client.changeWord).toHaveBeenCalledWith("w1", { answer: "know" });
-    expect(text()).toContain("1 of 1 · 1 words learned");
+    expect(text()).toContain("1 of 1 · 1 word learned");
   });
 
   it("keeps going and says so when an answer cannot be saved", async () => {

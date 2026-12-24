@@ -45,7 +45,7 @@ describe("DateRangeReport", () => {
     await render([rent(false)]);
     await click("3 months");
     expect(months()).toEqual(["August 2026", "September 2026"]);
-    expect(shows("1 payments have no amount yet and are not in the total")).toBe(true);
+    expect(shows("1 payment has no amount yet and is not in the total")).toBe(true);
   });
 
   it("chooses no preset for hand-picked dates, and shows nothing while one is cleared", async () => {

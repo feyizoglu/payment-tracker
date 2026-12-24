@@ -71,6 +71,7 @@ export function PaymentsCalendar({
               const key = dayKey(day);
               const inMonth = day.getMonth() === month;
               const items = inMonth ? (byDay.get(key) ?? []) : [];
+              const count = countPayments(items);
               const selected = inMonth && shownKey === key;
               const isToday = inMonth && todayKey === key;
               const name = formatDayMonth(day, lang);
@@ -81,7 +82,7 @@ export function PaymentsCalendar({
                   accessibilityRole="button"
                   accessibilityState={{ selected, disabled: !inMonth }}
                   accessibilityLabel={
-                    items.length > 0 ? fillTemplate(t.paymentsOnDay, { day: name, n: String(countPayments(items)) }) : name
+                    count > 0 ? fillTemplate(count === 1 ? t.paymentsOnDayOne : t.paymentsOnDay, { day: name, n: String(count) }) : name
                   }
                   onPress={() => onSelectDay(day)}
                   className={`h-[50px] flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${

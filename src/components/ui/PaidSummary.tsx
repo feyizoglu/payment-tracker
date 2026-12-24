@@ -29,7 +29,7 @@ export default function PaidSummary({ label, summary }: { label: string; summary
       </div>
       <ProgressBar ratio={summary.ratio} />
       {summary.missing > 0 ? (
-        <p className="text-[13px] text-note">{fillTemplate(t.missingAmounts, { n: String(summary.missing) })}</p>
+        <p className="text-[13px] text-note">{fillTemplate(summary.missing === 1 ? t.missingAmountsOne : t.missingAmounts, { n: String(summary.missing) })}</p>
       ) : null}
     </section>
   );

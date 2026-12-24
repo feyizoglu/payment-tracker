@@ -96,7 +96,7 @@ export default function WordsScreen() {
         ) : null}
         {words === null && !loadFailed ? <ActivityIndicator /> : null}
         <View className="gap-3 rounded-[14px] border border-gray-200 bg-surface p-4">
-          <Text className="text-sm text-gray-700">{fillTemplate(t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</Text>
+          <Text className="text-sm text-gray-700">{fillTemplate(progress.total === 1 ? t.wordsProgressOne : t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</Text>
           <View className="h-1.5 overflow-hidden rounded-full bg-gray-200">
             <View className="h-full bg-emerald-700" style={{ width: `${progress.total ? (progress.learned / progress.total) * 100 : 0}%` }} />
           </View>

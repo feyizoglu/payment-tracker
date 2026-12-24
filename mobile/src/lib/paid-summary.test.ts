@@ -55,6 +55,10 @@ describe("PaidSummary missing amounts", () => {
     expect(texts({ ...base, missing: 2 })).toContain(missing);
   });
 
+  it("speaks of a single payment in the singular", () => {
+    expect(texts({ ...base, missing: 1 })).toContain("1 payment has no amount yet and is not in the total");
+  });
+
   it("says nothing when every payment has one", () => {
     expect(texts(base)).not.toContain("0 payments have no amount yet and are not in the total");
   });

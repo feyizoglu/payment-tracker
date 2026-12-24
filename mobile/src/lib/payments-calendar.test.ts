@@ -22,7 +22,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
-  useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments" }, lang: "en" }),
+  useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments", paymentsOnDayOne: "{day}, 1 payment" }, lang: "en" }),
 }));
 vi.mock("@/components/occurrence-row", () => ({
   OccurrenceRow: ({ occurrence, busy, canManage }: { occurrence: Occurrence; busy: boolean; canManage: boolean }) => {
@@ -174,7 +174,7 @@ describe("PaymentsCalendar day label", () => {
     const bill = occ("s1", new Date(2026, 6, 10), "u2", false);
     await renderCalendar(2026, 6, [bill, { ...bill, currency: "USD" }]);
     const labels = rendered.records.filter((r) => r.type === "Pressable").map((r) => r.props.accessibilityLabel);
-    expect(labels).toContain("10 July, 1 payments");
+    expect(labels).toContain("10 July, 1 payment");
   });
 });
 

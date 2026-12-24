@@ -74,7 +74,7 @@ export default function WordsPage() {
           </div>
         ) : null}
         <div className="space-y-2 rounded-[14px] border border-gray-200 bg-surface p-4">
-          <p className="text-sm text-gray-700">{fillTemplate(t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</p>
+          <p className="text-sm text-gray-700">{fillTemplate(progress.total === 1 ? t.wordsProgressOne : t.wordsProgress, { n: String(progress.total), learned: String(progress.learned) })}</p>
           <div className="h-2 overflow-hidden rounded-full bg-gray-100">
             <div className="h-full bg-emerald-600" style={{ width: `${progress.total ? (progress.learned / progress.total) * 100 : 0}%` }} />
           </div>
