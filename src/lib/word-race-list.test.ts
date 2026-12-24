@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { VocabWord } from "@/lib/vocab";
 import { RACE_LIST_KEY } from "@/lib/word-race";
-import { readRaceList, writeRaceList } from "@/lib/word-race-list";
+import { clearRaceList, readRaceList, writeRaceList } from "@/lib/word-race-list";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,5 +42,14 @@ describe("race list copy", () => {
     stubStorage(new Map(), true);
     expect(readRaceList("u1")).toBeNull();
     expect(() => writeRaceList(list)).not.toThrow();
+  });
+
+  it("does not throw when the browser refuses to clear the list", () => {
+    const removeItem = vi.fn(() => {
+      throw new Error("SecurityError");
+    });
+    vi.stubGlobal("localStorage", { removeItem });
+    expect(() => clearRaceList()).not.toThrow();
+    expect(removeItem).toHaveBeenCalledWith(RACE_LIST_KEY);
   });
 });
