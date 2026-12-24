@@ -45,6 +45,7 @@ import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as SecureStore from "expo-secure-store";
 import { APP_LOCK_KEY } from "@ptracker/shared/app-lock";
 import { AuthProvider, useAuth } from "./auth-context";
+import { ApiError } from "./api";
 import { exchangeGoogleIdToken, fetchProfile } from "./auth";
 import { registerForPush, type PushOutcome } from "./push";
 import { getNativePushToken } from "./push-native";
@@ -308,5 +309,21 @@ describe("signOut push unregister", () => {
     expect(warn).toHaveBeenCalledWith("push unregister failed", expect.objectContaining({ status: 401 }));
     expect(GoogleSignin.signOut).toHaveBeenCalledTimes(1);
     expect(clearToken).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a restored session's profile", () => {
+  it("signs out when the account no longer exists", async () => {
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found"));
+    await mount();
+    expect(ctx.isAuthenticated).toBe(false);
+    expect(clearToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays signed in when the profile fails for another reason", async () => {
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(500, "boom"));
+    await mount();
+    expect(ctx.isAuthenticated).toBe(true);
+    expect(clearToken).not.toHaveBeenCalled();
   });
 });

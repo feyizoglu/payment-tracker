@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as Device from "expo-device";
-import { createApiClient, type ApiClient } from "./api";
+import { ApiError, createApiClient, type ApiClient } from "./api";
 import { exchangeGoogleIdToken, fetchProfile, type MobileAuthResponse } from "./auth";
 import { getApiUrl } from "./config";
 import { registerForPush, unregisterFromPush } from "./push";
@@ -123,7 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const profile = await fetchProfile((path) => api.get<AuthUser>(path));
         // Sign-out can land while this is in flight; don't resurrect the profile.
         if (!cancelled) setUser(profile);
-      } catch {
+      } catch (e) {
+        // 404: the account was deleted, on another device for example, and this token outlived it.
+        if (!cancelled && e instanceof ApiError && e.status === 404) await signOut();
         // A 401 already ran the client's onUnauthorized (sign-out). Anything
         // else is transient: leave the profile null, exactly as before.
       }
@@ -131,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [api, token, user]);
+  }, [api, token, user, signOut]);
 
   useEffect(() => {
     jwtRef.current = token;

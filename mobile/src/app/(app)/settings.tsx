@@ -6,6 +6,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
+import { AccountLinks } from "@/components/account-links";
 import { PinSettings } from "@/components/lock/pin-settings";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -293,6 +294,8 @@ export default function Settings() {
         <Pressable accessibilityRole="button" onPress={signOut} className="min-h-[52px] justify-center rounded-[14px] border border-gray-200 bg-surface p-4 active:opacity-60">
           <Text className="text-center text-base font-medium text-red-700">{t.signOut}</Text>
         </Pressable>
+
+        <AccountLinks />
       </ScrollView>
     </TabScreen>
   );
