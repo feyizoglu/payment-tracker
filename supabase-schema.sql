@@ -469,6 +469,33 @@ $$;
 
 revoke all on function event_participant_delete(uuid) from public, anon, authenticated;
 
+-- When the owner last looked at an asset's amount. Unknown (null) for assets older than the column.
+alter table assets add column if not exists checked_at timestamptz;
+alter table assets alter column checked_at set default now();
+
+-- Saves the "update amounts" screen: every listed asset is marked as checked, and gets the amount
+-- when one is given. All or nothing: P0404 when an asset is gone or is not p_user's.
+create or replace function assets_check(p_user uuid, p_items jsonb)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_saved int;
+begin
+  update assets a
+  set amount = coalesce(i.amount, a.amount), checked_at = now()
+  from jsonb_to_recordset(p_items) as i(id uuid, amount numeric)
+  where a.id = i.id and a.user_id = p_user;
+  get diagnostics v_saved = row_count;
+  if v_saved <> jsonb_array_length(p_items) then
+    raise exception 'asset not found' using errcode = 'P0404';
+  end if;
+end;
+$$;
+
+revoke all on function assets_check(uuid, jsonb) from public, anon, authenticated;
+
 -- An older database may still have policies, under names this file no longer knows, that let the
 -- anon key in. Keep this block last: it removes every policy.
 do $$

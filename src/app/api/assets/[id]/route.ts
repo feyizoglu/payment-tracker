@@ -50,7 +50,7 @@ export async function PATCH(
 
   const { data, error } = await db
     .from("assets")
-    .update({ bank_name, amount })
+    .update({ bank_name, amount, checked_at: new Date().toISOString() })
     .eq("id", id)
     .select("*")
     .single();

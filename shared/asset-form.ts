@@ -44,7 +44,7 @@ function isWeighedGold(currency: Currency): boolean {
   return isGoldType(currency) && goldUnit(currency) === "gr";
 }
 
-function readAmount(state: { amount: string; currency: Currency }): number {
+export function readAmount(state: { amount: string; currency: Currency }): number {
   return isWeighedGold(state.currency) ? parseQuantity(state.amount) : parseAmount(state.amount);
 }
 
