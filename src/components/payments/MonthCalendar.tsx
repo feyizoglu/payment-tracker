@@ -51,6 +51,7 @@ export default function MonthCalendar({
             .map((date) => {
               const inside = date.getMonth() === month;
               const items = inside ? (byDay.get(dayKey(date)) ?? []) : [];
+              const count = countPayments(items);
               const selected = dayKey(date) === dayKey(day);
               const isToday = dayKey(date) === dayKey(today);
               const name = formatDayMonth(date, lang);
@@ -59,7 +60,7 @@ export default function MonthCalendar({
                   key={dayKey(date)}
                   type="button"
                   disabled={!inside}
-                  aria-label={items.length ? fillTemplate(t.paymentsOnDay, { day: name, n: String(countPayments(items)) }) : name}
+                  aria-label={count ? fillTemplate(count === 1 ? t.paymentsOnDayOne : t.paymentsOnDay, { day: name, n: String(count) }) : name}
                   aria-pressed={selected}
                   onClick={() => onSelectDay(date)}
                   className={`flex h-[50px] flex-col items-center justify-center gap-1 rounded-[10px] ${

@@ -87,7 +87,7 @@ export default function WordsReviewScreen() {
         {state && state.words.length > 0 && reviewDone(state) ? (
           <View className="items-center gap-3 rounded-[14px] border border-gray-200 bg-surface p-6">
             <Text className="text-center text-lg font-semibold text-gray-900">
-              {fillTemplate(t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
+              {fillTemplate(state.learned === 1 ? t.wordsRoundDoneOne : t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
             </Text>
             <PrimaryButton label={t.wordsAnotherRound} onPress={() => void start()} />
           </View>

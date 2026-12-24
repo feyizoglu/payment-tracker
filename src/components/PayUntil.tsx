@@ -24,10 +24,11 @@ export default function PayUntil({ payments, recurrings }: { payments: Payment[]
     [payments, recurrings, until]
   );
   const missing = occurrences.filter((o) => o.amount == null).length;
-  const note =
-    occurrences.length === 0
-      ? t.payUntilEmpty
-      : fillTemplate(missing ? t.payUntilMissing : t.payUntilCount, { n: String(countPayments(occurrences)), m: String(missing) });
+  const count = countPayments(occurrences);
+  const template = missing
+    ? count === 1 ? t.payUntilMissingOne : t.payUntilMissing
+    : count === 1 ? t.payUntilCountOne : t.payUntilCount;
+  const note = count === 0 ? t.payUntilEmpty : fillTemplate(template, { n: String(count), m: String(missing) });
 
   return (
     <section className={`${card} space-y-3 p-[18px]`}>

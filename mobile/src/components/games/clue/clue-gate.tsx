@@ -26,7 +26,7 @@ export function ClueGate({
         <Text className={`text-center text-[32px] font-bold leading-10 ${onColor ? "" : "text-gray-900"}`} style={ink}>
           {title}
         </Text>
-        <Text className={`text-center text-[15px] leading-[21px] ${onColor ? "" : "text-gray-500"}`} style={ink}>
+        <Text className={`text-center font-normal text-[15px] leading-[21px] ${onColor ? "" : "text-gray-500"}`} style={ink}>
           {hint}
         </Text>
       </View>

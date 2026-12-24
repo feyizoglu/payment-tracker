@@ -322,7 +322,7 @@ describe("WordsScreen", () => {
     await render(WordsScreen);
     expect(text()).toContain(t.wordsLoadFailed);
     await press(pressable(t.wordsRetry));
-    expect(text()).toContain("1 words · 0 learned");
+    expect(text()).toContain("1 word · 0 learned");
   });
 
   it("says nothing matches a search that finds no word", async () => {
@@ -455,7 +455,7 @@ describe("WordsReviewScreen", () => {
     expect(text()).toContain("bütçe");
     await press(button(t.wordsKnow));
     expect(state.api.patch).toHaveBeenCalledWith("/api/words/w1", { answer: "know" });
-    expect(text()).toContain("1 of 1 · 1 words learned");
+    expect(text()).toContain("1 of 1 · 1 word learned");
     await press(button(t.wordsAnotherRound));
     expect(state.api.get).toHaveBeenCalledTimes(2);
   });

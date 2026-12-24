@@ -27,7 +27,7 @@ export function WordHandoff({
       <Text className="mt-auto text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
         {fillTemplate(t.wordGiveTo, { name: describer, team: teamName })}
       </Text>
-      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+      <Text className="text-center font-normal text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.wordHandoffHint}
       </Text>
       <WordScores teams={teams} scores={scores} />

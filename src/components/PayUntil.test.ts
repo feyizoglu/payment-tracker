@@ -35,7 +35,7 @@ describe("PayUntil", () => {
     await render();
     expect(field({ type: "date" }).props.value).toBe("2026-12-31");
     expect(shows("₺100.00")).toBe(true);
-    expect(shows("1 payments")).toBe(true);
+    expect(shows("1 payment")).toBe(true);
   });
 
   it("follows the date, and says when nothing is due by then", async () => {
@@ -50,6 +50,11 @@ describe("PayUntil", () => {
   it("names the payments whose amount is not known yet", async () => {
     await render([power]);
     expect(shows("2 payments, 1 without an amount")).toBe(true);
+  });
+
+  it("names a single payment whose amount is not known", async () => {
+    await mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(PayUntil, { payments: [], recurrings: [power] })));
+    expect(shows("1 payment, without an amount")).toBe(true);
   });
 
   it("counts a payment made in two currencies once", async () => {

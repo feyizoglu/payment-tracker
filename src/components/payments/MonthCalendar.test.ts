@@ -51,6 +51,6 @@ describe("MonthCalendar", () => {
 
   it("counts a payment made in two currencies once", async () => {
     await render(new Date(2026, 2, 15), [loan, { ...loan, currency: "USD", amount: 5 }]);
-    expect(nodes("button").map((n) => n.props["aria-label"])).toContain("15 March, 1 payments");
+    expect(nodes("button").map((n) => n.props["aria-label"])).toContain("15 March, 1 payment");
   });
 });

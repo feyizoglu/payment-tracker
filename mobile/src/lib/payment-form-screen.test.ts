@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   teams: async (): Promise<unknown[]> => [],
   pills: [] as { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }[],
   post: vi.fn(async (_url: string, _body: unknown) => undefined),
-  fields: {} as Record<string, { value: string; onChangeText: (v: string) => void }>,
+  fields: {} as Record<string, { accessibilityLabel?: string; value: string; onChangeText: (v: string) => void }>,
   toggle: null as null | { onChange: (v: string) => void },
   endMonth: null as null | { onChange: (v: string) => void },
   quick: [] as { accessibilityState?: { selected: boolean }; onPress: () => void; children?: unknown }[],
@@ -224,6 +224,11 @@ describe("PaymentForm missing-step submit", () => {
 });
 
 describe("PaymentForm quick-count pill", () => {
+  it("names the amount box after the caption above it", async () => {
+    await render();
+    expect(state.fields.amount.accessibilityLabel).toBe("Total Amount");
+  });
+
   it("sets the installment count from a quick-count pill", async () => {
     await render();
     expect(state.countInput?.value).toBe("1");

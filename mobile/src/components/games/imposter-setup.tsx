@@ -50,7 +50,7 @@ export function ImposterSetupForm({
       {errors.length > 0 ? (
         <View className="gap-1" accessibilityRole="alert" accessibilityLiveRegion="polite">
           {errors.map((e) => (
-            <Text key={e} className="text-[15px] text-[#FCD34D]">
+            <Text key={e} className="font-normal text-[15px] text-[#FCD34D]">
               {t[SETUP_ERROR_KEYS[e]]}
             </Text>
           ))}

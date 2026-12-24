@@ -190,6 +190,7 @@ export default function EventExpenseScreen() {
                     <Text className="flex-1 text-sm text-gray-900">{participantLabel(p)}</Text>
                     <TextInput
                       className={`${inputBoxClass} w-32 text-base`}
+                      accessibilityLabel={`${participantLabel(p)}, ${t.amount}`}
                       value={form.exact[p.id] ?? ""}
                       onChangeText={(v) =>
                         setForm((prev) => (prev ? { ...prev, exact: { ...prev.exact, [p.id]: v } } : prev))

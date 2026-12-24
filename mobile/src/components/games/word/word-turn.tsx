@@ -119,7 +119,7 @@ export function WordTurn({
           <Text numberOfLines={1} className="text-lg font-bold leading-6" style={{ color: GAME_THEME.ink }}>
             {teamName}
           </Text>
-          <Text numberOfLines={1} className="text-[15px] leading-5" style={{ color: GAME_THEME.ink }}>
+          <Text numberOfLines={1} className="font-normal text-[15px] leading-5" style={{ color: GAME_THEME.ink }}>
             {fillTemplate(t.wordDescribes, { name: describer })}
           </Text>
         </View>
@@ -147,7 +147,7 @@ export function WordTurn({
             </Text>
             {mode === "forbidden" ? (
               <View className="items-center gap-1.5">
-                <Text className="text-[15px]" style={{ color: GAME_THEME.muted }}>
+                <Text className="font-normal text-[15px]" style={{ color: GAME_THEME.muted }}>
                   {t.wordForbiddenLabel}
                 </Text>
                 {card.forbidden.map((word) => (

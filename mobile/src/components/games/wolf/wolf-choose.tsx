@@ -25,7 +25,7 @@ export function WolfChoose({
   return (
     <View className="grow gap-4">
       <View className="gap-0.5 pt-1">
-        <Text className="text-center text-[15px] leading-5" style={ink}>
+        <Text className="text-center font-normal text-[15px] leading-5" style={ink}>
           {t.wolfVisitTitle.replace("{n}", String(night.number))}
         </Text>
         <Text className="text-center text-[32px] font-bold leading-[38px]" style={ink}>

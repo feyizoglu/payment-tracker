@@ -86,7 +86,7 @@ export default function WordsReviewPage() {
         {state && state.words.length > 0 && reviewDone(state) ? (
           <div className="space-y-3 rounded-[14px] border border-gray-200 bg-surface p-6 text-center">
             <p className="text-lg font-semibold text-gray-900">
-              {fillTemplate(t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
+              {fillTemplate(state.learned === 1 ? t.wordsRoundDoneOne : t.wordsRoundDone, { known: String(state.known), total: String(state.words.length), learned: String(state.learned) })}
             </p>
             <button type="button" onClick={start} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">{t.wordsAnotherRound}</button>
           </div>

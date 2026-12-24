@@ -37,7 +37,7 @@ export function PaidSummary({ label, summary }: { label: string; summary: Summar
         </Text>
       </View>
       {summary.missing > 0 ? (
-        <Text className="text-[13px] text-amber-800">{fillTemplate(t.missingAmounts, { n: String(summary.missing) })}</Text>
+        <Text className="text-[13px] text-amber-800">{fillTemplate(summary.missing === 1 ? t.missingAmountsOne : t.missingAmounts, { n: String(summary.missing) })}</Text>
       ) : null}
     </View>
   );

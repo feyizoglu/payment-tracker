@@ -140,6 +140,12 @@ describe("WordsPage", () => {
     expect(text()).toContain("Review (1)");
   });
 
+  it("speaks of a single word in the singular", async () => {
+    client.listWords.mockResolvedValue({ ok: true, data: [word({})] });
+    await mount(WordsPage);
+    expect(text()).toContain("1 word · 0 learned");
+  });
+
   it("filters to learned words", async () => {
     await mount(WordsPage);
     await click(t.wordsFilterLearned);
@@ -329,7 +335,7 @@ describe("WordsReviewPage", () => {
     expect(text()).toContain("bütçe");
     await click(t.wordsKnow);
     expect(client.changeWord).toHaveBeenCalledWith("w1", { answer: "know" });
-    expect(text()).toContain("1 of 1 · 1 words learned");
+    expect(text()).toContain("1 of 1 · 1 word learned");
   });
 
   it("keeps going and says so when an answer cannot be saved", async () => {

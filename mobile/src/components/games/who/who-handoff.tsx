@@ -32,7 +32,7 @@ export function WhoHandoff({
       <Text className="text-center text-[32px] font-bold leading-10" style={ink}>
         {title}
       </Text>
-      <Text className="text-center text-[15px] leading-[21px]" style={ink}>
+      <Text className="text-center font-normal text-[15px] leading-[21px]" style={ink}>
         {t.whoHandoffHint}
       </Text>
       <Pressable

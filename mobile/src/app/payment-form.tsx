@@ -201,6 +201,7 @@ export default function PaymentFormScreen() {
             <View className="flex-row items-center gap-2">
               <View className="flex-1">
                 <TextField
+                  accessibilityLabel={byTotal ? t.totalAmount : t.perInstallmentAmount}
                   value={form[amountField]}
                   onChangeText={(next) => set(amountField, next)}
                   placeholder="0,00"

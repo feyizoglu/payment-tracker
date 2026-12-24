@@ -28,7 +28,7 @@ export function PassPhone({
         <Text className="text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
           {t.imposterPassTo.replace("{name}", () => name)}
         </Text>
-        <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+        <Text className="text-center font-normal text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
           {t.imposterPassHint}
         </Text>
       </View>
