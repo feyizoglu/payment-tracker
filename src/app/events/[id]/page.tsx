@@ -14,6 +14,7 @@ import SiteHeader from "@/components/SiteHeader";
 import Participants from "@/components/events/Participants";
 import ExpenseForm from "@/components/events/ExpenseForm";
 import SettleUp from "@/components/events/SettleUp";
+import ShareEvent from "@/components/events/ShareEvent";
 
 type LoadResult = { kind: "ok"; detail: EventDetail } | { kind: "notFound" } | { kind: "error" };
 
@@ -261,6 +262,8 @@ export default function EventPage() {
             <section className="bg-surface rounded-[14px] border border-gray-200 p-5">
               <SettleUp event={detail} isOpen={isOpen} onChanged={load} />
             </section>
+
+            <ShareEvent event={detail} />
           </>
         )}
       </main>

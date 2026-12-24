@@ -8,7 +8,17 @@ interface Rec {
   props: Record<string, unknown>;
 }
 
-const rendered = vi.hoisted(() => ({ records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
+interface Move {
+  dx: number;
+  dy: number;
+}
+interface Swipe {
+  onMoveShouldSetPanResponder: (e: unknown, g: Move) => boolean;
+  onPanResponderRelease: (e: unknown, g: Move) => void;
+  onPanResponderTerminationRequest: () => boolean;
+}
+
+const rendered = vi.hoisted(() => ({ swipe: null as Swipe | null, records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -18,7 +28,13 @@ vi.mock("react-native", async () => {
       rendered.records.push({ type, props });
       return renderChildren ? h(Fragment, null, props.children as never) : null;
     };
-  return { View: host("View", true), Pressable: host("Pressable", true), Text: host("Text", false) };
+  const PanResponder = {
+    create: (config: Swipe) => {
+      rendered.swipe = config;
+      return { panHandlers: { swipeArea: true } };
+    },
+  };
+  return { PanResponder, View: host("View", true), Pressable: host("Pressable", true), Text: host("Text", false) };
 });
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
@@ -48,12 +64,12 @@ const { createRoot } = createRequire(import.meta.url)("react-dom/client") as {
 
 interface Cell {
   date: Date;
-  inMonth: boolean;
   views: Record<string, unknown>[];
 }
 
 let root: Root | null = null;
 const onSelectDay = vi.fn<(d: Date) => void>();
+const onShiftMonth = vi.fn<(delta: number) => void>();
 
 function container() {
   const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
@@ -81,6 +97,7 @@ async function renderCalendar(
         people,
         selectedDay: null,
         onSelectDay,
+        onShiftMonth,
         busyKeys,
         ...access,
         onTogglePaid: () => undefined,
@@ -97,7 +114,7 @@ function cells(): Cell[] {
     if (rec.type === "Pressable") {
       onSelectDay.mockClear();
       (rec.props.onPress as () => void)();
-      out.push({ date: onSelectDay.mock.calls[0][0], inMonth: rec.props.disabled === false, views: [] });
+      out.push({ date: onSelectDay.mock.calls[0][0], views: [] });
     } else if (rec.type === "View" && out.length > 0) {
       out[out.length - 1].views.push(rec.props);
     }
@@ -164,8 +181,68 @@ describe("PaymentsCalendar today highlight", () => {
   it("does not highlight today when it only appears as a trailing day of the previous month", async () => {
     const all = await renderCalendar(2026, 5, []);
     const today = cellFor(all, 2026, 6, 2);
-    expect(today.inMonth).toBe(false);
     expect(circleClass(today)).not.toContain("bg-brand");
+  });
+});
+
+describe("PaymentsCalendar days of the neighbouring months", () => {
+  it("lets them be tapped", async () => {
+    const all = await renderCalendar(2026, 6, []);
+    expect(cellFor(all, 2026, 5, 29)).toBeDefined();
+    expect(cellFor(all, 2026, 7, 1)).toBeDefined();
+    const pressables = rendered.records.filter((r) => r.type === "Pressable");
+    expect(pressables.filter((r) => r.props.disabled)).toEqual([]);
+  });
+});
+
+describe("PaymentsCalendar swipe", () => {
+  // Each move is the finger's distance from where it came down. As in React Native, the distance
+  // starts again at 0 when the calendar takes the gesture over.
+  const swipe = async (...moves: [dx: number, dy?: number][]) => {
+    onShiftMonth.mockClear();
+    await renderCalendar(2026, 6, []);
+    let taken: number | null = null;
+    for (const [dx, dy = 0] of moves) {
+      if (taken === null && rendered.swipe!.onMoveShouldSetPanResponder(null, { dx, dy })) taken = dx;
+    }
+    if (taken !== null) rendered.swipe!.onPanResponderRelease(null, { dx: moves.at(-1)![0] - taken, dy: 0 });
+    return onShiftMonth.mock.calls;
+  };
+
+  it("listens on the month grid", async () => {
+    await renderCalendar(2026, 6, []);
+    expect(rendered.records.filter((r) => r.props.swipeArea)).toHaveLength(1);
+  });
+
+  it("goes to the next month on a swipe to the left", async () => {
+    expect(await swipe([-25, 5], [-50, 10])).toEqual([[1]]);
+  });
+
+  it("goes to the previous month on a swipe to the right", async () => {
+    expect(await swipe([25, -5], [50, -10])).toEqual([[-1]]);
+  });
+
+  it("counts a flick that arrives in one move", async () => {
+    expect(await swipe([-60])).toEqual([[1]]);
+  });
+
+  it("leaves a tap that slips a little to the day", async () => {
+    expect(await swipe([-8])).toEqual([]);
+  });
+
+  it("leaves a mostly vertical move to the scrolling page", async () => {
+    expect(await swipe([-60, 90])).toEqual([]);
+  });
+
+  it("stays on the month when the finger comes back before it lifts", async () => {
+    expect(await swipe([-30], [-5])).toEqual([]);
+    await act(async () => root?.unmount());
+    expect(await swipe([-30], [15])).toEqual([]);
+  });
+
+  it("does not hand a started swipe over to the scrolling page", async () => {
+    await renderCalendar(2026, 6, []);
+    expect(rendered.swipe!.onPanResponderTerminationRequest()).toBe(false);
   });
 });
 

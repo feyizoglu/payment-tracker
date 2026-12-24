@@ -28,7 +28,7 @@ export default function MonthCalendar({
   month: number; // 0-indexed
   occurrences: Occurrence[];
   day: Date; // the day shown under the grid
-  onSelectDay: (day: Date) => void;
+  onSelectDay: (day: Date) => void; // also a day of a neighbouring month
   onOpen: (o: Occurrence) => void;
 }) {
   const { t, lang } = useLang();
@@ -59,12 +59,11 @@ export default function MonthCalendar({
                 <button
                   key={dayKey(date)}
                   type="button"
-                  disabled={!inside}
                   aria-label={count ? fillTemplate(count === 1 ? t.paymentsOnDayOne : t.paymentsOnDay, { day: name, n: String(count) }) : name}
                   aria-pressed={selected}
                   onClick={() => onSelectDay(date)}
                   className={`flex h-[50px] flex-col items-center justify-center gap-1 rounded-[10px] ${
-                    selected ? "bg-blue-50 ring-2 ring-inset ring-blue-600" : inside ? "transition hover:bg-gray-50" : ""
+                    selected ? "bg-blue-50 ring-2 ring-inset ring-blue-600" : "transition hover:bg-gray-50"
                   }`}
                 >
                   <span

@@ -267,6 +267,15 @@ describe("Dashboard", () => {
     expect(field({ type: "date" }, 1).props.value).toBe("2026-12-01");
   });
 
+  it("goes to the month of a tapped neighbouring day and keeps the day chosen", async () => {
+    serve();
+    await render();
+    await click("Next month");
+    await click("1 January");
+    expect(shows("January 2027")).toBe(true);
+    expect(button("1 January").props["aria-pressed"]).toBe(true);
+  });
+
   it("adds on today when no calendar is on the screen and no day was tapped", async () => {
     serve();
     await render();

@@ -9,6 +9,7 @@ type PressableProps = { onPress?: () => void; onLongPress?: () => void; disabled
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
   pressables: [] as { onPress?: () => void; onLongPress?: () => void; disabled?: boolean }[],
+  shared: null as unknown,
   alert: (_title: string, _message: string, _buttons: AlertButton[]) => undefined as void,
   t: {
     eventIsClosed: "EVENT_CLOSED",
@@ -59,6 +60,12 @@ vi.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => state.auth }));
 vi.mock("@/components/events/participants", () => ({ Participants: () => null }));
 vi.mock("@/components/events/settle-up", () => ({ SettleUp: () => null }));
+vi.mock("@/components/events/share-event", () => ({
+  ShareEvent: ({ event }: { event: unknown }) => {
+    state.shared = event;
+    return null;
+  },
+}));
 vi.mock("@/components/ui/danger-link", () => ({ DangerLink: () => null }));
 
 import { ApiError } from "@/lib/api";
@@ -133,6 +140,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   state.texts = [];
   state.pressables = [];
+  state.shared = null;
   state.alert = vi.fn();
   state.auth.api.get = vi.fn(async () => event);
 });
@@ -161,5 +169,12 @@ describe("EventScreen deleteExpense", () => {
     expect(state.texts).toContain("EVENT_CLOSED");
     expect(state.texts).not.toContain("Event is closed");
     expect(state.auth.api.get).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("EventScreen share card", () => {
+  it("gets the event the screen has loaded", async () => {
+    await render();
+    expect(state.shared).toEqual(event);
   });
 });
