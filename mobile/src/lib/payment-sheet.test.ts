@@ -430,6 +430,16 @@ describe("PaymentSheet", () => {
       expect(next.go).toHaveBeenCalledTimes(1);
     });
 
+    it("opens it at once on iOS when the last payment has already left", async () => {
+      state.os = "ios";
+      const next = { go: vi.fn() };
+      await show(open);
+      await show(null);
+      state.dismissed();
+      await show(null, false, true, next);
+      expect(next.go).toHaveBeenCalledTimes(1);
+    });
+
     it("waits for a running save, and opens once it has closed the sheet", async () => {
       let finish: () => void = () => undefined;
       state.api.put = vi.fn(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
