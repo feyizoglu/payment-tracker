@@ -137,6 +137,21 @@ describe("MonthPager", () => {
     expect(state.views.map((v) => (v.style as Style).left)).toEqual(["0%", "100%", "200%"]);
   });
 
+  it("moves on from where the strip is when it is grabbed halfway through a slide", async () => {
+    drag(-150)();
+    await render(2027, 0);
+    const position = state.shared[1];
+    position.set(position.get() - 0.5);
+    expect(offset()).toBe(-150);
+    drag(-60);
+    expect(offset()).toBeCloseTo(-210);
+  });
+
+  it("leaves a vertical move to the scrolling page and a slipping tap to the day", () => {
+    expect(state.handlers.failOffsetY).toEqual([-12, 12]);
+    expect(state.handlers.activeOffsetX).toEqual([-12, 12]);
+  });
+
   it("springs back after a short drag", () => {
     drag(-40)();
     expect(onShiftMonth).not.toHaveBeenCalled();
