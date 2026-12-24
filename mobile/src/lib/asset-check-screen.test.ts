@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import type { Asset } from "@ptracker/shared/types";
 
 type Form = { onSubmit: () => Promise<void>; disabled?: boolean; busy?: boolean; loading?: boolean };
-type FieldProps = { accessibilityLabel: string; value: string; error?: string; hint?: string; onChangeText: (v: string) => void };
+type FieldProps = { label?: string; accessibilityLabel: string; value: string; error?: string; hint?: string; onChangeText: (v: string) => void };
 type Banner = { message: string; onRetry?: () => void };
 
 const state = vi.hoisted(() => ({
@@ -19,11 +19,12 @@ const state = vi.hoisted(() => ({
   user: { id: "u1" } as { id: string } | null,
   focused: true,
   gates: 0,
+  texts: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
-  return { Text: () => null, View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
+  return { Text: ({ children }: { children?: unknown }) => (state.texts.push(children), null), View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
 vi.mock("expo-router", () => ({ router: { back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) }));
 vi.mock("@ptracker/shared/i18n", async (load) => {
@@ -91,6 +92,7 @@ beforeEach(() => {
   state.focused = true;
   state.canGoBack = true;
   state.gates = 0;
+  state.texts = [];
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -133,6 +135,18 @@ describe("AssetCheckScreen", () => {
     await submit();
     expect(state.back).not.toHaveBeenCalled();
     expect(state.replace).toHaveBeenCalledWith("/economy");
+  });
+
+  it("says so when the person has no assets", async () => {
+    state.get.mockResolvedValue([asset({ user_id: "u2" })]);
+    await mount();
+    expect(state.texts).toContain("No assets yet");
+    expect(form().disabled).toBe(true);
+  });
+
+  it("names the unit of gold", async () => {
+    await mount();
+    expect([field(LIRA).label, field(GOLD).label]).toEqual(["Turkish Lira", "Gram Gold (gr)"]);
   });
 
   it("shows when an amount was last updated", async () => {

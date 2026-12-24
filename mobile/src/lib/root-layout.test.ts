@@ -343,6 +343,18 @@ describe("RootNavigator Stack.Protected guards", () => {
     for (const name of ["words/index", "words/[id]", "words/review", "words/race"]) expect(guardFor(name)).toBe(true);
   });
 
+  it("keeps the amounts screen, which a link can open, closed in game mode and to a signed-out person", async () => {
+    await render();
+    expect(guardFor("asset-check")).toBe(true);
+    state.gameMode = true;
+    await render();
+    expect(guardFor("asset-check")).toBe(false);
+    state.gameMode = false;
+    state.isAuthenticated = false;
+    await render();
+    expect(guardFor("asset-check")).toBe(false);
+  });
+
   it("opens the app and closes the lock screen outside game mode", async () => {
     await render();
     expect(guardFor("(app)")).toBe(true);

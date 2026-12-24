@@ -150,6 +150,16 @@ describe("Economy", () => {
     expect(sent(fetch)).toMatchObject({ method: "PATCH", body: { bank_name: "Safe", amount: 0 } });
   });
 
+  it("refuses an edit whose amount cannot be read", async () => {
+    const fetch = serve();
+    await render();
+    await click("Edit Gram Gold, 2 gr");
+    await type(AMOUNT, "abc");
+    await submit();
+    expect(sent(fetch)).toBeUndefined();
+    expect(shows("Enter an amount, 0 or more")).toBe(true);
+  });
+
   it("deletes an asset only after it is confirmed", async () => {
     const fetch = serve();
     await render();
