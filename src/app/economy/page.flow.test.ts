@@ -7,8 +7,9 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { id: "u-1", name: "Test", email: "t@example.com" } }, status: "authenticated" }),
 }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push }),
   useSearchParams: () => new URLSearchParams("month=2026-11"),
 }));
 vi.mock("next/link", () => ({ default: () => null }));
@@ -97,6 +98,26 @@ describe("Economy", () => {
     expect(shows("Vault")).toBe(true);
     expect(shows("Safe")).toBe(true);
     expect(button("All").props["aria-pressed"]).toBe(true);
+  });
+
+  it("opens the update page", async () => {
+    serve();
+    await render();
+    await click("Update amounts");
+    expect(push).toHaveBeenCalledWith("/economy/update");
+  });
+
+  it("offers no update page to somebody without assets of their own", async () => {
+    stubFetch((url) => (url === "/api/assets" ? [other] : []));
+    await render();
+    expect(shows("Update amounts")).toBe(false);
+  });
+
+  it("says when an amount was last updated, and nothing when that is unknown", async () => {
+    stubFetch((url) => (url === "/api/assets" ? [{ ...mine, checked_at: new Date().toISOString() }, other] : []));
+    await render();
+    expect(nodes("span").filter((n) => textOf(n.props.children).startsWith("Updated"))).toHaveLength(1);
+    expect(shows("Updated today")).toBe(true);
   });
 
   it("lets only the owner edit an asset, reading grams with a comma", async () => {

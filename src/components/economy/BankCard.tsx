@@ -3,6 +3,7 @@
 import { Pencil, Plus } from "lucide-react";
 import { currencyLabel } from "@/components/economy/labels";
 import { card } from "@/components/ui/styles";
+import { checkedText } from "@/lib/asset-check";
 import { assetTotalIn, canManageAsset, formatAmount, formatPreferred, isGoldType } from "@/lib/economy";
 import { useLang } from "@/lib/i18n";
 import { fillTemplate } from "@/lib/word-game";
@@ -28,6 +29,7 @@ export default function BankCard({
   onAdd: () => void;
 }) {
   const { t } = useLang();
+  const now = new Date();
   const worth = (items: Asset[]) => {
     const total = rates ? assetTotalIn(items, preferred, rates) : null;
     return total == null ? "—" : formatPreferred(total, preferred, t.numberLocale);
@@ -62,12 +64,14 @@ export default function BankCard({
             const name = currencyLabel(asset.currency, t);
             const owner = asset.user_id === meId ? t.you : (asset.user?.name ?? asset.user?.email ?? "—");
             const amount = formatAmount(asset.amount, asset.currency, t.numberLocale);
+            const checked = checkedText(asset.checked_at, now, t);
             const value = isGoldType(asset.currency) && rates?.goldError ? t.goldError : worth([asset]);
             return (
               <tr key={asset.id}>
                 <th scope="row" className={`${cell} font-medium text-gray-900`}>
                   {name}
                   <span className="block text-[13px] font-normal text-gray-600 sm:hidden">{owner}</span>
+                  {checked ? <span className="block text-[13px] font-normal text-gray-600">{checked}</span> : null}
                 </th>
                 <td className={`${cell} hidden truncate text-gray-900 sm:table-cell`}>{owner}</td>
                 <td className={`${cell} text-right font-semibold tabular-nums text-gray-900`}>
