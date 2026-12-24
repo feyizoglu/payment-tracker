@@ -131,6 +131,7 @@ export interface Asset {
   // For fiat: face value. For BILEZIK/GRAM_ALTIN: grams. For CEYREK/YARIM/TAM: adet (pieces).
   amount: number;
   created_at: string;
+  checked_at?: string | null; // when the owner last looked at the amount; null when unknown
   user?: User;
 }
 

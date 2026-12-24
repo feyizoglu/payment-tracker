@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { exitGameMode } from "@/lib/app-lock";
-import { lockScreenFor, rendersBeforeLockRead } from "@/lib/app-lock-gate";
+import { lockScreenFor, rendersBeforeLockRead, unlockScope } from "@/lib/app-lock-gate";
 import { useAppLock, writeLock } from "@/lib/app-lock-store";
 import PinScreen from "./PinScreen";
 
@@ -53,11 +53,11 @@ function Gate({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-// Keyed by path so an Economy unlock lasts only until the user leaves the page.
+// Keyed so an Economy unlock lasts only until the user leaves the Economy pages.
 export default function AppLockGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
-    <Gate key={path} path={path}>
+    <Gate key={unlockScope(path)} path={path}>
       {children}
     </Gate>
   );

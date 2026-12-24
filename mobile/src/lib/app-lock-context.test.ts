@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   value: null as null | { ready: boolean; lock: unknown; update: (next: unknown) => Promise<void> },
 }));
 
+vi.mock("expo-router", () => ({ usePathname: () => "/" }));
 vi.mock("@/lib/app-lock-storage", () => ({
   getStoredLock: vi.fn(
     () =>

@@ -10,7 +10,7 @@ import {
   amountUnitHint,
 } from "@/lib/asset-form";
 
-const messages = { fillRequired: "fill-required", amountPositive: "amount-positive" };
+const messages = { fillRequired: "fill-required", amountPositive: "amount-positive", amountZeroOrMore: "zero-or-more" };
 
 const valid = emptyAssetForm({ bankName: "Garanti", amount: "1500" });
 
@@ -104,14 +104,14 @@ describe("edit", () => {
     expect(assetEditState(asset)).toEqual({ bankName: "Akbank", amount: "12.5", currency: "GRAM_ALTIN" });
   });
 
-  it("validates the same way as create", () => {
+  it("needs a bank name and accepts 0, an emptied account", () => {
     expect(validateAssetEdit({ bankName: "Akbank", amount: "1", currency: "USD" }, messages)).toBeNull();
     expect(validateAssetEdit({ bankName: "", amount: "1", currency: "USD" }, messages)).toBe("fill-required");
-    expect(validateAssetEdit({ bankName: "Akbank", amount: "0", currency: "USD" }, messages)).toBe("amount-positive");
+    expect(validateAssetEdit({ bankName: "Akbank", amount: "0", currency: "USD" }, messages)).toBeNull();
   });
 
   it("rejects an edited amount with trailing garbage", () => {
-    expect(validateAssetEdit({ bankName: "Akbank", amount: "12abc", currency: "USD" }, messages)).toBe("amount-positive");
+    expect(validateAssetEdit({ bankName: "Akbank", amount: "12abc", currency: "USD" }, messages)).toBe("zero-or-more");
   });
 
   it("reads typed amounts by the asset's own currency", () => {

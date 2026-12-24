@@ -14,13 +14,16 @@ const state = vi.hoisted(() => ({
   gateRenders: 0,
   teams: [] as { id: string; name: string }[],
   extraAssets: [] as unknown[],
+  userId: "u1" as string | null,
   focus: () => undefined as void,
+  check: undefined as string | undefined,
 }));
 
 vi.mock("expo-router", async () => {
   const { useEffect } = await import("react");
   return {
-    router: { push: vi.fn() },
+    router: { push: vi.fn(), setParams: vi.fn() },
+    useLocalSearchParams: () => ({ check: state.check }),
     useFocusEffect: (cb: () => void) => {
       state.focus = cb;
       useEffect(() => cb(), [cb]);
@@ -75,7 +78,7 @@ vi.mock("@/components/tab-screen", async () => {
 vi.mock("@/lib/auth-context", () => {
   const assets = [{ id: "a1", user_id: "u1", team_id: null, bank_name: "Bank", currency: "USD", amount: 5, created_at: "" }];
   const api = { get: async (path: string) => (path === "/api/assets" ? [...assets, ...state.extraAssets] : state.teams) };
-  return { useAuth: () => ({ api, user: { id: "u1" } }) };
+  return { useAuth: () => ({ api, user: state.userId ? { id: state.userId } : null }) };
 });
 vi.mock("@/lib/economy-storage", () => ({
   getCachedRates: async () => null,
@@ -124,6 +127,8 @@ beforeEach(() => {
   state.gateRenders = 0;
   state.teams = [];
   state.extraAssets = [];
+  state.check = undefined;
+  state.userId = "u1";
 });
 
 afterEach(async () => {
@@ -149,6 +154,33 @@ describe("Economy modal routes", () => {
     await mount();
     press("enterGoldPrice");
     expect(router.push).toHaveBeenCalledWith("/manual-gold");
+  });
+
+  it("opens the amounts screen from its button", async () => {
+    await mount();
+    press("updateAmounts");
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/asset-check");
+  });
+
+  it("hides that button from somebody without assets of their own", async () => {
+    state.userId = "u2";
+    await mount();
+    expect(state.pressables.some((p) => p.label.includes("updateAmounts"))).toBe(false);
+  });
+
+  it("keeps the button while the profile is missing after an offline launch", async () => {
+    state.userId = null;
+    await mount();
+    expect(state.pressables.some((p) => p.label.includes("updateAmounts"))).toBe(true);
+  });
+
+  it("opens the amounts screen once for a tapped reminder", async () => {
+    state.check = "n1";
+    await mount();
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/asset-check");
+    expect(router.setParams).toHaveBeenCalledWith({ check: undefined });
   });
 
   it("opens an asset and the add form for a bank from its group", async () => {

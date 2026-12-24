@@ -1,9 +1,10 @@
+import { ownAssets } from "@ptracker/shared/asset-check";
 import { assetTotalIn, filterAssets, formatPreferred, groupByBank } from "@ptracker/shared/economy";
 import { useLang } from "@ptracker/shared/i18n";
 import type { Asset, ExchangeRates, FiatCurrency, Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { BankGroup } from "@/components/bank-group";
@@ -29,6 +30,13 @@ const DISPLAY_CURRENCIES: FiatCurrency[] = ["TRY", "USD", "EUR", "GBP"];
 function EconomyContent() {
   const { t } = useLang();
   const { api, user } = useAuth();
+  // Set by a tapped assets reminder. Cleared first, or coming back to this tab would open it again.
+  const { check } = useLocalSearchParams<{ check?: string }>();
+  useEffect(() => {
+    if (!check) return;
+    router.setParams({ check: undefined });
+    router.push("/asset-check");
+  }, [check]);
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -166,6 +174,16 @@ function EconomyContent() {
             ]}
             onChange={setFilter}
           />
+        ) : null}
+
+        {/* After an offline launch the profile is missing; the screen itself finds out whose assets are whose. */}
+        {(user ? ownAssets(assets, user.id) : assets).length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-surface active:opacity-60"
+            onPress={() => router.push("/asset-check")}>
+            <Text className="text-[15px] font-semibold text-gray-900">{t.updateAmounts}</Text>
+          </Pressable>
         ) : null}
 
         {groups.length === 0 ? (

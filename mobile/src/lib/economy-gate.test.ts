@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
-import { act, createElement } from "react";
+import { act, createElement, Fragment } from "react";
 
 const state = vi.hoisted(() => ({
   lock: { pinHash: "h", salt: "s", economyLock: true } as Record<string, unknown>,
   update: vi.fn(async () => undefined),
   path: "/economy",
+  tab: true,
   pinProps: null as null | { onUnlock: (next: unknown) => Promise<void> },
   pinRenders: 0,
   childRenders: 0,
@@ -21,9 +22,7 @@ vi.mock("@/components/tab-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { TabScreen: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
-vi.mock("@/lib/app-lock-context", () => ({
-  useAppLock: () => ({ ready: true, lock: { ...state.lock }, update: state.update }),
-}));
+vi.mock("@/lib/app-lock-storage", () => ({ getStoredLock: async () => state.lock, setStoredLock: state.update }));
 vi.mock("@/components/lock/pin-screen", () => ({
   PinScreen: (props: { onUnlock: (next: unknown) => Promise<void> }) => {
     state.pinProps = props;
@@ -33,6 +32,7 @@ vi.mock("@/components/lock/pin-screen", () => ({
 }));
 
 import { EconomyGate } from "@/components/lock/economy-gate";
+import { AppLockProvider, useAppLock } from "@/lib/app-lock-context";
 
 interface Root {
   render(node: unknown): void;
@@ -56,9 +56,16 @@ function Child() {
   return null;
 }
 
+// The Economy tab stays mounted under the screens it opens; "/asset-check" has a gate of its own.
+function App() {
+  if (!useAppLock().ready) return null;
+  const gate = (key: string) => createElement(Fragment, { key }, createElement(EconomyGate, null, createElement(Child)));
+  return state.path === "/asset-check" ? [state.tab ? gate("tab") : null, gate("check")] : gate("tab");
+}
+
 async function render() {
   if (!root) root = createRoot(container());
-  await act(async () => root?.render(createElement(EconomyGate, null, createElement(Child))));
+  await act(async () => root?.render(createElement(AppLockProvider, null, createElement(App))));
 }
 
 function resetCounts() {
@@ -82,6 +89,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   state.lock = { pinHash: "h", salt: "s", economyLock: true };
   state.path = "/economy";
+  state.tab = true;
   state.pinProps = null;
   resetCounts();
 });
@@ -138,6 +146,28 @@ describe("EconomyGate re-lock by path", () => {
     await go("/economy");
     expect(state.childRenders).toBeGreaterThan(0);
     expect(state.pinRenders).toBe(0);
+  });
+
+  it("asks once for the tab and the amounts screen it opens", async () => {
+    await render();
+    await unlock(unlocked);
+    await go("/asset-check");
+    expect(state.pinRenders).toBe(0);
+    expect(state.childRenders).toBeGreaterThan(0);
+  });
+
+  it("asks for the PIN when a link opens the amounts screen directly, and again the next time", async () => {
+    state.tab = false;
+    state.path = "/asset-check";
+    await render();
+    expect(state.childRenders).toBe(0);
+    expect(state.pinRenders).toBeGreaterThan(0);
+    await unlock(unlocked);
+    expect(state.childRenders).toBeGreaterThan(0);
+    await go("/");
+    await go("/asset-check");
+    expect(state.childRenders).toBe(0);
+    expect(state.pinRenders).toBeGreaterThan(0);
   });
 
   it("locks again when a modal is left straight for another screen", async () => {

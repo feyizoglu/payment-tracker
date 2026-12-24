@@ -6,6 +6,15 @@ function inGames(path: string): boolean {
   return path === "/games" || path.startsWith("/games/");
 }
 
+function inEconomy(path: string): boolean {
+  return path === "/economy" || path.startsWith("/economy/");
+}
+
+/** Pages that share one unlock: all of Economy, else only the page itself. */
+export function unlockScope(path: string): string {
+  return inEconomy(path) ? "/economy" : path;
+}
+
 /** Pages with no personal data, readable without signing in. */
 function isPublic(path: string): boolean {
   return path === "/" || path === "/privacy";
@@ -14,8 +23,7 @@ function isPublic(path: string): boolean {
 export function lockScreenFor(path: string, state: AppLockState, economyUnlocked: boolean): LockScreen {
   if (!hasPin(state) || isPublic(path)) return "none";
   if (state.gameMode) return inGames(path) ? "none" : "game";
-  const inEconomy = path === "/economy" || path.startsWith("/economy/");
-  if (inEconomy && state.economyLock && !economyUnlocked) return "economy";
+  if (inEconomy(path) && state.economyLock && !economyUnlocked) return "economy";
   return "none";
 }
 

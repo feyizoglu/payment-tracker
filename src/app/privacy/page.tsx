@@ -39,7 +39,7 @@ const POLICIES: Policy[] = [
       {
         heading: "How we use it",
         items: [
-          "To sign you in, show your records and send the payment and word reminders.",
+          "To sign you in, show your records and send the payment, word and asset reminders.",
           "We do not sell your data, show ads, use analytics trackers or use your data to train AI models.",
           "Data from your Google account is used only for signing you in, emailing you payment reminders, letting people find you by email when they invite you, and showing who you are to the people you share with.",
         ],
@@ -85,7 +85,7 @@ const POLICIES: Policy[] = [
       {
         heading: "Verileri nasıl kullanıyoruz",
         items: [
-          "Giriş yapman, kayıtlarını görmen ve ödeme ile kelime hatırlatmalarını alman için.",
+          "Giriş yapman, kayıtlarını görmen ve ödeme, kelime ve varlık hatırlatmalarını alman için.",
           "Verilerini satmayız, reklam göstermeyiz, analiz takipçisi kullanmayız ve verilerinle yapay zekâ modeli eğitmeyiz.",
           "Google hesabından gelen veriler yalnızca giriş yapman, sana ödeme hatırlatma e-postası göndermek, seni davet edenlerin e-posta adresinle bulabilmesi ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
         ],

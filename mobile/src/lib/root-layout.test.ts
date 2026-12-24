@@ -156,6 +156,20 @@ describe("RootNavigator notification deep link", () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it("opens the amounts screen through the Economy tab, so its PIN applies", async () => {
+    state.response = tap("a1", { screen: "asset-check" });
+    await render();
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/economy", params: { check: "a1" } });
+  });
+
+  it("leaves an assets reminder alone in game mode", async () => {
+    state.gameMode = true;
+    state.response = tap("a1", { screen: "asset-check" });
+    await render();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it("holds a tap until the saved lock has loaded, then follows it", async () => {
     state.lockReady = false;
     state.response = tap("w1", { screen: "words-review" });
@@ -327,6 +341,18 @@ describe("RootNavigator Stack.Protected guards", () => {
     state.gameMode = false;
     await render();
     for (const name of ["words/index", "words/[id]", "words/review", "words/race"]) expect(guardFor(name)).toBe(true);
+  });
+
+  it("keeps the amounts screen, which a link can open, closed in game mode and to a signed-out person", async () => {
+    await render();
+    expect(guardFor("asset-check")).toBe(true);
+    state.gameMode = true;
+    await render();
+    expect(guardFor("asset-check")).toBe(false);
+    state.gameMode = false;
+    state.isAuthenticated = false;
+    await render();
+    expect(guardFor("asset-check")).toBe(false);
   });
 
   it("opens the app and closes the lock screen outside game mode", async () => {

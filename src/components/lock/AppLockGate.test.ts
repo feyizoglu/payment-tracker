@@ -105,6 +105,21 @@ describe("Gate before lock read", () => {
   });
 });
 
+describe("Gate across the Economy pages", () => {
+  it("asks for the PIN once for the assets and their update page, and again after leaving", async () => {
+    state.lock = { ...withPin, economyLock: true };
+    await render("/economy");
+    await unlock({ ...withPin, economyLock: true });
+    await render("/economy/update");
+    expect([state.childRenders > 0, state.pinRenders]).toEqual([true, 0]);
+    await render("/economy");
+    expect(state.pinRenders).toBe(0);
+    await render("/dashboard");
+    await render("/economy/update");
+    expect([state.childRenders, state.pinRenders > 0]).toEqual([0, true]);
+  });
+});
+
 describe("Gate game-mode screen", () => {
   it("asks for the PIN with a way back to the games outside the games", async () => {
     state.lock = { ...withPin, gameMode: true };

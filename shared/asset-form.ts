@@ -44,7 +44,7 @@ function isWeighedGold(currency: Currency): boolean {
   return isGoldType(currency) && goldUnit(currency) === "gr";
 }
 
-function readAmount(state: { amount: string; currency: Currency }): number {
+export function readAmount(state: { amount: string; currency: Currency }): number {
   return isWeighedGold(state.currency) ? parseQuantity(state.amount) : parseAmount(state.amount);
 }
 
@@ -57,11 +57,15 @@ export function validateAssetForm(state: AssetFormState, messages: AssetMessages
   return null;
 }
 
-export function validateAssetEdit(state: AssetEditState, messages: AssetMessages): string | null {
+// 0 is fine here, unlike for a new asset: an account can be emptied and still be kept.
+export function validateAssetEdit(
+  state: AssetEditState,
+  messages: { fillRequired: string; amountZeroOrMore: string }
+): string | null {
   if (!state.bankName.trim()) return messages.fillRequired;
 
   const amount = readAmount(state);
-  if (!Number.isFinite(amount) || amount <= 0) return messages.amountPositive;
+  if (!Number.isFinite(amount) || amount < 0) return messages.amountZeroOrMore;
 
   return null;
 }

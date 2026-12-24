@@ -12,6 +12,7 @@ import ErrorBanner from "@/components/ui/ErrorBanner";
 import Pills from "@/components/ui/Pills";
 import Segmented from "@/components/ui/Segmented";
 import { button, toolSize } from "@/components/ui/styles";
+import { ownAssets } from "@/lib/asset-check";
 import { assetTotalIn, FIAT_CURRENCIES, filterAssets, formatPreferred, groupByBank } from "@/lib/economy";
 import { useLang } from "@/lib/i18n";
 import { myColorFromTeams } from "@/lib/teams";
@@ -124,6 +125,11 @@ export default function Economy() {
             <button type="button" disabled={ratesLoading} onClick={() => void refreshRates()} className={`${button.outline} ${toolSize}`}>
               {t.refreshRates}
             </button>
+            {ownAssets(assets, meId).length > 0 ? (
+              <button type="button" onClick={() => router.push("/economy/update")} className={`${button.outline} ${toolSize}`}>
+                {t.updateAmounts}
+              </button>
+            ) : null}
             <button type="button" onClick={() => setOpen({ kind: "gold" })} className={`${button.outline} ${toolSize}`}>
               {t.enterGoldPrice}
             </button>

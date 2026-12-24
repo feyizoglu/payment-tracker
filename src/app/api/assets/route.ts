@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ASSETS_CHANGED_ERROR, MAX_ASSET_AMOUNT, type CheckItem } from "@/lib/asset-check";
+import { isUuid, jsonError, readJson } from "@/lib/events-api";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
@@ -37,6 +39,36 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(data);
 }
 
+const MAX_ITEMS = 500;
+
+function parseItems(raw: unknown): CheckItem[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_ITEMS) return null;
+  const items = new Map<string, CheckItem>();
+  for (const entry of raw) {
+    const { id, amount } = (entry ?? {}) as { id?: unknown; amount?: unknown };
+    if (typeof id !== "string" || !isUuid(id)) return null;
+    if (amount === undefined) items.set(id.toLowerCase(), { id });
+    else if (typeof amount === "number" && amount >= 0 && amount < MAX_ASSET_AMOUNT) items.set(id.toLowerCase(), { id, amount });
+    else return null;
+  }
+  return items.size === raw.length ? [...items.values()] : null;
+}
+
+// Saves the "update amounts" screen: the signed-in person's own assets, all of them or none.
+export async function PATCH(req: NextRequest) {
+  const user = await getSessionUser(req);
+  if (!user) return jsonError(401, "Unauthorized");
+  const items = parseItems((await readJson(req))?.items);
+  if (!items) return jsonError(400, "Invalid items");
+  const { error } = await supabaseAdmin().rpc("assets_check", { p_user: user.id, p_items: items });
+  if (error?.code === "P0404") return jsonError(409, ASSETS_CHANGED_ERROR);
+  if (error) {
+    console.error("PATCH /api/assets error:", error);
+    return jsonError(500, "Internal error");
+  }
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) {
@@ -59,6 +91,8 @@ export async function POST(req: NextRequest) {
       bank_name: body.bank_name,
       currency: body.currency,
       amount: body.amount,
+      // The column dates a new asset as looked at now, which is not true of the member it is added for.
+      ...(target.userId === userId ? {} : { checked_at: null }),
     })
     .select("*")
     .single();

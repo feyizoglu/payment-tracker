@@ -144,4 +144,14 @@ describe("AssetRow labels", () => {
     expect(texts()).toContain("Ayse");
     expect(texts()).not.toContain("You");
   });
+
+  it("says when an amount was last updated, and nothing when that is unknown", async () => {
+    await render([asset({ checked_at: new Date().toISOString() })]);
+    expect(state.texts.flat().join("")).toContain("Updated today");
+  });
+
+  it("shows no update date for an asset without one", async () => {
+    await render([asset({ checked_at: null })]);
+    expect(state.texts.flat().join("")).not.toContain("Updated");
+  });
 });
