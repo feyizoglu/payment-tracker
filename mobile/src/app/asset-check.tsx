@@ -3,9 +3,9 @@ import { goldUnit, groupByBank, isGoldType } from "@ptracker/shared/economy";
 import { useLang } from "@ptracker/shared/i18n";
 import { amountInput } from "@ptracker/shared/money";
 import type { Asset } from "@ptracker/shared/types";
-import { router, useNavigation } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 
 import { currencyName } from "@/components/asset-row";
 import { EconomyGate } from "@/components/lock/economy-gate";
@@ -43,9 +43,12 @@ function AssetCheck() {
       setLoadFailed(true);
     }
   }, [api, userId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // On every focus, so an asset added from here is in the list on the way back.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
 
   const now = new Date();
 
@@ -109,6 +112,15 @@ function AssetCheck() {
           })}
         </View>
       ))}
+      {mine ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          className="min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-surface active:opacity-60 disabled:opacity-60"
+          onPress={() => router.push("/asset-form")}>
+          <Text className="text-[15px] font-semibold text-gray-900">{t.addBankOrAsset}</Text>
+        </Pressable>
+      ) : null}
     </FormScreen>
   );
 }

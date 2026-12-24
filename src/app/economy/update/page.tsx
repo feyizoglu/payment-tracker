@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
+import { AddAssetDialog } from "@/components/economy/AssetDialogs";
 import { currencyLabel } from "@/components/economy/labels";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import { button, card, dialogSize, smallInput } from "@/components/ui/styles";
@@ -14,7 +15,7 @@ import { goldUnit, groupByBank, isGoldType } from "@/lib/economy";
 import { useLang } from "@/lib/i18n";
 import { amountInput } from "@/lib/money";
 import { sendJson } from "@/lib/send-json";
-import type { Asset } from "@/types";
+import type { Asset, Team } from "@/types";
 
 export default function UpdateAmounts() {
   const { data: session, status } = useSession();
@@ -28,6 +29,8 @@ export default function UpdateAmounts() {
   const [invalid, setInvalid] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [teams, setTeams] = useState<Team[]>([]);
   const saving = useRef(false);
   const open = useRef(true);
   useEffect(() => {
@@ -55,6 +58,14 @@ export default function UpdateAmounts() {
   const mine = ownAssets(assets ?? [], meId);
   const now = new Date();
 
+  // Without the teams the form still adds a personal asset.
+  async function startAdding() {
+    setAdding(true);
+    const res = await fetch("/api/teams").catch(() => null);
+    const list: Team[] | null = res?.ok ? await res.json().catch(() => null) : null;
+    if (list) setTeams(list);
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (saving.current) return;
@@ -74,6 +85,13 @@ export default function UpdateAmounts() {
     setBusy(false);
   }
 
+  const addButton = (
+    <button type="button" disabled={busy} onClick={() => void startAdding()} className={`${button.outline} ${dialogSize}`}>
+      <Plus className="h-5 w-5" />
+      {t.addBankOrAsset}
+    </button>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <SiteHeader active="economy" />
@@ -92,7 +110,12 @@ export default function UpdateAmounts() {
             <div className="h-6 w-6 animate-spin rounded-full border-4 border-green-600 border-t-transparent" />
           </div>
         ) : null}
-        {assets && mine.length === 0 ? <p className="py-6 text-center text-base text-gray-600">{t.noAssets}</p> : null}
+        {assets && mine.length === 0 ? (
+          <>
+            <p className="py-6 text-center text-base text-gray-600">{t.noAssets}</p>
+            {addButton}
+          </>
+        ) : null}
         {mine.length > 0 ? (
           <form onSubmit={save} className="flex flex-col gap-4">
             {groupByBank(mine).map((bank) => (
@@ -129,6 +152,7 @@ export default function UpdateAmounts() {
                 })}
               </section>
             ))}
+            {addButton}
             {error ? <ErrorBanner message={error} /> : null}
             <button type="submit" disabled={busy} className={`${button.green} ${dialogSize}`}>
               {busy ? t.saving : t.save}
@@ -136,6 +160,9 @@ export default function UpdateAmounts() {
           </form>
         ) : null}
       </main>
+      {adding ? (
+        <AddAssetDialog teams={teams} meId={meId} bankName="" onClose={() => setAdding(false)} onSaved={() => void load()} />
+      ) : null}
     </div>
   );
 }

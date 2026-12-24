@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
   banners: [] as unknown[],
   back: vi.fn(),
+  push: vi.fn(),
+  add: null as unknown,
+  focus: null as unknown,
   replace: vi.fn(),
   canGoBack: true,
   get: vi.fn(),
@@ -24,9 +27,16 @@ const state = vi.hoisted(() => ({
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
-  return { Text: ({ children }: { children?: unknown }) => (state.texts.push(children), null), View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
+  return { Pressable: (props: unknown) => ((state.add = props), null), Text: ({ children }: { children?: unknown }) => (state.texts.push(children), null), View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
-vi.mock("expo-router", () => ({ router: { back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) }));
+vi.mock("expo-router", async () => {
+  const { useEffect } = await import("react");
+  const useFocusEffect = (effect: () => void) => {
+    state.focus = effect;
+    useEffect(effect, [effect]);
+  };
+  return { useFocusEffect, router: { push: state.push, back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) };
+});
 vi.mock("@ptracker/shared/i18n", async (load) => {
   const actual = await load<typeof import("@ptracker/shared/i18n")>();
   const t = actual.translationsFor("en");
@@ -209,6 +219,28 @@ describe("AssetCheckScreen", () => {
       await Promise.all([onSubmit(), onSubmit()]);
     });
     expect(state.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the add form, and coming back shows the new bank beside the amounts typed so far", async () => {
+    await mount();
+    await type(LIRA, "9");
+    (state.add as { onPress: () => void }).onPress();
+    expect(state.push).toHaveBeenCalledWith("/asset-form");
+    state.get.mockResolvedValue([asset({}), asset({ id: "a9", bank_name: "Harbor", amount: 40 })]);
+    await act(async () => (state.focus as () => void)());
+    expect([...state.fields.keys()]).toEqual([LIRA, "Harbor, Turkish Lira"]);
+    expect(field(LIRA).value).toBe("9");
+  });
+
+  it("does not open the add form while the amounts are being saved", async () => {
+    await mount();
+    expect(state.add).toMatchObject({ disabled: false });
+    let finish: () => void = () => undefined;
+    state.patch.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    let saved: Promise<void> | undefined;
+    await act(async () => void (saved = form().onSubmit()));
+    expect(state.add).toMatchObject({ disabled: true });
+    await act(async () => (finish(), saved));
   });
 
   it("offers another try when the list does not load", async () => {

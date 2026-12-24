@@ -19,6 +19,8 @@ of each month at 21:00 Turkish time.
 - An untouched row sends no amount, so it cannot overwrite a change made elsewhere.
 - If an asset was deleted meanwhile, nothing is saved; the list reloads and the typed amounts stay.
 - The Assets page shows the date too. Assets from before this change have none until their first save.
+- A button under the list opens the usual add form for a new bank or asset (owner, 2026-12-24). The new asset is
+  saved at once and joins the list; amounts typed so far stay.
 - The Economy PIN covers the new screen and is asked once, not again when coming from the Assets page.
 - The reminder names no bank and no amount. It skips people without assets and people whose assets
   were all checked in the last 7 days. A tap opens the new screen.

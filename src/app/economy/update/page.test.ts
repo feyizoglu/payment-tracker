@@ -13,7 +13,7 @@ vi.mock("@/components/SiteHeader", () => ({ default: () => null }));
 
 import UpdateAmounts from "./page";
 import { LanguageProvider } from "@/lib/i18n";
-import { button, click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 import type { Asset } from "@/types";
 
 const asset = (over: Partial<Asset>): Asset => ({
@@ -125,6 +125,42 @@ describe("Update amounts", () => {
     expect(shows("Updated today")).toBe(true);
   });
 
+  it("adds a new bank from here, and keeps the amounts typed so far", async () => {
+    const silver = asset({ id: "a-9", bank_name: "Harbor", currency: "USD", amount: 40 });
+    const fetch = stubFetch((url, init) => {
+      if (init?.method) list = [...list, silver];
+      return url === "/api/teams" ? [] : list;
+    });
+    await render();
+    await type(LIRA, "9");
+    await click("Add a new bank or asset");
+    await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, "Harbor");
+    await type({ placeholder: "0,00" }, "40");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/assets", method: "POST", body: { bank_name: "Harbor", amount: 40 } });
+    expect(nodes("form")).toHaveLength(1);
+    expect(field(LIRA).props.value).toBe("9");
+    expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("offers my teams when adding", async () => {
+    stubFetch((url) => (url === "/api/teams" ? [{ id: "t-1", name: "Home", owner_id: "u-1", members: [] }] : list));
+    await render();
+    await click("Add a new bank or asset");
+    expect(button("Home")).toBeDefined();
+  });
+
+  it("does not let an asset be added while the amounts are being saved", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    serve(() => new Promise((resolve) => (finish = resolve)));
+    await render();
+    const save = nodes("form").at(-1)!.props.onSubmit as (e: unknown) => unknown;
+    await run(() => void save({ preventDefault: () => undefined }));
+    expect(button("Add a new bank or asset").props.disabled).toBe(true);
+    await run(() => finish(null));
+  });
+
   it("shows a loading sign, not an empty page, until the list is there", async () => {
     stubFetch(() => new Promise(() => undefined));
     await render();
@@ -147,6 +183,7 @@ describe("Update amounts", () => {
     await render();
     expect(shows("No assets yet")).toBe(true);
     expect(nodes("form")).toHaveLength(0);
+    expect(button("Add a new bank or asset").props.disabled).toBe(false);
   });
 
   it("sends a signed-out visitor to the sign-in page", async () => {
