@@ -4,12 +4,15 @@ import { canManage } from "@ptracker/shared/teams";
 import type { Occurrence, Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { useMemo } from "react";
-import { Pressable, Text, View } from "react-native";
+import { PanResponder, Pressable, Text, View } from "react-native";
 
 import { OccurrenceRow } from "@/components/occurrence-row";
 import { buildCalendarWeeks, formatDayMonth, shownCalendarDay, weekdayLabels } from "@/lib/calendar";
 import { dayKey, groupOccurrencesByDay, occurrenceKey, savingKey } from "@/lib/occurrences";
 import type { People } from "@/lib/people";
+
+const SWIPE_START = 20;
+const SWIPE_DISTANCE = 40;
 
 // Paid is an outline, so the states also differ without colour.
 function dotClass(o: Occurrence, today: Date): string {
@@ -25,6 +28,7 @@ export function PaymentsCalendar({
   meId,
   selectedDay,
   onSelectDay,
+  onShiftMonth,
   busyKeys,
   teams,
   onTogglePaid,
@@ -36,7 +40,8 @@ export function PaymentsCalendar({
   people: People;
   meId?: string;
   selectedDay: Date | null;
-  onSelectDay: (d: Date) => void;
+  onSelectDay: (d: Date) => void; // also a day of a neighbouring month
+  onShiftMonth: (delta: number) => void;
   busyKeys: string[];
   teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
@@ -51,6 +56,19 @@ export function PaymentsCalendar({
     return map;
   }, [occurrences]);
 
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        // Only a clearly sideways move, or taps on a day and scrolling the page would be lost.
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > SWIPE_START && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_e, g) => {
+          if (Math.abs(g.dx) >= SWIPE_DISTANCE) onShiftMonth(g.dx < 0 ? 1 : -1);
+        },
+      }),
+    [onShiftMonth]
+  );
+
   const today = new Date();
   const todayKey = dayKey(today);
   const shownDay = shownCalendarDay(selectedDay, year, month, today);
@@ -59,7 +77,7 @@ export function PaymentsCalendar({
 
   return (
     <View className="gap-4">
-      <View className="rounded-[14px] border border-gray-200 bg-surface px-2 pb-2.5 pt-1.5">
+      <View {...swipe.panHandlers} className="rounded-[14px] border border-gray-200 bg-surface px-2 pb-2.5 pt-1.5">
         <View className="flex-row">
           {weekdays.map((d) => (
             <Text key={d} className="flex-1 py-2 text-center text-xs font-medium text-gray-600">{d}</Text>
@@ -78,9 +96,8 @@ export function PaymentsCalendar({
               return (
                 <Pressable
                   key={key}
-                  disabled={!inMonth}
                   accessibilityRole="button"
-                  accessibilityState={{ selected, disabled: !inMonth }}
+                  accessibilityState={{ selected }}
                   accessibilityLabel={
                     count > 0 ? fillTemplate(count === 1 ? t.paymentsOnDayOne : t.paymentsOnDay, { day: name, n: String(count) }) : name
                   }

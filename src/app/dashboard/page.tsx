@@ -224,6 +224,10 @@ function Dashboard() {
       return { year: next.getFullYear(), month: next.getMonth() };
     });
   };
+  const selectDay = (next: Date) => {
+    setSelectedDay(next);
+    setCursor({ year: next.getFullYear(), month: next.getMonth() });
+  };
   // A new payment starts on the calendar's day while the calendar is on the screen, else on the tapped day or today.
   const newPaymentDay = () => {
     const calendarShown = !allSeries && (view === "calendar" || window.matchMedia(WIDE).matches);
@@ -354,7 +358,7 @@ function Dashboard() {
               </div>
             </div>
             <div className={`flex-col gap-5 lg:flex lg:w-80 lg:shrink-0 ${view === "calendar" ? "flex" : "hidden"}`}>
-              <MonthCalendar year={year} month={month} occurrences={occurrences} day={day} onSelectDay={setSelectedDay} onOpen={openPayment} />
+              <MonthCalendar year={year} month={month} occurrences={occurrences} day={day} onSelectDay={selectDay} onOpen={openPayment} />
               <PayUntil payments={shownPayments} recurrings={shownRecurrings} />
             </div>
           </div>

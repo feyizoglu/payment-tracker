@@ -153,6 +153,11 @@ export default function Payments() {
     });
   }, []);
 
+  const selectDay = useCallback((day: Date) => {
+    setSelectedDay(day);
+    setCursor({ year: day.getFullYear(), month: day.getMonth() });
+  }, []);
+
   const applyEdit = useCallback((edit: ListEdit) => {
     if (edit.payments) setPayments(edit.payments);
     if (edit.recurrings) setRecurrings(edit.recurrings);
@@ -302,7 +307,8 @@ export default function Payments() {
             people={people}
             meId={user?.id}
             selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
+            onSelectDay={selectDay}
+            onShiftMonth={shiftMonth}
             busyKeys={busyKeys}
             teams={teams}
             onTogglePaid={onTogglePaid}

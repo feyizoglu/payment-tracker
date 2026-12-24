@@ -38,6 +38,14 @@ describe("MonthCalendar", () => {
     expect(calls.onOpen).toHaveBeenCalledWith(loan);
   });
 
+  it("lets the days of the neighbouring months be chosen", async () => {
+    await render(new Date(2026, 2, 15));
+    const next = nodes("button").find((n) => n.props["aria-label"] === "1 April")!;
+    expect(next.props.disabled).toBeFalsy();
+    (next.props.onClick as () => void)();
+    expect(calls.onSelectDay).toHaveBeenCalledWith(new Date(2026, 3, 1));
+  });
+
   it("says when the selected day has no payments", async () => {
     await render(new Date(2026, 2, 10));
     expect(shows("No payments on this day")).toBe(true);

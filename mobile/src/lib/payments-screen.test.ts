@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
     onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
     onEditSeries: (o: Occurrence) => void;
   },
-  calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void },
+  calendar: null as null | { selectedDay: Date | null; onSelectDay: (d: Date) => void; onShiftMonth: (delta: number) => void },
   list: null as null | {
     occurrences: Occurrence[];
     busyKeys: string[];
@@ -837,6 +837,26 @@ describe("Payments team filter and detail sheet", () => {
         params: expect.objectContaining({ date: "2026-12-12", amount: "90" }),
       })
     );
+  });
+});
+
+describe("Payments calendar months", () => {
+  const shown = () => ({ year: header().year, month: header().month, day: calendar().selectedDay });
+
+  it("goes to the month of a tapped neighbouring day and keeps the day chosen", async () => {
+    state.params = { month: "2026-12", tap: "n1" };
+    await render();
+    await act(async () => state.toggleView("calendar"));
+    await act(async () => calendar().onSelectDay(new Date(2027, 0, 1)));
+    expect(shown()).toEqual({ year: 2027, month: 0, day: new Date(2027, 0, 1) });
+  });
+
+  it("changes the month on a swipe and lets go of the chosen day", async () => {
+    await render();
+    await act(async () => state.toggleView("calendar"));
+    await act(async () => calendar().onSelectDay(new Date(2026, 2, 9)));
+    await act(async () => calendar().onShiftMonth(1));
+    expect(shown()).toEqual({ year: 2026, month: 3, day: null });
   });
 });
 
