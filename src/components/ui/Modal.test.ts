@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hooks = vi.hoisted(() => ({ effects: [] as Array<() => void | (() => void)> }));
+const trap = vi.hoisted(() => ({ ref: { current: null }, before: () => undefined, after: () => undefined }));
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -14,8 +15,9 @@ vi.mock("react", async (importOriginal) => {
 
 vi.mock("@/lib/i18n", () => ({ useLang: () => ({ t: { close: "CLOSE" } }) }));
 
-vi.mock("@/lib/focus-trap", () => ({ useFocusTrap: () => ({}) }));
+vi.mock("@/lib/focus-trap", () => ({ useFocusTrap: () => trap }));
 
+import type { ReactElement } from "react";
 import Modal from "./Modal";
 
 type Listener = (e: { key: string; defaultPrevented?: boolean; isComposing?: boolean }) => void;
@@ -65,5 +67,14 @@ describe("Modal", () => {
     expect(keyListeners).toHaveLength(1);
     press({ key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("puts the focus trap on the dialog and on a focusable element at each side of it", () => {
+    const parts: ReactElement<Record<string, unknown>>[] = Modal({ title: "Pay", onClose, children: null }).props.children;
+    const at = parts.findIndex((p) => p.props.role === "dialog");
+    expect(parts[at].props.ref).toBe(trap.ref);
+    expect(parts[at].props.tabIndex).toBe(-1);
+    expect(parts[at - 1].props).toMatchObject({ tabIndex: 0, onFocus: trap.before });
+    expect(parts[at + 1].props).toMatchObject({ tabIndex: 0, onFocus: trap.after });
   });
 });

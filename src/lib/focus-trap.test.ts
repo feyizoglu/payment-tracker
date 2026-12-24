@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { focusEdge, holdFocus } from "./focus-trap";
+import { createElement, useImperativeHandle, useLayoutEffect, type FocusEvent } from "react";
+import { mount, unmount } from "@/test-utils/host";
+import { focusEdge, holdFocus, useFocusTrap } from "./focus-trap";
 
 type Key = { key: string; shiftKey: boolean; preventDefault: () => void };
 let active: unknown;
@@ -126,5 +128,71 @@ describe("holdFocus", () => {
     const releaseSecond = holdFocus(html(dialogOf(new El("save"))), html(edit));
     releaseSecond();
     expect(active).toBe(row);
+  });
+});
+
+describe("useFocusTrap", () => {
+  type Trap = ReturnType<typeof useFocusTrap>;
+  interface Shown {
+    dialog: El;
+    onShow: (trap: Trap) => void;
+  }
+  function Shell({ trap, dialog, onShow }: Shown & { trap: Trap }) {
+    useImperativeHandle(trap.ref, () => html(dialog) as HTMLDivElement, [dialog]);
+    useLayoutEffect(() => onShow(trap), [trap, onShow]);
+    return null;
+  }
+  function Dialog(shown: Shown) {
+    return createElement(Shell, { ...shown, trap: useFocusTrap() });
+  }
+  const show = async (dialog: El, focusField = () => {}) => {
+    const onShow = vi.fn<(trap: Trap) => void>(focusField);
+    await mount(createElement(Dialog, { dialog, onShow }));
+    return onShow.mock.calls[0][0];
+  };
+  const from = (el: El) => ({ relatedTarget: html(el) }) as unknown as FocusEvent;
+
+  let opener: El, close: El, name: El, save: El, dialog: El;
+  beforeEach(() => {
+    [opener, close, name, save] = [new El("opener"), new El("close"), new El("name"), new El("save")];
+    dialog = dialogOf(close, name, save);
+    opener.focus();
+  });
+  afterEach(unmount);
+
+  it("moves focus to the dialog on mount", async () => {
+    await show(dialog);
+    expect(active).toBe(dialog);
+  });
+
+  it("returns focus to the element that was active before a field in the dialog took it", async () => {
+    await show(dialog, () => name.focus());
+    expect(active).toBe(name);
+    await unmount();
+    expect(active).toBe(opener);
+  });
+
+  it("wraps from the start of the dialog to its last control", async () => {
+    const { before } = await show(dialog);
+    before(from(close));
+    expect(active).toBe(save);
+  });
+
+  it("enters at the first control when focus comes from the page before the dialog", async () => {
+    const { before } = await show(dialog);
+    before(from(opener));
+    expect(active).toBe(close);
+  });
+
+  it("wraps from the end of the dialog to its first control", async () => {
+    const { after } = await show(dialog);
+    after(from(save));
+    expect(active).toBe(close);
+  });
+
+  it("enters at the last control when focus comes from the page after the dialog", async () => {
+    const { after } = await show(dialog);
+    after(from(opener));
+    expect(active).toBe(save);
   });
 });
