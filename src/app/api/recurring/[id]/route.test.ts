@@ -36,6 +36,16 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(update).toHaveBeenLastCalledWith({ name: "Rent" });
   });
 
+  it("stores a known bank, clears it, and refuses any other", async () => {
+    await save({ bank: "teb" });
+    expect(update).toHaveBeenLastCalledWith({ bank: "teb" });
+    await save({ bank: null });
+    expect(update).toHaveBeenLastCalledWith({ bank: null });
+    update.mockClear();
+    expect((await save({ bank: "evil" })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("refuses someone who may not change the series", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-2", email: "b@b.com" });
     expect((await save({ day_of_month: 15 })).status).toBe(403);

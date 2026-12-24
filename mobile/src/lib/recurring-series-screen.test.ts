@@ -39,7 +39,12 @@ vi.mock("@/components/ui/text-field", () => ({
 }));
 vi.mock("@/components/ui/danger-link", () => ({ DangerLink: () => null }));
 vi.mock("@/components/ui/month-field", () => ({ MonthField: () => null }));
-vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
+vi.mock("@/components/ui/select-field", () => ({
+  SelectField: (props: { label: string; value: string; onChange: (v: string) => void }) => {
+    state.fields[props.label] = { value: props.value, onChangeText: props.onChange };
+    return null;
+  },
+}));
 
 import EditRecurringScreen from "@/app/recurring/[id]";
 
@@ -88,6 +93,15 @@ afterEach(async () => {
 });
 
 describe("Edit reminder screen", () => {
+  it("saves another bank", async () => {
+    state.list = [{ ...rent, bank: "teb" }];
+    await render();
+    expect(state.fields["Bank (optional)"].value).toBe("teb");
+    await act(async () => state.fields["Bank (optional)"].onChangeText("ziraat"));
+    await act(async () => state.form!.onSubmit());
+    expect(state.patch).toHaveBeenCalledWith("/api/recurring/r1", expect.objectContaining({ bank: "ziraat" }));
+  });
+
   it("opens on this month's day when no month is given", async () => {
     await render();
     expect(state.fields[DAY].value).toBe("5");

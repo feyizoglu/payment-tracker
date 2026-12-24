@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/PaidSummary";
 import { amountInput, button, dialogSize, input, label } from "@/components/ui/styles";
 import { quickEditAmounts, type EditDraft } from "@/lib/amount-lines";
+import { bankById } from "@/lib/banks";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
 import { decideEditSubmit } from "@/lib/edit-occurrence";
@@ -132,6 +133,12 @@ export default function PaymentDialog({
       {o.isPaid ? t.markAsUnpaid : t.markAsPaid}
     </button>
   );
+  const bank = bankById(o.bank);
+  const bankLink = bank ? (
+    <a href={bank.site} target="_blank" rel="noopener noreferrer" className={`${button.outline} ${dialogSize} shrink-0`}>
+      {fillTemplate(t.openBankSite, { bank: bank.name })}
+    </a>
+  ) : null;
   const seriesRows = (
     <>
       <ActionRow
@@ -153,6 +160,7 @@ export default function PaymentDialog({
             {noAmount ? t.noAmountYet : formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </p>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
+          {bankLink}
           {canManage ? (
             <>
               {paidButton(button.primary)}
@@ -193,6 +201,7 @@ export default function PaymentDialog({
             {busy ? t.saving : t.save}
           </button>
           {noAmount ? paidButton(button.outline) : null}
+          {noAmount ? bankLink : null}
           <div>
             <ActionRow title={t.moreEditOptions} onClick={leave((opened) => onMoreOptions(opened, draft))} />
             {noAmount ? seriesRows : null}

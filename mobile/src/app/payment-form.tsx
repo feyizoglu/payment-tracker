@@ -1,3 +1,4 @@
+import { bankOptions } from "@ptracker/shared/banks";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoney } from "@ptracker/shared/money";
 import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments";
@@ -256,6 +257,8 @@ export default function PaymentFormScreen() {
         onChange={(next) => set("startDate", next)}
         formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
       />
+
+      <SelectField label={t.bankOptional} value={form.bank} options={bankOptions(t.noBank)} onChange={(next) => set("bank", next)} />
 
       {teamOptions.length > 0 ? (
         <Field label={t.addWhere}>

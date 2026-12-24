@@ -95,6 +95,9 @@ vi.mock("@/components/ui/radio-group", () => ({
   },
 }));
 
+const openBank = vi.hoisted(() => vi.fn<(bank: { id: string }) => Promise<void>>());
+vi.mock("@/lib/open-bank", () => ({ openBank }));
+
 import { PaymentSheet, type SheetTarget } from "@/components/payment-sheet";
 
 interface Root {
@@ -182,6 +185,26 @@ describe("PaymentSheet", () => {
     expect(state.amount).toBeNull();
     await press("Mark as paid");
     expect(calls.onTogglePaid).toHaveBeenCalledWith(target(false).occurrence);
+  });
+
+  it("opens the payment's bank and stays, so it can be marked as paid afterwards", async () => {
+    openBank.mockResolvedValue(undefined);
+    await show({ occurrence: { ...installment, bank: "garanti" }, lines: [installment], payment: loan });
+    await press("Open the Garanti BBVA app");
+    expect(openBank.mock.lastCall![0].id).toBe("garanti");
+    expect(calls.onClose).not.toHaveBeenCalled();
+  });
+
+  it("offers the bank of a bill that has no amount yet, and says when it did not open", async () => {
+    openBank.mockRejectedValue(new Error("no app"));
+    await show({ occurrence: { ...bill, bank: "teb" }, lines: [bill] });
+    await press("Open the TEB app");
+    expect(state.texts).toContain("Could not open the bank's app");
+  });
+
+  it("has no bank button without a bank it knows", async () => {
+    await show({ occurrence: { ...installment, bank: "gone" }, lines: [installment], payment: loan });
+    expect(state.presses.some((p) => p.label.startsWith("Open the"))).toBe(false);
   });
 
   it("keeps the exact amount when only the date is changed", async () => {

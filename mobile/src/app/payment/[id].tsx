@@ -1,3 +1,4 @@
+import { bankOptions } from "@ptracker/shared/banks";
 import { useLang } from "@ptracker/shared/i18n";
 import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments";
 import type { Payment } from "@ptracker/shared/types";
@@ -144,6 +145,8 @@ export default function EditPaymentScreen() {
             numeric
             hint={`${t.paid}: ${payment?.paid_installments ?? 0}`}
           />
+
+          <SelectField label={t.bankOptional} value={form.bank} options={bankOptions(t.noBank)} onChange={(next) => set("bank", next)} />
         </>
       ) : null}
     </FormScreen>

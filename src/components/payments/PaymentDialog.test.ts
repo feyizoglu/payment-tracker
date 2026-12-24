@@ -36,6 +36,17 @@ describe("PaymentDialog", () => {
     for (const text of ["₺100.00", "Installment 3 of 12", "10 left, ₺1,000.00", "15 March 2026, Personal, You"]) expect(shows(text)).toBe(true);
   });
 
+  it("links to the payment's bank, also while the amount is still asked for", async () => {
+    await open({ occurrence: { ...installment, bank: "garanti" }, lines: [installment], payment: loan });
+    expect(nodes("a").map((n) => [n.props.href, n.props.children])).toEqual([["https://www.garantibbva.com.tr", "Open the Garanti BBVA website"]]);
+    await unmount();
+    await open({ occurrence: { ...bill, bank: "teb" }, lines: [bill] });
+    expect(nodes("a").map((n) => n.props.href)).toEqual(["https://www.teb.com.tr"]);
+    await unmount();
+    await open({ occurrence: installment, lines: [installment], payment: loan });
+    expect(nodes("a")).toEqual([]);
+  });
+
   it("closes and marks the payment paid, but not while another tick is being saved", async () => {
     await open({ occurrence: installment, lines: [installment], payment: loan }, true);
     expect(button("Mark as paid").props.disabled).toBe(true);

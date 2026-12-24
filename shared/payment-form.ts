@@ -15,6 +15,7 @@ export interface PaymentFormState {
   totalAmount: string;
   installmentAmount: string;
   currency: string;
+  bank: string; // '' = none
   startDate: string; // 'yyyy-MM-dd'
   totalInstallments: string;
   endMonth: string; // 'yyyy-MM' | ''
@@ -38,6 +39,7 @@ export function emptyPaymentForm(overrides: Partial<PaymentFormState> = {}): Pay
     totalAmount: "",
     installmentAmount: "",
     currency: "TRY",
+    bank: "",
     startDate: "",
     totalInstallments: "1",
     endMonth: "",
@@ -110,6 +112,7 @@ export function paymentFormToRequest(state: PaymentFormState): {
 } {
   const teamId = state.teamId || null;
   const targetUserId = teamId && state.targetUserId ? state.targetUserId : undefined;
+  const bank = state.bank || undefined;
 
   if (state.entryKind === "recurring") {
     return {
@@ -117,6 +120,7 @@ export function paymentFormToRequest(state: PaymentFormState): {
       body: {
         name: state.name.trim(),
         currency: state.currency,
+        bank,
         start_date: state.startDate,
         end_month: state.endMonth || undefined,
         team_id: teamId,
@@ -137,6 +141,7 @@ export function paymentFormToRequest(state: PaymentFormState): {
       name: state.name.trim(),
       amount,
       currency: state.currency,
+      bank,
       start_date: state.startDate,
       total_installments: count,
       team_id: teamId,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import BankSelect from "@/components/ui/BankSelect";
 import CurrencySelect from "@/components/ui/CurrencySelect";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
@@ -205,6 +206,7 @@ export default function PaymentForm({
           {t.firstPaymentDate}
           <input type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} className={input} />
         </label>
+        <BankSelect value={form.bank} onChange={(next) => set("bank", next)} />
         {teams.length > 0 ? (
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-gray-700">{t.addWhere}</p>

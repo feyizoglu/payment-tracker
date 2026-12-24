@@ -1,4 +1,5 @@
 import { quickEditAmounts, type EditDraft } from "@ptracker/shared/amount-lines";
+import { bankById } from "@ptracker/shared/banks";
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
@@ -22,6 +23,7 @@ import { formatDayLong } from "@/lib/calendar";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 import { shouldShowScope } from "@/lib/occurrence-edit";
 import { occurrenceKey } from "@/lib/occurrences";
+import { openBank } from "@/lib/open-bank";
 
 export interface SheetTarget {
   occurrence: Occurrence;
@@ -151,6 +153,20 @@ function SheetBody({
     />
   );
 
+  // The sheet stays open, so the payment can be marked as paid on the way back.
+  const bank = bankById(o.bank);
+  const bankButton = bank ? (
+    <PrimaryButton
+      label={fillTemplate(t.openBankApp, { bank: bank.name })}
+      tone="outline"
+      disabled={busy}
+      onPress={() => {
+        setError(null);
+        openBank(bank).catch(() => setError(t.bankOpenFailed));
+      }}
+    />
+  ) : null;
+
   return (
     <>
       <View className="flex-row items-start justify-between gap-3">
@@ -171,6 +187,7 @@ function SheetBody({
             {o.amount == null ? t.noAmountYet : formatMoneyTotals(sumByCurrency(lines), t.numberLocale)}
           </Text>
           {payment ? <PlanProgress occurrence={o} payment={payment} /> : null}
+          {bankButton}
           {canManage ? (
             <>
               {paidButton()}
@@ -210,6 +227,7 @@ function SheetBody({
           ) : null}
           <PrimaryButton label={busy ? t.saving : t.save} onPress={save} busy={busy} />
           {o.amount == null ? paidButton("outline") : null}
+          {o.amount == null ? bankButton : null}
           <View>
             <ActionRow title={t.moreEditOptions} onPress={() => leave(() => onMoreOptions(o, draft))} />
             {o.amount == null ? (

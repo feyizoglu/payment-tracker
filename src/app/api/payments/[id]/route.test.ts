@@ -64,6 +64,15 @@ describe("PATCH /api/payments/[id]", () => {
     expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 
+  it("stores a known bank, clears it, and refuses any other", async () => {
+    const db = makeDb({ updates: [{ data: row, error: null }, { data: row, error: null }] });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PATCH(patch({ bank: "teb" }) as never, params);
+    await PATCH(patch({ bank: null }) as never, params);
+    expect((await PATCH(patch({ bank: "evil" }) as never, params)).status).toBe(400);
+    expect(db._updates.map((u) => u.patch)).toEqual([{ bank: "teb" }, { bank: null }]);
+  });
+
   it("updates the creator's payment in a single filtered query", async () => {
     const db = makeDb({ updates: [{ data: row, error: null }] });
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);

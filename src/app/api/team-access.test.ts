@@ -160,3 +160,21 @@ it("does not log who adds a payment or what it is", async () => {
   expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });
+
+describe.each([
+  ["payments", payments.POST],
+  ["recurring", recurring.POST],
+])("POST /api/%s with a bank", (_name, POST) => {
+  it("stores a known one and refuses any other", async () => {
+    const { inserts } = fakeDb();
+    expect((await POST(post({ bank: "teb" }))).status).toBe(201);
+    expect((await POST(post({ bank: "evil" }))).status).toBe(400);
+    expect(inserts.map((row) => row.bank)).toEqual(["teb"]);
+  });
+
+  it("does not name the column without one", async () => {
+    const { inserts } = fakeDb();
+    await POST(post({}));
+    expect(inserts[0]).not.toHaveProperty("bank");
+  });
+});

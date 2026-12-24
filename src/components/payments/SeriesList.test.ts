@@ -86,6 +86,16 @@ describe("SeriesList", () => {
     });
   });
 
+  it("moves a plan to another bank", async () => {
+    const fetch = stubFetch(() => ({}));
+    await render({ payments: [{ ...loan, bank: "teb" }] });
+    await click("Loan: Edit the whole series");
+    expect(field({ name: "bank" }).props.value).toBe("teb");
+    await type({ name: "bank" }, "qnb");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1", method: "PATCH", body: { bank: "qnb" } });
+  });
+
   it("keeps the series dialog open with the reason when the edit is refused", async () => {
     const fetch = stubFetch(() => new Refused({ error: "Forbidden" }));
     await render();
@@ -105,6 +115,16 @@ describe("SeriesList", () => {
     await type({ type: "month" }, "");
     await submit();
     expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1", body: { day_of_month: 24, end_month: null } });
+  });
+
+  it("clears a reminder's bank", async () => {
+    const fetch = stubFetch(() => ({}));
+    await render({ teams: [home("owner")], recurrings: [{ ...power, bank: "teb" }] });
+    await click("Power: Edit the whole series");
+    expect(field({ name: "bank" }).props.value).toBe("teb");
+    await type({ name: "bank" }, "");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1", method: "PATCH", body: { bank: null } });
   });
 
   it("shows and edits the day a reminder falls on now, not the one it started with", async () => {

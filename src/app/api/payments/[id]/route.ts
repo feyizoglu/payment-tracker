@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readBank } from "@/lib/banks";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -45,6 +46,9 @@ export async function PATCH(
   for (const field of EDITABLE_FIELDS) {
     if (body?.[field] !== undefined) patch[field] = body[field];
   }
+  const bank = readBank(body?.bank);
+  if (bank === false) return NextResponse.json({ error: "Unknown bank" }, { status: 400 });
+  if (bank !== undefined) patch.bank = bank;
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "No editable fields" }, { status: 400 });
   }
