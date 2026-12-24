@@ -30,17 +30,21 @@ function AssetCheck() {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
 
+  // An answer from before another load is out of date.
+  const loadId = useRef(0);
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     try {
       // After an offline launch the profile is still missing, and without it no asset looks like mine.
       const [list, me] = await Promise.all([
         api.get<Asset[]>("/api/assets"),
         userId ?? fetchProfile((path) => api.get(path)).then((profile) => profile.id),
       ]);
+      if (id !== loadId.current) return;
       setMine(ownAssets(list ?? [], me));
       setLoadFailed(false);
     } catch {
-      setLoadFailed(true);
+      if (id === loadId.current) setLoadFailed(true);
     }
   }, [api, userId]);
   // On every focus, so an asset added from here is in the list on the way back.

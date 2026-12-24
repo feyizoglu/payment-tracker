@@ -44,9 +44,13 @@ export default function UpdateAmounts() {
     if (status === "unauthenticated") router.replace("/");
   }, [status, router]);
 
+  // An answer from before another load is out of date.
+  const loadId = useRef(0);
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     const res = await fetch("/api/assets").catch(() => null);
     const list: Asset[] | null = res?.ok ? await res.json().catch(() => null) : null;
+    if (id !== loadId.current) return;
     if (list) setAssets(list);
     setLoadFailed(!list);
   }, []);

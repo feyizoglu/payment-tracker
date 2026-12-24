@@ -282,9 +282,14 @@ export function PaymentSheet({
   }
 
   const taken = useRef<typeof next>(null);
+  const held = useRef<typeof next>(null);
   useEffect(() => {
     if (target) onScreen.current = true;
     if (!next || next === taken.current) return;
+    // The result of a running save has to be seen first: a good one closes the sheet, a failed one
+    // stays until the person closes it.
+    if (busy) held.current = next;
+    if (busy || (target && held.current === next)) return;
     taken.current = next;
     leave(next.go);
   });

@@ -430,7 +430,21 @@ describe("PaymentSheet", () => {
       expect(next.go).toHaveBeenCalledTimes(1);
     });
 
-    it("stays on a payment that is being saved, whose result has to be seen", async () => {
+    it("waits for a running save, and opens once it has closed the sheet", async () => {
+      let finish: () => void = () => undefined;
+      state.api.put = vi.fn(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
+      const next = { go: vi.fn() };
+      await show(open);
+      await press("Edit this installment");
+      await press("Save");
+      await show(open, false, true, next);
+      expect(next.go).not.toHaveBeenCalled();
+      calls.onClose.mockImplementationOnce(() => void root?.render(createElement(PaymentSheet, { target: null, subtitle: "", toggling: false, canManage: true, next, ...calls })));
+      await act(async () => finish());
+      expect(next.go).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the reason of a failed save in view, and opens once the person has closed it", async () => {
       let fail: (e: Error) => void = () => undefined;
       state.api.put = vi.fn(() => new Promise((_, reject) => (fail = reject)));
       const next = { go: vi.fn() };
@@ -440,8 +454,11 @@ describe("PaymentSheet", () => {
       await show(open, false, true, next);
       await act(async () => fail(new Error("offline")));
       expect(state.texts).toContain("offline");
+      await show(open, false, true, next);
       expect(calls.onClose).not.toHaveBeenCalled();
       expect(next.go).not.toHaveBeenCalled();
+      await show(null, false, true, next);
+      expect(next.go).toHaveBeenCalledTimes(1);
     });
   });
 

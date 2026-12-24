@@ -5,6 +5,7 @@ import type { Asset } from "@ptracker/shared/types";
 
 type Form = { onSubmit: () => Promise<void>; disabled?: boolean; busy?: boolean; loading?: boolean };
 type FieldProps = { label?: string; accessibilityLabel: string; value: string; error?: string; hint?: string; onChangeText: (v: string) => void };
+type Answer = { resolve: (list: Asset[]) => void; reject: (e: Error) => void };
 type Banner = { message: string; onRetry?: () => void };
 
 const state = vi.hoisted(() => ({
@@ -231,6 +232,20 @@ describe("AssetCheckScreen", () => {
     await act(async () => (state.focus as () => void)());
     expect([...state.fields.keys()]).toEqual([LIRA, "Harbor, Turkish Lira"]);
     expect(field(LIRA).value).toBe("9");
+  });
+
+  it.each([
+    ["list", (answer: Answer) => answer.resolve([asset({ bank_name: "Deleted" })])],
+    ["failure", (answer: Answer) => answer.reject(new Error("offline"))],
+  ])("ignores a late %s from before a newer load", async (_name, end) => {
+    await mount();
+    let slow!: Answer;
+    state.get.mockReturnValueOnce(new Promise<Asset[]>((resolve, reject) => (slow = { resolve, reject })));
+    await act(async () => (state.focus as () => void)());
+    await act(async () => (state.focus as () => void)());
+    await act(async () => end(slow));
+    expect([...state.fields.keys()]).toEqual([LIRA, GOLD]);
+    expect(messages()).toEqual([]);
   });
 
   it("does not open the add form while the amounts are being saved", async () => {

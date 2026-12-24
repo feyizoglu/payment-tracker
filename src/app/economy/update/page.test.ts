@@ -169,6 +169,28 @@ describe("Update amounts", () => {
     expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
   });
 
+  it("ignores a late list from before a newer load", async () => {
+    const late: ((v: unknown) => void)[] = [];
+    let slow = false;
+    stubFetch((url, init) => {
+      if (init?.method) return null;
+      if (url === "/api/teams") return [];
+      return slow ? new Promise((resolve) => late.push(resolve)) : list;
+    });
+    await render();
+    slow = true;
+    for (const bank of ["One", "Two"]) {
+      await click("Add a new bank or asset");
+      await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, bank);
+      await type({ placeholder: "0,00" }, "40");
+      await submit();
+    }
+    expect(late).toHaveLength(2);
+    await run(() => late[1]([lira, gold]));
+    await run(() => late[0]([asset({ bank_name: "Deleted" })]));
+    expect(nodes("input").map((n) => n.props["aria-label"])).toEqual([LIRA["aria-label"], GOLD["aria-label"]]);
+  });
+
   it("offers my teams when adding, but not their members, whose assets are not on this page", async () => {
     stubFetch((url) => (url === "/api/teams" ? [home] : list));
     await render();
