@@ -38,6 +38,8 @@ vi.mock("react-native", async () => {
     },
     RefreshControl: () => null,
     ScrollView: pass,
+    Share: {},
+    Switch: () => null,
     Text: ({ children }: { children?: unknown }) => {
       state.texts.push(children);
       return null;

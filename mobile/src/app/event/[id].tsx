@@ -8,6 +8,7 @@ import { eventErrorText } from "@ptracker/shared/event-errors";
 import { formatMinor, participantLabel } from "@ptracker/shared/split";
 import { Participants } from "@/components/events/participants";
 import { SettleUp } from "@/components/events/settle-up";
+import { ShareEvent } from "@/components/events/share-event";
 import { DangerLink } from "@/components/ui/danger-link";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ScreenHeader } from "@/components/ui/screen-header";
@@ -212,6 +213,7 @@ export default function EventScreen() {
           </View>
 
           <SettleUp event={state.detail} isOpen={isOpen} onChanged={load} />
+          <ShareEvent event={state.detail} />
         </ScrollView>
       )}
     </View>
