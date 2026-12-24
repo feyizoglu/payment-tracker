@@ -36,6 +36,7 @@ export default function EventPage() {
   const myId = (session?.user as { id?: string } | undefined)?.id;
 
   const [loaded, setLoaded] = useState<LoadResult | null>(null);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const [editing, setEditing] = useState<EventExpense | "new" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -48,8 +49,12 @@ export default function EventPage() {
     fetchEvent(id).then(setLoaded);
   }, [status, id]);
 
+  // A failed reload keeps the event on screen: replacing it would drop what is typed in the forms.
   const load = useCallback(() => {
-    fetchEvent(id).then(setLoaded);
+    fetchEvent(id).then((next) => {
+      setReloadFailed(next.kind === "error");
+      setLoaded((shown) => (next.kind === "error" && shown?.kind === "ok" ? shown : next));
+    });
   }, [id]);
 
   async function setEventStatus(next: "open" | "closed") {
@@ -117,6 +122,15 @@ export default function EventPage() {
     return p ? participantLabel(p) : "?";
   };
 
+  const loadError = (
+    <div className="flex items-center gap-3">
+      <p className="text-sm text-red-600 dark:text-red-400">{t.loadFailed}</p>
+      <button onClick={load} className="text-sm font-medium text-purple-700 dark:text-purple-400 hover:underline">
+        {t.tryAgain}
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <SiteHeader active="events" />
@@ -134,12 +148,7 @@ export default function EventPage() {
         ) : loaded.kind === "notFound" ? (
           <p className="text-sm text-gray-600">{t.eventNotFound}</p>
         ) : loaded.kind === "error" || !detail ? (
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-red-600 dark:text-red-400">{t.loadFailed}</p>
-            <button onClick={load} className="text-sm font-medium text-purple-700 dark:text-purple-400 hover:underline">
-              {t.tryAgain}
-            </button>
-          </div>
+          loadError
         ) : (
           <>
             <div className="bg-surface rounded-[14px] border border-gray-200 p-5 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -178,6 +187,7 @@ export default function EventPage() {
             </div>
 
             {actionError && <p className="text-sm text-red-600 dark:text-red-400">{actionError}</p>}
+            {reloadFailed ? loadError : null}
 
             <Participants event={detail} myId={myId} editable={isOpen} onChanged={load} />
 
