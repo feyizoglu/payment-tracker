@@ -78,7 +78,8 @@ async function renderCalendar(
   occurrences: Occurrence[],
   people: People = {},
   busyKeys: string[] = [],
-  access: { meId?: string; teams: Team[] } = { teams: [] }
+  access: { meId?: string; teams: Team[] } = { teams: [] },
+  selectedDay: Date | null = null
 ) {
   rendered.records = [];
   rendered.rows = [];
@@ -91,7 +92,7 @@ async function renderCalendar(
         month,
         occurrencesOf: (y: number, m: number) => occurrences.filter((o) => o.dueDate.getFullYear() === y && o.dueDate.getMonth() === m),
         people,
-        selectedDay: null,
+        selectedDay,
         onSelectDay,
         onShiftMonth,
         busyKeys,
@@ -132,6 +133,11 @@ function circleClass(cell: Cell): string {
 
 function dots(cell: Cell): string[] {
   return cell.views.filter((v) => v.testID === "dot").map((v) => String(v.className));
+}
+
+function selectedLabels(): unknown[] {
+  const chosen = rendered.records.filter((r) => r.type === "Pressable" && (r.props.accessibilityState as { selected: boolean }).selected);
+  return chosen.map((r) => r.props.accessibilityLabel);
 }
 
 function occ(sourceId: string, day: Date, userId: string, isPaid: boolean): Occurrence {
@@ -212,8 +218,7 @@ describe("PaymentsCalendar months", () => {
     await act(async () => root?.render(august));
     const all = cells();
     expect(dots(cellFor(all, 2026, 7, 20))).toHaveLength(1);
-    const chosen = rendered.records.filter((r) => r.type === "Pressable" && (r.props.accessibilityState as { selected: boolean }).selected);
-    expect(chosen.map((r) => r.props.accessibilityLabel)).toEqual(["1 August"]);
+    expect(selectedLabels()).toEqual(["1 August"]);
   });
 });
 
@@ -257,6 +262,13 @@ describe("PaymentsCalendar shown day", () => {
   it("shows the 1st of a month that is not the current one", async () => {
     await renderCalendar(2026, 8, []);
     expect(shown()).toContain("1 September");
+  });
+});
+
+describe("PaymentsCalendar tapped day", () => {
+  it("marks only the tapped day as selected", async () => {
+    await renderCalendar(2026, 6, [], {}, [], { teams: [] }, new Date(2026, 6, 10));
+    expect(selectedLabels()).toEqual(["10 July"]);
   });
 });
 

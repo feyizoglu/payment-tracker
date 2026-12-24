@@ -11,11 +11,18 @@ const state = vi.hoisted(() => ({
   lockReady: true,
   fonts: [true, null] as [boolean, Error | null],
   guards: [] as { guard: boolean; names: string[] }[],
+  stackInGestureRoot: [] as boolean[],
 }));
 
+const InGestureRoot = await vi.hoisted(async () => (await import("react")).createContext(false));
+
 vi.mock("expo-router", async () => {
-  const { Fragment, createElement: h } = await import("react");
+  const { Fragment, createElement: h, useContext } = await import("react");
   const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
+  const stack = ({ children }: { children?: unknown }) => {
+    state.stackInGestureRoot.push(useContext(InGestureRoot));
+    return h(Fragment, null, children as never);
+  };
   return {
     router: {
       navigate: vi.fn(),
@@ -23,7 +30,7 @@ vi.mock("expo-router", async () => {
       dismissAll: vi.fn(),
       canDismiss: () => state.canDismiss,
     },
-    Stack: Object.assign(pass, {
+    Stack: Object.assign(stack, {
       Protected: ({ guard, children }: { guard: boolean; children?: unknown }) => {
         const names = (Array.isArray(children) ? children : [children]).map(
           (c) => (c as { props: { name: string } }).props.name
@@ -51,8 +58,8 @@ vi.mock("react-native", async () => {
   };
 });
 vi.mock("react-native-gesture-handler", async () => {
-  const { Fragment, createElement: h } = await import("react");
-  return { GestureHandlerRootView: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
+  const { createElement: h } = await import("react");
+  return { GestureHandlerRootView: ({ children }: { children?: unknown }) => h(InGestureRoot.Provider, { value: true }, children as never) };
 });
 vi.mock("@ptracker/shared/i18n", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -130,6 +137,7 @@ beforeEach(() => {
   state.lockReady = true;
   state.fonts = [true, null];
   state.guards = [];
+  state.stackInGestureRoot = [];
 });
 
 afterEach(async () => {
@@ -268,6 +276,13 @@ describe("RootLayout theme", () => {
   it("applies the saved theme before the app renders", async () => {
     await render();
     expect(applyTheme).toHaveBeenCalledWith("dark");
+  });
+});
+
+describe("RootLayout gestures", () => {
+  it("renders the navigator inside the gesture root, which every swipe needs", async () => {
+    await render();
+    expect(state.stackInGestureRoot.at(-1)).toBe(true);
   });
 });
 
