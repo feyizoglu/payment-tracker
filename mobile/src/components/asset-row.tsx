@@ -1,3 +1,4 @@
+import { checkedText } from "@ptracker/shared/asset-check";
 import {
   GOLD_TYPES,
   formatAmount,
@@ -13,7 +14,7 @@ import { Pressable, Text, View } from "react-native";
 
 const FIAT_NAMES = { TRY: "currencyTRY", USD: "currencyUSD", EUR: "currencyEUR", GBP: "currencyGBP" } as const;
 
-function currencyName(currency: Currency, t: Translations): string {
+export function currencyName(currency: Currency, t: Translations): string {
   const gold = GOLD_TYPES.find((g) => g.value === currency);
   return gold ? t[gold.labelKey] : t[FIAT_NAMES[currency as FiatCurrency]];
 }
@@ -41,6 +42,7 @@ export function AssetRow({
       ? formatPreferred(fromUSD(toUSD(asset.amount, asset.currency, rates), preferredCurrency, rates), preferredCurrency, t.numberLocale)
       : null;
 
+  const checked = checkedText(asset.checked_at, new Date(), t);
   const ownerName = asset.user?.name || asset.user?.email || "";
   const row = (
     <>
@@ -56,6 +58,7 @@ export function AssetRow({
         <Text className="text-[13px] text-gray-600" numberOfLines={1}>
           {mine ? t.you : ownerName}
         </Text>
+        {checked ? <Text className="text-[13px] text-gray-600">{checked}</Text> : null}
       </View>
       <View className="items-end gap-0.5">
         <Text className="text-[15px] font-semibold text-gray-900">

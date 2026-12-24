@@ -14,6 +14,7 @@ export function TextField({
   hint,
   numeric = false,
   large = false,
+  invalid = false,
   autoFocus = false,
   editable = true,
   maxLength,
@@ -28,6 +29,7 @@ export function TextField({
   hint?: string;
   numeric?: boolean;
   large?: boolean; // the one amount a form is about
+  invalid?: boolean; // marks the field a form refused
   autoFocus?: boolean;
   editable?: boolean;
   maxLength?: number;
@@ -38,6 +40,7 @@ export function TextField({
     <Field label={label} hint={hint}>
       <TextInput
         className={`${inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
+        style={invalid ? { borderColor: "#dc2626" } : undefined}
         accessibilityLabel={accessibilityLabel}
         value={value}
         onChangeText={onChangeText}

@@ -5,6 +5,7 @@ describe("isEconomyPath", () => {
   it("is true for the Economy tab and its own modals", () => {
     expect(isEconomyPath("/economy")).toBe(true);
     expect(isEconomyPath("/asset-form")).toBe(true);
+    expect(isEconomyPath("/asset-check")).toBe(true);
     expect(isEconomyPath("/asset/abc123")).toBe(true);
     expect(isEconomyPath("/manual-gold")).toBe(true);
   });

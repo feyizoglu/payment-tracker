@@ -15,12 +15,14 @@ const state = vi.hoisted(() => ({
   teams: [] as { id: string; name: string }[],
   extraAssets: [] as unknown[],
   focus: () => undefined as void,
+  check: undefined as string | undefined,
 }));
 
 vi.mock("expo-router", async () => {
   const { useEffect } = await import("react");
   return {
-    router: { push: vi.fn() },
+    router: { push: vi.fn(), setParams: vi.fn() },
+    useLocalSearchParams: () => ({ check: state.check }),
     useFocusEffect: (cb: () => void) => {
       state.focus = cb;
       useEffect(() => cb(), [cb]);
@@ -124,6 +126,7 @@ beforeEach(() => {
   state.gateRenders = 0;
   state.teams = [];
   state.extraAssets = [];
+  state.check = undefined;
 });
 
 afterEach(async () => {
@@ -149,6 +152,21 @@ describe("Economy modal routes", () => {
     await mount();
     press("enterGoldPrice");
     expect(router.push).toHaveBeenCalledWith("/manual-gold");
+  });
+
+  it("opens the amounts screen from its button", async () => {
+    await mount();
+    press("updateAmounts");
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/asset-check");
+  });
+
+  it("opens the amounts screen once for a tapped reminder", async () => {
+    state.check = "n1";
+    await mount();
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/asset-check");
+    expect(router.setParams).toHaveBeenCalledWith({ check: undefined });
   });
 
   it("opens an asset and the add form for a bank from its group", async () => {

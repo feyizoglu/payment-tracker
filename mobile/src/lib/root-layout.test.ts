@@ -156,6 +156,20 @@ describe("RootNavigator notification deep link", () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it("opens the amounts screen through the Economy tab, so its PIN applies", async () => {
+    state.response = tap("a1", { screen: "asset-check" });
+    await render();
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/economy", params: { check: "a1" } });
+  });
+
+  it("leaves an assets reminder alone in game mode", async () => {
+    state.gameMode = true;
+    state.response = tap("a1", { screen: "asset-check" });
+    await render();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it("holds a tap until the saved lock has loaded, then follows it", async () => {
     state.lockReady = false;
     state.response = tap("w1", { screen: "words-review" });

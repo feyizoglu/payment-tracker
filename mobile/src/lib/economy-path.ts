@@ -1,4 +1,4 @@
-const ECONOMY_PATHS = new Set(["/economy", "/asset-form", "/manual-gold"]);
+const ECONOMY_PATHS = new Set(["/economy", "/asset-form", "/asset-check", "/manual-gold"]);
 const ASSET_DETAIL = /^\/asset\/[^/]+$/;
 
 export function isEconomyPath(path: string): boolean {

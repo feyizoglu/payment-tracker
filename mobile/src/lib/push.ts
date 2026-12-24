@@ -58,6 +58,10 @@ export function monthFromNotificationData(data: unknown): string | null {
   return typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null;
 }
 
+const screenOf = (data: unknown): unknown => (data as { screen?: unknown } | null | undefined)?.screen;
+
 // The daily My Words nudge (src/lib/words-reminder.ts) asks to open the review screen.
-export const opensWordsReview = (data: unknown): boolean =>
-  (data as { screen?: unknown } | null | undefined)?.screen === "words-review";
+export const opensWordsReview = (data: unknown): boolean => screenOf(data) === "words-review";
+
+// The twice-a-month assets reminder (src/lib/assets-reminder.ts) asks to open the amounts screen.
+export const opensAssetCheck = (data: unknown): boolean => screenOf(data) === "asset-check";

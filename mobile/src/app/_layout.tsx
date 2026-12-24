@@ -15,7 +15,7 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { APP_FONTS } from '@/lib/fonts';
 import { getStoredLanguage, setStoredLanguage } from '@/lib/language-storage';
 import { applyTheme, getStoredTheme } from '@/lib/theme-storage';
-import { monthFromNotificationData, opensWordsReview } from '@/lib/push';
+import { monthFromNotificationData, opensAssetCheck, opensWordsReview } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -31,7 +31,7 @@ function RootNavigator() {
   const handledTapRef = useRef<string | null>(null);
 
   // A tapped payment reminder opens the Payments tab on the month it is about; the My Words
-  // nudge opens the review, which game mode keeps closed.
+  // nudge opens the review and the assets reminder the amounts, which game mode keeps closed.
   useEffect(() => {
     // Wait for the saved lock too: until it loads only the spinner is mounted and game mode is unknown.
     if (!ready || !lockReady || !isAuthenticated || !lastNotification) return;
@@ -40,6 +40,11 @@ function RootNavigator() {
     handledTapRef.current = request.identifier;
     if (opensWordsReview(request.content.data)) {
       if (!lock.gameMode) router.navigate('/words/review');
+      return;
+    }
+    // Through the Economy tab, which asks for the PIN first when it is locked.
+    if (opensAssetCheck(request.content.data)) {
+      if (!lock.gameMode) router.navigate({ pathname: '/economy', params: { check: request.identifier } });
       return;
     }
     const month = monthFromNotificationData(request.content.data);
@@ -80,6 +85,7 @@ function RootNavigator() {
         <Stack.Screen name="payment/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="recurring/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="asset-form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="asset-check" options={{ presentation: 'modal' }} />
         <Stack.Screen name="asset/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="manual-gold" options={{ presentation: 'modal' }} />
         <Stack.Screen name="event/[id]" />
