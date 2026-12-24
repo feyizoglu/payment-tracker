@@ -118,10 +118,8 @@ export function PaymentsCalendar({
   const today = new Date();
   const shownDay = shownCalendarDay(selectedDay, year, month, today);
   const shownKey = dayKey(shownDay);
-  const shownItems = useMemo(
-    () => occurrencesByDay(occurrencesOf(year, month)).get(shownKey) ?? [],
-    [occurrencesOf, year, month, shownKey]
-  );
+  const byDay = useMemo(() => occurrencesByDay(occurrencesOf(year, month)), [occurrencesOf, year, month]);
+  const shownItems = byDay.get(shownKey) ?? [];
 
   const renderMonth = (y: number, m: number) => {
     // A neighbour already shows the day it will open on.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 
 type Handler = (e: { translationX: number; velocityX: number; absoluteX: number }, success?: boolean) => void;
 type Style = Record<string, unknown>;
@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   views: [] as Record<string, unknown>[],
   handlers: {} as Record<string, Handler>,
   styles: [] as (() => Style)[],
+  late: null as null | (() => void)[], // swipes on their way to the JS thread
+  lateUI: null as null | (() => void)[], // redraws on their way to the UI thread
 }));
 
 vi.mock("react-native", async () => {
@@ -69,7 +71,10 @@ vi.mock("react-native-reanimated", async () => {
     withTiming: (to: number) => ({ to }),
   };
 });
-vi.mock("react-native-worklets", () => ({ scheduleOnRN: (fn: (n: number) => void, n: number) => fn(n) }));
+vi.mock("react-native-worklets", () => ({
+  scheduleOnRN: (fn: (...args: number[]) => void, ...args: number[]) => void (state.late ? state.late.push(() => fn(...args)) : fn(...args)),
+  scheduleOnUI: (fn: (...args: number[]) => void, ...args: number[]) => void (state.lateUI ? state.lateUI.push(() => fn(...args)) : fn(...args)),
+}));
 
 import { MonthPager } from "@/components/month-pager";
 
@@ -81,14 +86,24 @@ let root: ReturnType<typeof createRoot>;
 const onShiftMonth = vi.fn<(delta: number) => void>();
 const drawn = vi.fn((_y: number, _m: number) => null);
 
-async function render(year: number, month: number) {
+// The month as the screen above keeps it.
+let change: (delta: number) => void;
+function Owner() {
+  const [index, setIndex] = useState(2026 * 12 + 11);
+  change = (delta) => setIndex((i) => i + delta);
   state.views = [];
   state.styles = [];
-  drawn.mockClear();
-  await act(async () =>
-    root.render(createElement(MonthPager, { year, month, header: null, heightOf: (_y, m) => (m === 0 ? 300 : 250), renderMonth: drawn, onShiftMonth }))
-  );
+  const shift = (delta: number) => {
+    onShiftMonth(delta);
+    change(delta);
+  };
+  return createElement(MonthPager, {
+    year: Math.floor(index / 12), month: index % 12, header: null, renderMonth: drawn, onShiftMonth: shift,
+    heightOf: (_y, m) => (m === 0 ? 300 : 250),
+  });
 }
+const arrow = (delta: number) => act(async () => change(delta));
+const swipe = (...args: Parameters<typeof drag>) => act(async () => drag(...args)());
 
 const frame = () => state.styles[0]();
 const offset = () => (state.styles[1]().transform as { translateX: number }[])[0].translateX;
@@ -106,11 +121,12 @@ function drag(dx: number, speed = 0, lead = 0) {
 
 beforeEach(async () => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
-  Object.assign(state, { shared: [], slides: [], handlers: {} });
+  Object.assign(state, { shared: [], slides: [], handlers: {}, late: null, lateUI: null });
   onShiftMonth.mockClear();
   const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
   root = createRoot({ nodeType: 1, nodeName: "DIV", tagName: "DIV", ownerDocument: { nodeType: 9, ...listeners }, ...listeners });
-  await render(2026, 11);
+  drawn.mockClear();
+  await act(async () => root.render(createElement(Owner)));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -131,17 +147,15 @@ describe("MonthPager", () => {
   });
 
   it("slides on to the next month and stays there once it is shown", async () => {
-    drag(-150)();
+    await swipe(-150);
     expect(onShiftMonth.mock.calls).toEqual([[1]]);
-    await render(2027, 0);
     expect(offset()).toBe(-300);
     expect(state.slides).toHaveLength(1);
     expect(state.views.map((v) => (v.style as Style).left)).toEqual(["0%", "100%", "200%"]);
   });
 
   it("moves on from where the strip is when it is grabbed halfway through a slide", async () => {
-    drag(-150)();
-    await render(2027, 0);
+    await swipe(-150);
     const position = state.shared[1];
     position.set(position.get() - 0.5);
     expect(offset()).toBe(-150);
@@ -150,12 +164,12 @@ describe("MonthPager", () => {
   });
 
   it("leaves a vertical move to the scrolling page and a slipping tap to the day", () => {
-    expect(state.handlers.failOffsetY).toEqual([-12, 12]);
-    expect(state.handlers.activeOffsetX).toEqual([-12, 12]);
+    expect(state.handlers.failOffsetY).toEqual([-10, 10]);
+    expect(state.handlers.activeOffsetX).toEqual([-20, 20]);
   });
 
-  it("springs back after a short drag", () => {
-    drag(-40)();
+  it("springs back after a short drag", async () => {
+    await swipe(-40);
     expect(onShiftMonth).not.toHaveBeenCalled();
     expect(offset()).toBe(0);
   });
@@ -166,29 +180,75 @@ describe("MonthPager", () => {
     expect(offset()).toBe(0);
   });
 
-  it("counts the way before the gesture was taken over in a quick flick", () => {
-    drag(-8, -700, -45)();
+  it("counts the way before the gesture was taken over in a quick flick", async () => {
+    await swipe(-8, -700, -45);
     expect(onShiftMonth.mock.calls).toEqual([[1]]);
   });
 
-  it("does not turn back when a second swipe ends before the first month is drawn", async () => {
-    drag(-150)();
-    drag(-150)();
-    await render(2027, 0);
-    await render(2027, 1);
+  it("does not turn back when two swipes are drawn together", async () => {
+    await act(async () => {
+      drag(-150)();
+      drag(-150)();
+    });
     expect(state.slides.map((to) => to - state.slides[0])).toEqual([0, 1]);
     expect(offset()).toBe(-600);
   });
 
+  it("follows the arrow after a swipe there and back that were drawn together", async () => {
+    await act(async () => {
+      drag(-150)();
+      drag(150)();
+    });
+    expect(offset()).toBe(0);
+    await arrow(1);
+    expect(offset()).toBe(-300);
+  });
+
+  it("goes back when the arrow undoes a swipe before it is drawn", async () => {
+    await act(async () => {
+      drag(-150)();
+      change(-1);
+    });
+    expect(offset()).toBe(0);
+  });
+
+  // The strip ends on the drawn month in whatever order the two threads hear from each other.
+  it.each([
+    ["one swipe", [-150], [], 0],
+    ["two swipes", [-150, -150], [], -300],
+    ["a swipe there and back", [-150, 150], [], 300],
+    ["a swipe before and one after", [-150], [-150], -300],
+  ])("ends on the drawn month after the previous arrow and %s that arrive late", async (_name, before, after, end) => {
+    state.late = [];
+    state.lateUI = [];
+    before.forEach((dx) => drag(dx)());
+    await arrow(-1);
+    state.lateUI.splice(0).forEach((redraw) => redraw());
+    after.forEach((dx) => drag(dx)());
+    for (const deliver of state.late.splice(0)) await act(async () => deliver());
+    state.lateUI.splice(0).forEach((redraw) => redraw());
+    expect(offset()).toBe(end);
+    state.late = state.lateUI = null;
+    await swipe(-150);
+    expect(offset()).toBe(end - 300);
+  });
+
+  it("follows two quick arrows there and back", async () => {
+    state.lateUI = [];
+    await arrow(1);
+    await arrow(-1);
+    state.lateUI.forEach((redraw) => redraw());
+    expect(offset()).toBe(0);
+  });
+
   it("goes back with the arrow to a month it was swiped away from", async () => {
-    drag(-150)();
-    await render(2027, 0);
-    await render(2026, 11);
+    await swipe(-150);
+    await arrow(-1);
     expect(offset()).toBe(0);
   });
 
   it("never slides over a month that is not drawn any more", async () => {
-    await render(2027, 0);
+    await arrow(1);
     const position = state.shared[1];
     position.set(position.get() - 0.6);
     const seen: number[] = [];
@@ -197,16 +257,24 @@ describe("MonthPager", () => {
       set(next);
       if (typeof next === "number") seen.push(offset());
     };
-    await render(2027, 1);
+    await arrow(1);
     expect(seen).toEqual([-300]);
     expect(offset()).toBe(-600);
   });
 
   it("slides when an arrow changes the month and jumps to a far one", async () => {
-    await render(2027, 0);
+    await arrow(1);
     expect(state.slides).toHaveLength(1);
-    await render(2027, 6);
+    await arrow(6);
     expect(state.slides).toHaveLength(1);
+    expect(offset()).toBe(-7 * 300);
+  });
+
+  it("swipes on from the month it jumped to", async () => {
+    await arrow(6);
+    const release = drag(-150);
+    expect(offset()).toBe(-6 * 300 - 150);
+    await act(async () => release());
     expect(offset()).toBe(-7 * 300);
   });
 });

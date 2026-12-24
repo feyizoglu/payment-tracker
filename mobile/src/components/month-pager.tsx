@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 
 import { easeOut, monthIndex, monthOfIndex, swipeMonths } from "@/lib/month-swipe";
 
@@ -36,32 +36,41 @@ export function MonthPager({
   const touchedAt = useSharedValue(0); // where on the screen the finger came down
   const grabbedAt = useSharedValue(0); // how far the strip was from its goal when the finger took it
 
-  // The months swiped to that are not drawn yet; the strip is on its way to them already.
-  const swipedTo = useRef<number[]>([]);
-  const target = useRef(current);
-  function shift(delta: number) {
-    target.current += delta;
-    swipedTo.current.push(target.current);
+  const swipes = useSharedValue(0); // finished so far
+
+  // A swipe moves the strip at once and tells the owner of the month, which answers with a redraw.
+  // Both state changes of one swipe are drawn together, so the drawn month takes `counted` swipes
+  // into account.
+  const [counted, setCounted] = useState(0);
+  function shift(delta: number, swipe: number) {
+    setCounted(swipe);
     onShiftMonth(delta);
   }
 
-  // The arrows, a grey day and a reminder change the month from outside.
+  // The arrows, a grey day and a reminder change the month too. Where the strip belongs is decided on
+  // the UI thread alone, in the order things happen there: once no swipe is under way to its redraw,
+  // that is the drawn month.
   useEffect(() => {
-    const drawn = swipedTo.current.indexOf(current);
-    swipedTo.current = drawn < 0 ? [] : swipedTo.current.slice(drawn + 1);
-    if (drawn >= 0 || target.current === current) return;
-    const near = Math.abs(target.current - current) === 1;
-    target.current = current;
-    goal.set(current);
-    // Only the neighbours are drawn, so a slide cannot start from further away.
-    position.set(near ? Math.max(current - 1, Math.min(current + 1, position.get())) : current);
-    if (near) position.set(withTiming(current, SLIDE));
-  }, [current, goal, position]);
+    scheduleOnUI(
+      (drawn: number, known: number) => {
+        "worklet";
+        if (known !== swipes.get() || goal.get() === drawn) return;
+        const near = Math.abs(goal.get() - drawn) === 1;
+        goal.set(drawn);
+        // Only the neighbours are drawn, so a slide cannot start from further away.
+        position.set(near ? Math.max(drawn - 1, Math.min(drawn + 1, position.get())) : drawn);
+        if (near) position.set(withTiming(drawn, SLIDE));
+      },
+      current,
+      counted
+    );
+  }, [current, counted, goal, position, swipes]);
 
   const pan = Gesture.Pan()
     // Only a sideways move, or taps on a day and scrolling the page would be lost.
-    .activeOffsetX([-12, 12])
-    .failOffsetY([-12, 12])
+    .maxPointers(1)
+    .activeOffsetX([-20, 20])
+    .failOffsetY([-10, 10])
     .onBegin((e) => touchedAt.set(e.absoluteX))
     .onStart((e) => {
       if (width.get() > 0) grabbedAt.set(position.get() - goal.get() + e.translationX / width.get());
@@ -76,7 +85,8 @@ export function MonthPager({
       const delta = swipeMonths(e.absoluteX - touchedAt.get(), e.velocityX, width.get());
       if (delta === 0) return;
       goal.set(goal.get() + delta);
-      scheduleOnRN(shift, delta);
+      swipes.set(swipes.get() + 1);
+      scheduleOnRN(shift, delta, swipes.get());
     })
     // Also after a gesture the system took away.
     .onFinalize(() => {
