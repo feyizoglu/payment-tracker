@@ -94,7 +94,7 @@ export default function ImposterScreen() {
                 </Text>
               </>
             ) : (
-              <Text style={{ color: GAME_THEME.muted }}>
+              <Text className="font-normal" style={{ color: GAME_THEME.muted }}>
                 {t.imposterCategoryHint.replace("{category}", t[CATEGORY_LABEL_KEYS[card.category]])}
               </Text>
             )}

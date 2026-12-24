@@ -35,7 +35,7 @@ export function ClueWrite({
   return (
     <PassPhone name={giver} revealed={revealed} revealLabel={t.clueShowWord} onReveal={onReveal}>
       <View className="gap-1">
-        <Text className="text-center text-[15px]" style={ink}>
+        <Text className="text-center font-normal text-[15px]" style={ink}>
           {t.clueTheWord}
         </Text>
         <Text className="text-center text-[44px] font-bold leading-[52px]" style={ink}>

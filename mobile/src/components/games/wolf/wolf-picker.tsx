@@ -46,7 +46,7 @@ export function WolfPicker({
                   {`${chosen ? "✓ " : ""}${names[seat]}`}
                 </Text>
                 {note ? (
-                  <Text className="text-center text-[13px] leading-[18px]" style={{ color: GAME_THEME.ink }}>
+                  <Text className="text-center font-normal text-[13px] leading-[18px]" style={{ color: GAME_THEME.ink }}>
                     {note(seat)}
                   </Text>
                 ) : null}

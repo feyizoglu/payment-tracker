@@ -97,7 +97,7 @@ export function PotatoPlay({
           {task}
         </Text>
       </View>
-      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+      <Text className="text-center font-normal text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.potatoSayDifferent}
       </Text>
       <Pressable

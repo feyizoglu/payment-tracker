@@ -13,7 +13,7 @@ export function PotatoReady({ name, onStart }: { name: string; onStart: () => vo
       <Text className="mt-auto text-center text-[32px] font-bold leading-10" style={{ color: GAME_THEME.ink }}>
         {fillTemplate(t.potatoStarts, { name })}
       </Text>
-      <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+      <Text className="text-center font-normal text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
         {t.potatoReadyHint}
       </Text>
       <View className="mt-auto">

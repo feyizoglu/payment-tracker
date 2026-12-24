@@ -98,7 +98,7 @@ function Cell({ item, month, scale, colors }: { item: HuntItem; month: number; s
           alignItems: "center",
           justifyContent: "center",
         }}>
-        <Text style={{ color: colors.billInk, fontWeight: "800", fontSize: (item.value >= 100 ? 3.2 : 4) * scale }}>{item.value}</Text>
+        <Text style={{ color: colors.billInk, fontFamily: "Geist-Bold", fontSize: (item.value >= 100 ? 3.2 : 4) * scale }}>{item.value}</Text>
       </View>
     );
   }
@@ -116,7 +116,7 @@ function Cell({ item, month, scale, colors }: { item: HuntItem; month: number; s
         alignItems: "center",
         justifyContent: "center",
       }}>
-      <Text style={{ color: item.kind === "plus" ? colors.billInk : colors.powerInk, fontWeight: "800", fontSize: 2.6 * scale }}>{HUNT_ICONS[item.kind]}</Text>
+      <Text style={{ color: item.kind === "plus" ? colors.billInk : colors.powerInk, fontFamily: "Geist-Bold", fontSize: 2.6 * scale }}>{HUNT_ICONS[item.kind]}</Text>
     </View>
   );
 }

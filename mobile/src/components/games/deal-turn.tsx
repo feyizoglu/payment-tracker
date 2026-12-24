@@ -73,7 +73,7 @@ export function DealTurn({
         <Text className="text-center text-[26px] font-bold leading-8" style={{ color: GAME_THEME.ink }}>
           {title ?? t.imposterPassTo.replace("{name}", () => name)}
         </Text>
-        <Text className="text-center text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
+        <Text className="text-center font-normal text-[15px] leading-[21px]" style={{ color: GAME_THEME.ink }}>
           {progress ? `${t.imposterPassHint} ${progress}` : t.imposterPassHint}
         </Text>
       </View>
