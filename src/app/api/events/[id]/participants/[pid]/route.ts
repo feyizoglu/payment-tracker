@@ -15,7 +15,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (target.user_id === event.created_by) return jsonError(409, "The creator cannot be removed");
     if (!canRemoveParticipant(event, target, user.id)) return jsonError(403, "Only the creator can remove others");
     if (await participantIsReferenced(db, pid)) return jsonError(409, "Participant has expenses or payments");
-    if (!(await deleteParticipant(db, pid))) return jsonError(409, "Participant has expenses or payments");
+    const result = await deleteParticipant(db, pid);
+    if (result === "referenced") return jsonError(409, "Participant has expenses or payments");
+    if (result === "creator") return jsonError(409, "The creator cannot be removed");
     return new NextResponse(null, { status: 204 });
   });
 }

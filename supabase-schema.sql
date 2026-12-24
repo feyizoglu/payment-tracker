@@ -445,6 +445,30 @@ $$;
 
 revoke all on function account_delete(uuid, text) from public, anon, authenticated;
 
+-- Takes a participant out of an event. The event row lock makes it wait for account_delete, which
+-- may pass the event to this very person: the creator always stays, and then this returns false.
+create or replace function event_participant_delete(p_id uuid)
+returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform 1 from events
+  where id = (select event_id from event_participants where id = p_id)
+  for update;
+  if exists (
+    select 1 from event_participants p join events e on e.id = p.event_id
+    where p.id = p_id and p.user_id = e.created_by
+  ) then
+    return false;
+  end if;
+  delete from event_participants where id = p_id;
+  return true;
+end;
+$$;
+
+revoke all on function event_participant_delete(uuid) from public, anon, authenticated;
+
 -- An older database may still have policies, under names this file no longer knows, that let the
 -- anon key in. Keep this block last: it removes every policy.
 do $$

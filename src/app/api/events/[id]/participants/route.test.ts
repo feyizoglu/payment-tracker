@@ -98,7 +98,7 @@ describe("DELETE participant", () => {
       { id: "p1", user_id: "u1" },
       { id: "p5", user_id: null },
     ] as never);
-    vi.mocked(repo.deleteParticipant).mockResolvedValue(true);
+    vi.mocked(repo.deleteParticipant).mockResolvedValue("deleted");
   });
 
   it("404s a participant of another event", async () => {
@@ -114,10 +114,18 @@ describe("DELETE participant", () => {
 
   it("409s when the delete hits a foreign-key reference added after the check", async () => {
     vi.mocked(repo.participantIsReferenced).mockResolvedValue(false);
-    vi.mocked(repo.deleteParticipant).mockResolvedValue(false);
+    vi.mocked(repo.deleteParticipant).mockResolvedValue("referenced");
     const res = await DELETE(del() as never, delCtx);
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "Participant has expenses or payments" });
+  });
+
+  it("409s when the event passed to the participant after the check", async () => {
+    vi.mocked(repo.participantIsReferenced).mockResolvedValue(false);
+    vi.mocked(repo.deleteParticipant).mockResolvedValue("creator");
+    const res = await DELETE(del() as never, delCtx);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "The creator cannot be removed" });
   });
 
   it("refuses to remove the creator", async () => {

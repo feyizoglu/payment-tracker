@@ -171,18 +171,24 @@ describe("findUserByEmail", () => {
 });
 
 describe("deleteParticipant", () => {
-  it("is true when the row is deleted", async () => {
-    const { db } = fakeDb({ event_participants: [{}] });
-    expect(await deleteParticipant(db, "p1")).toBe(true);
+  it("says deleted when the row is gone", async () => {
+    const { db, calls } = fakeDb({ event_participant_delete: [{ data: true }] });
+    expect(await deleteParticipant(db, "p1")).toBe("deleted");
+    expect(calls).toEqual([{ table: "event_participant_delete", ops: [["rpc", [{ p_id: "p1" }]]] }]);
   });
 
-  it("is false on a foreign-key violation", async () => {
-    const { db } = fakeDb({ event_participants: [{ error: { message: "fk", code: "23503" } }] });
-    expect(await deleteParticipant(db, "p1")).toBe(false);
+  it("says creator when the event belongs to the participant by now", async () => {
+    const { db } = fakeDb({ event_participant_delete: [{ data: false }] });
+    expect(await deleteParticipant(db, "p1")).toBe("creator");
+  });
+
+  it("says referenced on a foreign-key violation", async () => {
+    const { db } = fakeDb({ event_participant_delete: [{ error: { message: "fk", code: "23503" } }] });
+    expect(await deleteParticipant(db, "p1")).toBe("referenced");
   });
 
   it("rejects on any other error", async () => {
-    const { db } = fakeDb({ event_participants: [{ error: { message: "boom", code: "XX000" } }] });
+    const { db } = fakeDb({ event_participant_delete: [{ error: { message: "boom", code: "XX000" } }] });
     await expect(deleteParticipant(db, "p1")).rejects.toThrow("boom");
   });
 });

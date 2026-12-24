@@ -184,11 +184,14 @@ export async function participantIsReferenced(db: Db, participantId: string): Pr
 }
 
 // Returns false when an expense, share or settlement still references the participant.
-export async function deleteParticipant(db: Db, participantId: string): Promise<boolean> {
-  const { error } = await db.from("event_participants").delete().eq("id", participantId);
-  if (error?.code === "23503") return false;
+export async function deleteParticipant(
+  db: Db,
+  participantId: string
+): Promise<"deleted" | "referenced" | "creator"> {
+  const { data, error } = await db.rpc("event_participant_delete", { p_id: participantId });
+  if (error?.code === "23503") return "referenced";
   if (error) fail("deleteParticipant", error);
-  return true;
+  return data === false ? "creator" : "deleted";
 }
 
 export async function insertExpense(
