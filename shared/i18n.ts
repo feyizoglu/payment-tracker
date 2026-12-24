@@ -43,7 +43,7 @@ const translations = {
     deleteAccountWord: "DELETE",
     deleteAccountBusy: "Deleting…",
     deleteAccountFailed: "Your account could not be deleted. Try again.",
-    deleteAccountSessionEnded: "Your session has ended, so your account may not be deleted. Sign out, then sign in again to check.",
+    deleteAccountSessionEnded: "Your session has ended, so your account may not be deleted. Sign out, then sign in again to check. If it was already deleted, signing in opens a new, empty account.",
     deleteAccountSignOutFailed: "Your account is deleted, but signing out failed. Press Sign out.",
     noPayments: "No payments found",
     // Calendar
@@ -937,7 +937,7 @@ const translations = {
     deleteAccountWord: "SİL",
     deleteAccountBusy: "Siliniyor…",
     deleteAccountFailed: "Hesabın silinemedi. Tekrar dene.",
-    deleteAccountSessionEnded: "Oturumun sona ermiş, hesabın silinmemiş olabilir. Çıkış yap, sonra yeniden girip kontrol et.",
+    deleteAccountSessionEnded: "Oturumun sona ermiş, hesabın silinmemiş olabilir. Çıkış yap, sonra yeniden girip kontrol et. Zaten silindiyse, giriş yeni ve boş bir hesap açar.",
     deleteAccountSignOutFailed: "Hesabın silindi ama çıkış yapılamadı. Çıkış yap'a bas.",
     noPayments: "Ödeme bulunamadı",
     // Calendar

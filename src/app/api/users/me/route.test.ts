@@ -142,11 +142,14 @@ describe("DELETE /api/users/me", () => {
       }) as never
     );
   const rpc = vi.fn();
+  const lookup = vi.fn();
+  const eq = vi.fn(() => ({ maybeSingle: lookup }));
 
   beforeEach(() => {
     rpc.mockReset().mockResolvedValue({ data: true, error: null });
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@x.com" } as never);
-    vi.mocked(supabaseAdmin).mockReturnValue({ rpc } as never);
+    vi.mocked(supabaseAdmin).mockReturnValue({ rpc, from: () => ({ select: () => ({ eq }) }) } as never);
+    lookup.mockReset().mockResolvedValue({ data: null, error: null });
   });
 
   it("401s without a session, without touching the database", async () => {
@@ -167,10 +170,24 @@ describe("DELETE /api/users/me", () => {
   });
 
   it("counts an account that is already gone as deleted", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     rpc.mockResolvedValue({ data: false, error: null });
     expect((await send({ lang: "en" })).status).toBe(204);
-    warn.mockRestore();
+    expect(eq).toHaveBeenCalledWith("email", "a@x.com");
+  });
+
+  it("401s when the token is of a deleted account but the person has signed up again", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    lookup.mockResolvedValue({ data: { id: "u-9" }, error: null });
+    expect((await send({ lang: "en" })).status).toBe(401);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("500s when it cannot tell whether the person has signed up again", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: false, error: null });
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+    expect((await send({ lang: "en" })).status).toBe(500);
+    log.mockRestore();
   });
 
   it("500s without the database's own message", async () => {

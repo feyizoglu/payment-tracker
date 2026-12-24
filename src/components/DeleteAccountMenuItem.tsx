@@ -40,6 +40,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 
   async function leave(ifItFails: string) {
     setOver(ifItFails);
+    clearRaceList();
     try {
       await signOutWithPushCleanup();
     } catch {
@@ -59,10 +60,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lang }),
     }).catch(() => null);
-    if (res?.ok) {
-      clearRaceList();
-      return leave(t.deleteAccountSignOutFailed);
-    }
+    if (res?.ok) return leave(t.deleteAccountSignOutFailed);
     // 401: the session expired, or an earlier attempt worked and its answer got lost.
     const ended = res?.status === 401 ? t.deleteAccountSessionEnded : null;
     setOver(ended);

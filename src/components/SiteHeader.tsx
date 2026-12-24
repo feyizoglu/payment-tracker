@@ -57,7 +57,7 @@ export default function SiteHeader({ active, onTeams }: { active: AppSection; on
             <div
               id={MENU_ID}
               hidden={!open}
-              className="absolute right-0 top-full z-50 mt-1 w-72 overflow-hidden rounded-[14px] border border-gray-200 bg-surface shadow-lg"
+              className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100dvh-68px)] w-72 overflow-y-auto overscroll-contain rounded-[14px] border border-gray-200 bg-surface shadow-lg"
             >
               {open ? (
                 <>

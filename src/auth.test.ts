@@ -59,6 +59,10 @@ describe("NextAuth callbacks", () => {
     expect(session.user?.id).toBe("u1");
   });
 
+  it("keeps the session of the same account", async () => {
+    expect(await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } })).toEqual({ email: "ann@example.com", userId: "u1" });
+  });
+
   it("ends the session when the account is deleted", async () => {
     captured.lookup = { data: null, error: null };
     expect(await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } })).toBeNull();

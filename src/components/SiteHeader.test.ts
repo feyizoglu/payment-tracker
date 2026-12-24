@@ -41,6 +41,12 @@ describe("SiteHeader", () => {
     expect(shows("Delete my account")).toBe(true);
   });
 
+  it("scrolls the account menu when the screen is too low for it, such as a phone held sideways", async () => {
+    await render();
+    expect(menu().props.className).toMatch(/max-h-\[calc\(100dvh-\d+px\)\] .*overflow-y-auto/);
+    expect(menu().props.className).not.toContain("overflow-hidden");
+  });
+
   it("keeps one menu open at a time", async () => {
     await render();
     await click("Account menu");

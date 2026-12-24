@@ -11,10 +11,10 @@ vi.mock("@/lib/web-push-client", () => ({ signOutWithPushCleanup: signOut }));
 import DeleteAccountMenuItem from "@/components/DeleteAccountMenuItem";
 import { LanguageProvider, type Lang } from "@/lib/i18n";
 import { RACE_LIST_KEY } from "@/lib/word-race";
-import { button, click, mount, nodes, Refused, run, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { button, click, mount, nodes, Refused, run, sent, shows, stubFetch, submit, textOf, type, unmount } from "@/test-utils/host";
 
 const FAILED = "Your account could not be deleted. Try again.";
-const ENDED = "Your session has ended, so your account may not be deleted. Sign out, then sign in again to check.";
+const ENDED = "Your session has ended, so your account may not be deleted. Sign out, then sign in again to check. If it was already deleted, signing in opens a new, empty account.";
 const removeItem = vi.fn();
 const typeWord = (word: string) => type({ name: "confirm" }, word);
 // Like submit(), without waiting for the request to end.
@@ -75,7 +75,9 @@ describe("DeleteAccountMenuItem", () => {
     expect(shows(ENDED)).toBe(true);
     expect(signOut).not.toHaveBeenCalled();
     expect(removeItem).not.toHaveBeenCalled();
+    expect(textOf(submitButton().props.children)).toBe("Sign out");
     await submit();
+    expect(removeItem).toHaveBeenCalledWith(RACE_LIST_KEY);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(signOut).toHaveBeenCalledTimes(1);
   });

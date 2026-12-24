@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
+import { normalizeEmail } from "@/lib/email";
 import { supabaseAdmin } from "@/lib/supabase";
 import { deletedUserLabel } from "@/lib/delete-account";
 
@@ -59,16 +60,23 @@ export async function DELETE(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const { data, error } = await supabaseAdmin().rpc("account_delete", {
+  const db = supabaseAdmin();
+  const failed = (message: string) => {
+    console.error("DELETE /api/users/me error:", message);
+    return NextResponse.json({ error: "Could not delete the account" }, { status: 500 });
+  };
+  const { data, error } = await db.rpc("account_delete", {
     p_user: user.id,
     p_label: deletedUserLabel(body?.lang),
   });
 
-  if (error) {
-    console.error("DELETE /api/users/me error:", error.message);
-    return NextResponse.json({ error: "Could not delete the account" }, { status: 500 });
+  if (error) return failed(error.message);
+  if (data === false) {
+    // A phone's token can outlive the account. Gone is what was asked for, unless the person signed
+    // up again: this token does not belong to that new account.
+    const again = await db.from("users").select("id").eq("email", normalizeEmail(user.email)).maybeSingle();
+    if (again.error) return failed(again.error.message);
+    if (again.data) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  // false: a phone's token can outlive the account. It is gone, which is what was asked for.
-  if (data === false) console.warn("DELETE /api/users/me: account already gone");
   return new NextResponse(null, { status: 204 });
 }

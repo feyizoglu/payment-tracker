@@ -202,7 +202,7 @@ describe("AccountLinks", () => {
     await render();
     await open("DELETE");
     await run(() => confirm().onPress());
-    expect(ui.texts).toContain("Your session has ended, so your account may not be deleted. Sign out, then sign in again to check.");
+    expect(ui.texts).toContain("Your session has ended, so your account may not be deleted. Sign out, then sign in again to check. If it was already deleted, signing in opens a new, empty account.");
     expect(ui.sheet.visible).toBe(true);
     expect(ui.signOut).not.toHaveBeenCalled();
   });
