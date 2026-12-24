@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   handlers: {} as Record<string, Handler>,
   styles: [] as (() => Style)[],
   late: null as null | (() => void)[], // swipes on their way to the JS thread
+  lateUI: null as null | (() => void)[], // redraws on their way to the UI thread
 }));
 
 vi.mock("react-native", async () => {
@@ -71,7 +72,8 @@ vi.mock("react-native-reanimated", async () => {
   };
 });
 vi.mock("react-native-worklets", () => ({
-  scheduleOnRN: (fn: (n: number) => void, n: number) => void (state.late ? state.late.push(() => fn(n)) : fn(n)),
+  scheduleOnRN: (fn: (...args: number[]) => void, ...args: number[]) => void (state.late ? state.late.push(() => fn(...args)) : fn(...args)),
+  scheduleOnUI: (fn: (...args: number[]) => void, ...args: number[]) => void (state.lateUI ? state.lateUI.push(() => fn(...args)) : fn(...args)),
 }));
 
 import { MonthPager } from "@/components/month-pager";
@@ -119,7 +121,7 @@ function drag(dx: number, speed = 0, lead = 0) {
 
 beforeEach(async () => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
-  Object.assign(state, { shared: [], slides: [], handlers: {}, late: null });
+  Object.assign(state, { shared: [], slides: [], handlers: {}, late: null, lateUI: null });
   onShiftMonth.mockClear();
   const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
   root = createRoot({ nodeType: 1, nodeName: "DIV", tagName: "DIV", ownerDocument: { nodeType: 9, ...listeners }, ...listeners });
@@ -162,8 +164,8 @@ describe("MonthPager", () => {
   });
 
   it("leaves a vertical move to the scrolling page and a slipping tap to the day", () => {
-    expect(state.handlers.failOffsetY).toEqual([-12, 12]);
-    expect(state.handlers.activeOffsetX).toEqual([-16, 16]);
+    expect(state.handlers.failOffsetY).toEqual([-10, 10]);
+    expect(state.handlers.activeOffsetX).toEqual([-20, 20]);
   });
 
   it("springs back after a short drag", async () => {
@@ -210,16 +212,33 @@ describe("MonthPager", () => {
     expect(offset()).toBe(0);
   });
 
-  it("catches up with a swipe that was on its way while the arrow changed the month", async () => {
+  // The strip ends on the drawn month in whatever order the two threads hear from each other.
+  it.each([
+    ["one swipe", [-150], [], 0],
+    ["two swipes", [-150, -150], [], -300],
+    ["a swipe there and back", [-150, 150], [], 300],
+    ["a swipe before and one after", [-150], [-150], -300],
+  ])("ends on the drawn month after the previous arrow and %s that arrive late", async (_name, before, after, end) => {
     state.late = [];
-    drag(-150)();
+    state.lateUI = [];
+    before.forEach((dx) => drag(dx)());
     await arrow(-1);
-    expect(offset()).toBe(300);
-    await act(async () => state.late!.forEach((deliver) => deliver()));
-    expect(offset()).toBe(0);
-    state.late = null;
+    state.lateUI.splice(0).forEach((redraw) => redraw());
+    after.forEach((dx) => drag(dx)());
+    for (const deliver of state.late.splice(0)) await act(async () => deliver());
+    state.lateUI.splice(0).forEach((redraw) => redraw());
+    expect(offset()).toBe(end);
+    state.late = state.lateUI = null;
     await swipe(-150);
-    expect(offset()).toBe(-300);
+    expect(offset()).toBe(end - 300);
+  });
+
+  it("follows two quick arrows there and back", async () => {
+    state.lateUI = [];
+    await arrow(1);
+    await arrow(-1);
+    state.lateUI.forEach((redraw) => redraw());
+    expect(offset()).toBe(0);
   });
 
   it("goes back with the arrow to a month it was swiped away from", async () => {
@@ -248,6 +267,14 @@ describe("MonthPager", () => {
     expect(state.slides).toHaveLength(1);
     await arrow(6);
     expect(state.slides).toHaveLength(1);
+    expect(offset()).toBe(-7 * 300);
+  });
+
+  it("swipes on from the month it jumped to", async () => {
+    await arrow(6);
+    const release = drag(-150);
+    expect(offset()).toBe(-6 * 300 - 150);
+    await act(async () => release());
     expect(offset()).toBe(-7 * 300);
   });
 });
