@@ -1,6 +1,7 @@
 "use client";
 
 import { signIn, useSession } from "next-auth/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { CreditCard, Users, Calendar, TrendingDown } from "lucide-react";
@@ -82,6 +83,10 @@ export default function LandingPage() {
           </div>
         ))}
       </section>
+
+      <footer className="pb-8 text-center text-sm text-gray-500">
+        <Link href="/privacy" className="hover:underline">{t.privacyPolicy}</Link>
+      </footer>
     </div>
   );
 }

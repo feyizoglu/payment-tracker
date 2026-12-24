@@ -6,8 +6,13 @@ function inGames(path: string): boolean {
   return path === "/games" || path.startsWith("/games/");
 }
 
+/** Pages with no personal data, readable without signing in. */
+function isPublic(path: string): boolean {
+  return path === "/" || path === "/privacy";
+}
+
 export function lockScreenFor(path: string, state: AppLockState, economyUnlocked: boolean): LockScreen {
-  if (!hasPin(state) || path === "/") return "none";
+  if (!hasPin(state) || isPublic(path)) return "none";
   if (state.gameMode) return inGames(path) ? "none" : "game";
   const inEconomy = path === "/economy" || path.startsWith("/economy/");
   if (inEconomy && state.economyLock && !economyUnlocked) return "economy";
@@ -16,5 +21,5 @@ export function lockScreenFor(path: string, state: AppLockState, economyUnlocked
 
 /** Pages that never lock, so they may render before the stored lock has been read. */
 export function rendersBeforeLockRead(path: string): boolean {
-  return path === "/" || inGames(path);
+  return isPublic(path) || inGames(path);
 }
