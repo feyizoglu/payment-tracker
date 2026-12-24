@@ -17,13 +17,21 @@ const entry = (over: Partial<RecurringEntry>): RecurringEntry => ({
   id: "e1", recurring_id: "r1", period: "2027-01-01", amount: null, is_paid: false, paid_at: null, due_date: null, created_at: "", ...over,
 });
 
+const query = vi.fn();
 // Every person has one phone and one browser, named after them.
 function makeDb(rows: RecurringPayment[], failFrom = Infinity) {
   return {
     from: (table: string) => {
+      query("from", table);
       const chain = {
-        select: () => chain,
-        order: () => chain,
+        select: (columns: string) => {
+          query("select", columns);
+          return chain;
+        },
+        order: (column: string) => {
+          query("order", column);
+          return chain;
+        },
         range: async (from: number, to: number) =>
           from >= failFrom ? { data: null, error: { message: "down" } } : { data: rows.slice(from, to + 1), error: null },
         in: async (_column: string, ids: string[]) => ({
@@ -83,6 +91,15 @@ describe("sendAmountReminders", () => {
   ])("stays quiet when %s", async (_why, row) => {
     expect((await remind([row])).users).toBe(0);
     expect(sendExpoPush).not.toHaveBeenCalled();
+  });
+
+  it("reads the recurring payments with their entries, in a fixed order", async () => {
+    await remind([]);
+    expect(query.mock.calls).toEqual([
+      ["from", "recurring_payments"],
+      ["select", "*, entries:recurring_entries(*)"],
+      ["order", "id"],
+    ]);
   });
 
   it("still asks when only another month has an amount", async () => {
