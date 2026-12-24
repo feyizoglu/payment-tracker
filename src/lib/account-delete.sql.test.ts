@@ -192,3 +192,52 @@ describe("account_delete, events", () => {
     expect(await rows("select created_by from event_expenses")).toEqual([{ created_by: null }]);
   });
 });
+
+describe("event_participant_delete", () => {
+  const [PA, PB, PC] = [31, 32, 33].map(id);
+  const leave = async (participant: string) =>
+    (await rows<{ done: boolean }>("select event_participant_delete($1) as done", [participant]))[0].done;
+
+  it("removes a participant, and is fine with one who is already gone", async () => {
+    await event(ANN, [{ id: PA, user: ANN }, { id: PB, user: BOB }]);
+    expect(await leave(PB)).toBe(true);
+    expect(await leave(PB)).toBe(true);
+    expect(await rows("select id from event_participants")).toEqual([{ id: PA }]);
+  });
+
+  it("removes a guest", async () => {
+    await event(ANN, [{ id: PA, user: ANN }, { id: PB, guest: "Guest" }]);
+    expect(await leave(PB)).toBe(true);
+    expect(await count("event_participants")).toBe(1);
+  });
+
+  it("keeps the person a deleted account's event passed to", async () => {
+    await event(ANN, [{ id: PA, user: ANN }, { id: PB, user: BOB }, { id: PC, user: CAN }]);
+    await remove(ANN);
+    expect(await leave(PB)).toBe(false);
+    expect(await count("event_participants", `id = '${PB}'`)).toBe(1);
+    expect(await leave(PC)).toBe(true);
+  });
+
+  // One connection cannot show the race itself, so this only guards the lock that prevents it.
+  it("locks the event before it looks at the creator", async () => {
+    const [{ source }] = await rows<{ source: string }>(
+      "select pg_get_functiondef('event_participant_delete(uuid)'::regprocedure) as source"
+    );
+    expect(source).toMatch(/from events[^;]*for update;[\s\S]*created_by/);
+  });
+
+  it("still refuses a participant an expense refers to", async () => {
+    await event(ANN, [{ id: PA, user: ANN }, { id: PB, user: BOB }]);
+    await expense(ANN, PA, [PA, PB], 1000);
+    await expect(leave(PB)).rejects.toMatchObject({ code: "23503" });
+    expect(await count("event_participants")).toBe(2);
+  });
+
+  it("is closed to the public keys", async () => {
+    const [grant] = await rows(
+      "select has_function_privilege('anon', 'event_participant_delete(uuid)', 'execute') as anon, has_function_privilege('authenticated', 'event_participant_delete(uuid)', 'execute') as authenticated"
+    );
+    expect(grant).toEqual({ anon: false, authenticated: false });
+  });
+});

@@ -87,8 +87,10 @@ export default function Participants({
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         const known = eventErrorText(data?.error, t);
-        if (res.status === 409) setError(known ?? t.cannotRemoveParticipant);
-        else setError(known ?? (typeof data?.error === "string" ? data.error : t.updateFailed));
+        if (res.status === 409) {
+          setError(known ?? t.cannotRemoveParticipant);
+          onChanged();
+        } else setError(known ?? (typeof data?.error === "string" ? data.error : t.updateFailed));
         return;
       }
       // Leaving drops this user's access, so the event can no longer be shown.
