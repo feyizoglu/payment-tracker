@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
 
-type Handler = (e: { translationX: number; velocityX: number }) => void;
+type Handler = (e: { translationX: number; velocityX: number; absoluteX: number }, success?: boolean) => void;
 type Style = Record<string, unknown>;
 interface Shared {
   get: () => number;
@@ -21,7 +21,7 @@ vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
     View: (props: Record<string, unknown>) => {
-      state.views.push(props);
+      if (props.pointerEvents) state.views.push(props);
       return h(Fragment, null, props.children as never);
     },
   };
@@ -35,7 +35,7 @@ vi.mock("react-native-gesture-handler", async () => {
       return pan;
     },
   });
-  return { Gesture: { Pan: () => pan }, GestureDetector: pass, GestureHandlerRootView: pass };
+  return { Gesture: { Pan: () => pan }, GestureDetector: pass };
 });
 vi.mock("react-native-reanimated", async () => {
   const { Fragment, createElement: h, useState } = await import("react");
@@ -86,19 +86,21 @@ async function render(year: number, month: number) {
   state.styles = [];
   drawn.mockClear();
   await act(async () =>
-    root.render(createElement(MonthPager, { year, month, heightOf: (_y, m) => (m === 0 ? 300 : 250), renderMonth: drawn, onShiftMonth }))
+    root.render(createElement(MonthPager, { year, month, header: null, heightOf: (_y, m) => (m === 0 ? 300 : 250), renderMonth: drawn, onShiftMonth }))
   );
 }
 
 const frame = () => state.styles[0]();
 const offset = () => (state.styles[1]().transform as { translateX: number }[])[0].translateX;
-function drag(dx: number, speed = 0) {
-  const e = { translationX: dx, velocityX: speed };
-  state.handlers.onStart({ translationX: 0, velocityX: 0 });
+function drag(dx: number, speed = 0, lead = 0) {
+  // `translationX` starts again at 0 when the gesture is taken over, `lead` px after the touch.
+  const e = { translationX: dx, velocityX: speed, absoluteX: 200 + lead + dx };
+  state.handlers.onBegin({ translationX: 0, velocityX: 0, absoluteX: 200 });
+  state.handlers.onStart({ translationX: 0, velocityX: 0, absoluteX: 200 + lead });
   state.handlers.onUpdate(e);
-  return () => {
-    state.handlers.onEnd(e);
-    state.handlers.onFinalize(e);
+  return (success = true) => {
+    state.handlers.onEnd(e, success);
+    state.handlers.onFinalize(e, success);
   };
 }
 
@@ -159,10 +161,45 @@ describe("MonthPager", () => {
   });
 
   it("springs back when the system takes the gesture away", () => {
-    drag(-150);
-    state.handlers.onFinalize({ translationX: -150, velocityX: 0 });
+    drag(-150)(false);
     expect(onShiftMonth).not.toHaveBeenCalled();
     expect(offset()).toBe(0);
+  });
+
+  it("counts the way before the gesture was taken over in a quick flick", () => {
+    drag(-8, -700, -45)();
+    expect(onShiftMonth.mock.calls).toEqual([[1]]);
+  });
+
+  it("does not turn back when a second swipe ends before the first month is drawn", async () => {
+    drag(-150)();
+    drag(-150)();
+    await render(2027, 0);
+    await render(2027, 1);
+    expect(state.slides.map((to) => to - state.slides[0])).toEqual([0, 1]);
+    expect(offset()).toBe(-600);
+  });
+
+  it("goes back with the arrow to a month it was swiped away from", async () => {
+    drag(-150)();
+    await render(2027, 0);
+    await render(2026, 11);
+    expect(offset()).toBe(0);
+  });
+
+  it("never slides over a month that is not drawn any more", async () => {
+    await render(2027, 0);
+    const position = state.shared[1];
+    position.set(position.get() - 0.6);
+    const seen: number[] = [];
+    const { set } = position;
+    position.set = (next) => {
+      set(next);
+      if (typeof next === "number") seen.push(offset());
+    };
+    await render(2027, 1);
+    expect(seen).toEqual([-300]);
+    expect(offset()).toBe(-600);
   });
 
   it("slides when an arrow changes the month and jumps to a far one", async () => {

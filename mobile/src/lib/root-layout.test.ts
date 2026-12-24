@@ -50,6 +50,10 @@ vi.mock("react-native", async () => {
     useColorScheme: () => "light",
   };
 });
+vi.mock("react-native-gesture-handler", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  return { GestureHandlerRootView: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
+});
 vi.mock("@ptracker/shared/i18n", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { LanguageProvider: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };

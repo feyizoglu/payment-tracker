@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -16,12 +16,14 @@ const EDGE = 2; // keeps a neighbour out of sight when the width is not a whole 
 export function MonthPager({
   year,
   month,
+  header,
   heightOf,
   renderMonth,
   onShiftMonth,
 }: {
   year: number;
   month: number; // 0-indexed
+  header: ReactNode; // stays in place above the months, and can be swiped too
   heightOf: (year: number, month: number) => number;
   renderMonth: (year: number, month: number) => ReactNode;
   onShiftMonth: (delta: number) => void;
@@ -31,20 +33,36 @@ export function MonthPager({
   const width = useSharedValue(0);
   const position = useSharedValue(current); // the month in view, in between two while sliding
   const goal = useSharedValue(current); // the month a slide ends on
+  const touchedAt = useSharedValue(0); // where on the screen the finger came down
   const grabbedAt = useSharedValue(0); // how far the strip was from its goal when the finger took it
+
+  // The months swiped to that are not drawn yet; the strip is on its way to them already.
+  const swipedTo = useRef<number[]>([]);
+  const target = useRef(current);
+  function shift(delta: number) {
+    target.current += delta;
+    swipedTo.current.push(target.current);
+    onShiftMonth(delta);
+  }
 
   // The arrows, a grey day and a reminder change the month from outside.
   useEffect(() => {
-    if (goal.get() === current) return;
-    const near = Math.abs(goal.get() - current) === 1;
+    const drawn = swipedTo.current.indexOf(current);
+    swipedTo.current = drawn < 0 ? [] : swipedTo.current.slice(drawn + 1);
+    if (drawn >= 0 || target.current === current) return;
+    const near = Math.abs(target.current - current) === 1;
+    target.current = current;
     goal.set(current);
-    position.set(near ? withTiming(current, SLIDE) : current);
+    // Only the neighbours are drawn, so a slide cannot start from further away.
+    position.set(near ? Math.max(current - 1, Math.min(current + 1, position.get())) : current);
+    if (near) position.set(withTiming(current, SLIDE));
   }, [current, goal, position]);
 
   const pan = Gesture.Pan()
     // Only a sideways move, or taps on a day and scrolling the page would be lost.
     .activeOffsetX([-12, 12])
     .failOffsetY([-12, 12])
+    .onBegin((e) => touchedAt.set(e.absoluteX))
     .onStart((e) => {
       if (width.get() > 0) grabbedAt.set(position.get() - goal.get() + e.translationX / width.get());
     })
@@ -53,11 +71,12 @@ export function MonthPager({
       const dragged = grabbedAt.get() - e.translationX / width.get();
       position.set(goal.get() + Math.max(-1, Math.min(1, dragged)));
     })
-    .onEnd((e) => {
-      const delta = swipeMonths(e.translationX, e.velocityX, width.get());
+    .onEnd((e, success) => {
+      if (!success) return;
+      const delta = swipeMonths(e.absoluteX - touchedAt.get(), e.velocityX, width.get());
       if (delta === 0) return;
       goal.set(goal.get() + delta);
-      scheduleOnRN(onShiftMonth, delta);
+      scheduleOnRN(shift, delta);
     })
     // Also after a gesture the system took away.
     .onFinalize(() => {
@@ -73,8 +92,9 @@ export function MonthPager({
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: (origin - position.get()) * width.get() }] }));
 
   return (
-    <GestureHandlerRootView style={{ overflow: "hidden" }}>
-      <GestureDetector gesture={pan}>
+    <GestureDetector gesture={pan}>
+      <View style={{ overflow: "hidden" }}>
+        {header}
         <Animated.View style={frame} onLayout={(e) => width.set(e.nativeEvent.layout.width)}>
           <Animated.View style={[{ flex: 1 }, strip]}>
             {shown.map((index) => {
@@ -93,7 +113,7 @@ export function MonthPager({
             })}
           </Animated.View>
         </Animated.View>
-      </GestureDetector>
-    </GestureHandlerRootView>
+      </View>
+    </GestureDetector>
   );
 }
