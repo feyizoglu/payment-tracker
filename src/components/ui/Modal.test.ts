@@ -14,6 +14,8 @@ vi.mock("react", async (importOriginal) => {
 
 vi.mock("@/lib/i18n", () => ({ useLang: () => ({ t: { close: "CLOSE" } }) }));
 
+vi.mock("@/lib/focus-trap", () => ({ useFocusTrap: () => ({}) }));
+
 import Modal from "./Modal";
 
 type Listener = (e: { key: string; defaultPrevented?: boolean; isComposing?: boolean }) => void;

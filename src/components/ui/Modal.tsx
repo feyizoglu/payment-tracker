@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/lib/focus-trap";
 import { useLang } from "@/lib/i18n";
 
 // `locked` keeps it open while a request is running, so its answer is not lost.
@@ -21,6 +22,7 @@ export default function Modal({
   children: ReactNode;
 }) {
   const { t } = useLang();
+  const { ref, before, after } = useFocusTrap();
   const close = () => {
     if (!locked) onClose();
   };
@@ -36,11 +38,14 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div aria-hidden="true" className="absolute inset-0 bg-gray-950/45" onClick={close} />
+      <span tabIndex={0} aria-hidden="true" onFocus={before} />
       <div
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-[20px] bg-surface p-5 sm:rounded-2xl sm:p-6 ${
+        className={`relative flex outline-none max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-[20px] bg-surface p-5 sm:rounded-2xl sm:p-6 ${
           wide ? "sm:max-w-xl" : "sm:max-w-[440px]"
         }`}
       >
@@ -60,6 +65,7 @@ export default function Modal({
         </div>
         {children}
       </div>
+      <span tabIndex={0} aria-hidden="true" onFocus={after} />
     </div>
   );
 }
