@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { readBank } from "@/lib/banks";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,9 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
+  const bank = readBank(body.bank);
+  if (bank === false) return NextResponse.json({ error: "Unknown bank" }, { status: 400 });
+
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
@@ -77,6 +81,7 @@ export async function POST(req: NextRequest) {
       team_id: body.team_id || null,
       name: body.name,
       currency: body.currency || "TRY",
+      ...(bank && { bank }),
       day_of_month,
       start_month,
       end_month,

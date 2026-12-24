@@ -47,13 +47,14 @@ describe("PaymentForm", () => {
     await render();
     await type({ inputMode: undefined, type: "text" }, "Rug");
     await type(AMOUNT, "9.000,00");
+    await type({ name: "bank" }, "garanti");
     await click("9");
     expect(shows("9 installments, ₺1,000.00 a month")).toBe(true);
     expect(shows("Last: August 2027")).toBe(true);
     await submit();
     expect(sent(fetch)).toMatchObject({
       url: "/api/payments",
-      body: { name: "Rug", amount: 9000, currency: "TRY", start_date: "2026-12-22", total_installments: 9, team_id: null },
+      body: { name: "Rug", amount: 9000, currency: "TRY", start_date: "2026-12-22", total_installments: 9, bank: "garanti", team_id: null },
     });
     expect(calls.onCreated).toHaveBeenCalledTimes(1);
   });

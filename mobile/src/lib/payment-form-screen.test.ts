@@ -76,7 +76,12 @@ vi.mock("@/components/ui/month-field", () => ({
     return null;
   },
 }));
-vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
+vi.mock("@/components/ui/select-field", () => ({
+  SelectField: (props: { label?: string; value: string; onChange: (v: string) => void }) => {
+    state.fields[props.label ?? "currency"] = { value: props.value, onChangeText: props.onChange };
+    return null;
+  },
+}));
 vi.mock("@/components/ui/date-field", () => ({ DateField: () => null }));
 vi.mock("@/components/ui/pills", () => ({ Pills: (props: (typeof state.pills)[number]) => {
     state.pills.push(props);
@@ -166,6 +171,17 @@ describe("PaymentForm plan summary", () => {
     await render();
     await change(() => state.toggle!.onChange("recurring"));
     expect(plan()).toEqual(["Day 10 of every month", "No end"]);
+  });
+});
+
+describe("PaymentForm bank", () => {
+  it("saves the chosen bank", async () => {
+    await render();
+    await change(() => state.fields["Payment Name"].onChangeText("Card"));
+    await change(() => state.fields.amount.onChangeText("750"));
+    await change(() => state.fields["Bank (optional)"].onChangeText("garanti"));
+    await change(() => state.form!.onSubmit());
+    expect(state.post.mock.lastCall![1]).toMatchObject({ bank: "garanti" });
   });
 });
 

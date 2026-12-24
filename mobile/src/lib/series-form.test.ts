@@ -49,6 +49,8 @@ describe("initial state", () => {
       name: "Laptop",
       amount: "1200",
       currency: "USD",
+      bank: "",
+      shownBank: "",
       totalInstallments: "12",
     });
   });
@@ -112,7 +114,7 @@ describe("validateRecurringSeries", () => {
 
 describe("request bodies", () => {
   it("sends numbers, not the raw strings", () => {
-    expect(installmentSeriesToBody({ name: " Laptop ", amount: "999.5", currency: "EUR", totalInstallments: "6" })).toEqual({
+    expect(installmentSeriesToBody({ ...installmentSeriesState(payment), name: " Laptop ", amount: "999.5", currency: "EUR", totalInstallments: "6" })).toEqual({
       name: "Laptop",
       amount: 999.5,
       currency: "EUR",
@@ -127,10 +129,20 @@ describe("request bodies", () => {
   });
 
   it("clears the end month with null so the server unsets it", () => {
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "", shownDay: 5 }, recurring).end_month).toBeNull();
-    expect(recurringSeriesToBody({ name: "Rent", dayOfMonth: "5", currency: "TRY", endMonth: "2027-03", shownDay: 5 }, recurring).end_month).toBe(
+    expect(recurringSeriesToBody({ ...recurringSeriesState(recurring), endMonth: "" }, recurring).end_month).toBeNull();
+    expect(recurringSeriesToBody({ ...recurringSeriesState(recurring), endMonth: "2027-03" }, recurring).end_month).toBe(
       "2027-03"
     );
+  });
+
+  it("sends the bank only when it was changed, and null when it was taken away", () => {
+    const loan = installmentSeriesState({ ...payment, bank: "teb" });
+    const rent = recurringSeriesState({ ...recurring, bank: "teb" });
+    expect(installmentSeriesToBody(loan)).not.toHaveProperty("bank");
+    expect(recurringSeriesToBody(rent, recurring)).not.toHaveProperty("bank");
+    expect(installmentSeriesToBody({ ...loan, bank: "qnb" }).bank).toBe("qnb");
+    expect(installmentSeriesToBody({ ...loan, bank: "" }).bank).toBeNull();
+    expect(recurringSeriesToBody({ ...rent, bank: "" }, recurring).bank).toBeNull();
   });
 
   it("keeps the earlier day changes unless the day itself is edited", () => {

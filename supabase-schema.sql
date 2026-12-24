@@ -496,6 +496,10 @@ $$;
 
 revoke all on function assets_check(uuid, jsonb) from public, anon, authenticated;
 
+-- The bank a payment is made at, as an id of shared/banks.ts. The app offers to open that bank.
+alter table payments add column if not exists bank text;
+alter table recurring_payments add column if not exists bank text;
+
 -- An older database may still have policies, under names this file no longer knows, that let the
 -- anon key in. Keep this block last: it removes every policy.
 do $$

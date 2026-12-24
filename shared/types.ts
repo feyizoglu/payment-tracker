@@ -32,6 +32,7 @@ export interface Payment {
   name: string;
   amount: number;
   currency: string;
+  bank?: string | null; // a shared/banks.ts id
   start_date: string;
   day_of_month: number;
   total_installments: number;
@@ -80,6 +81,7 @@ export interface RecurringPayment {
   user_id: string;
   name: string;
   currency: string;
+  bank?: string | null; // a shared/banks.ts id
   day_of_month: number;
   start_month: string;       // 'yyyy-MM-01'
   end_month: string | null;  // 'yyyy-MM-01' | null
@@ -105,6 +107,7 @@ export interface Occurrence {
   kind: "installment" | "recurring";
   sourceId: string;
   name: string;
+  bank?: string | null;
   currency: string;
   user_id: string;
   team_id: string | null;

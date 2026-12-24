@@ -1,3 +1,4 @@
+import { bankOptions } from "@ptracker/shared/banks";
 import { useLang } from "@ptracker/shared/i18n";
 import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments";
 import type { RecurringPayment } from "@ptracker/shared/types";
@@ -142,6 +143,8 @@ export default function EditRecurringScreen() {
             onChange={(next) => set("endMonth", next)}
             clearLabel={t.noEndDate}
           />
+
+          <SelectField label={t.bankOptional} value={form.bank} options={bankOptions(t.noBank)} onChange={(next) => set("bank", next)} />
         </>
       ) : null}
     </FormScreen>

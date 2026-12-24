@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import BankSelect from "@/components/ui/BankSelect";
 import CurrencySelect from "@/components/ui/CurrencySelect";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
@@ -111,6 +112,7 @@ export function EditPaymentDialog({ payment, ...actions }: Props & { payment: Pa
             {t.monthlyPayment}: <span className="font-semibold tabular-nums text-gray-900">{formatMoney(each, form.currency, t.numberLocale)}</span>
           </p>
         ) : null}
+        <BankSelect value={form.bank} onChange={(bank) => set({ bank })} />
         <Buttons busy={busy} onClose={actions.onClose} />
       </form>
     </Modal>
@@ -149,6 +151,7 @@ export function EditRecurringDialog({ recurring, period, ...actions }: Props & {
           {t.endMonthOptional}
           <input type="month" value={form.endMonth} onChange={(e) => set({ endMonth: e.target.value })} className={input} />
         </label>
+        <BankSelect value={form.bank} onChange={(bank) => set({ bank })} />
         <Buttons busy={busy} onClose={actions.onClose} />
       </form>
     </Modal>

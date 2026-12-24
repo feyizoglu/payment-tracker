@@ -11,6 +11,8 @@ export interface InstallmentSeriesState {
   name: string;
   amount: string;
   currency: string;
+  bank: string; // '' = none
+  shownBank: string; // the bank the form opened on
   totalInstallments: string;
 }
 
@@ -18,6 +20,8 @@ export interface RecurringSeriesState {
   name: string;
   dayOfMonth: string;
   currency: string;
+  bank: string; // '' = none
+  shownBank: string; // the bank the form opened on
   endMonth: string; // 'yyyy-MM' | ''
   shownDay: number; // the day the form opened on
 }
@@ -35,6 +39,8 @@ export function installmentSeriesState(payment: Payment): InstallmentSeriesState
     name: payment.name,
     amount: amountInput(payment.amount),
     currency: payment.currency ?? "TRY",
+    bank: payment.bank ?? "",
+    shownBank: payment.bank ?? "",
     totalInstallments: String(payment.total_installments),
   };
 }
@@ -52,6 +58,8 @@ export function recurringSeriesState(recurring: RecurringPayment, period = ""): 
     dayOfMonth: String(shownDay),
     shownDay,
     currency: recurring.currency ?? "TRY",
+    bank: recurring.bank ?? "",
+    shownBank: recurring.bank ?? "",
     // end_month is stored as a full 'yyyy-MM-01' date; the picker speaks 'yyyy-MM'.
     endMonth: recurring.end_month ? recurring.end_month.slice(0, 7) : "",
   };
@@ -88,11 +96,15 @@ export function validateRecurringSeries(
   return null;
 }
 
+// Only a changed bank is sent; null clears it.
+const bankPatch = ({ bank, shownBank }: { bank: string; shownBank: string }) => (bank === shownBank ? {} : { bank: bank || null });
+
 export function installmentSeriesToBody(state: InstallmentSeriesState): Record<string, unknown> {
   return {
     name: state.name.trim(),
     amount: parseAmount(state.amount),
     currency: state.currency,
+    ...bankPatch(state),
     total_installments: parseInt(state.totalInstallments, 10),
   };
 }
@@ -107,6 +119,7 @@ export function recurringSeriesToBody(state: RecurringSeriesState, recurring: Re
     day_of_month: dayEdited ? day : recurring.day_of_month,
     ...(dayEdited ? { day_changes: [] } : {}),
     currency: state.currency,
+    ...bankPatch(state),
     // null (not undefined) so clearing the end month actually clears it server-side.
     end_month: state.endMonth || null,
   };

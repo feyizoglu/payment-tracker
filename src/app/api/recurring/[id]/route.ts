@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readBank } from "@/lib/banks";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -49,6 +50,9 @@ export async function PATCH(
   const patch: Record<string, unknown> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.currency !== undefined) patch.currency = body.currency;
+  const bank = readBank(body.bank);
+  if (bank === false) return NextResponse.json({ error: "Unknown bank" }, { status: 400 });
+  if (bank !== undefined) patch.bank = bank;
   if (body.day_of_month !== undefined) patch.day_of_month = body.day_of_month;
   // Only an empty list: it drops the earlier changes. New ones are made by day-forward.
   if (Array.isArray(body.day_changes) && body.day_changes.length === 0) patch.day_changes = null;

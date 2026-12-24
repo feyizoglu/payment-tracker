@@ -91,6 +91,13 @@ describe("recurringOccurrenceForMonth", () => {
   });
 });
 
+describe("the bank of an occurrence", () => {
+  it("is the one of its series", () => {
+    const occurrences = getOccurrencesForMonth([makePayment({ bank: "teb" })], [makeRecurring({ bank: "garanti" }), makeRecurring({ id: "r2" })], 2026, 6);
+    expect(occurrences.map((o) => [o.sourceId, o.bank])).toEqual([["p1", "teb"], ["r1", "garanti"], ["r2", undefined]]);
+  });
+});
+
 describe("getOccurrencesForMonth", () => {
   it("merges installment and recurring occurrences sorted by day", () => {
     const payment = makePayment({ start_date: "2026-07-20", day_of_month: 20 });

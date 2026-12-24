@@ -158,6 +158,14 @@ describe("paymentFormToRequest", () => {
     });
   });
 
+  it("sends the bank only when one was chosen", () => {
+    for (const entryKind of ["installment", "recurring"] as const) {
+      const form = emptyPaymentForm({ entryKind, name: "Card", startDate: "2026-12-10" });
+      expect(paymentFormToRequest(form).body.bank).toBeUndefined();
+      expect(paymentFormToRequest({ ...form, bank: "garanti" }).body.bank).toBe("garanti");
+    }
+  });
+
   it("omits end_month when it was left blank", () => {
     const { body } = paymentFormToRequest(
       emptyPaymentForm({ entryKind: "recurring", name: "Rent", startDate: "2026-08-05" })
