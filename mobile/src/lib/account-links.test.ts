@@ -10,6 +10,8 @@ const ui = vi.hoisted(() => ({
   texts: [] as string[],
   openPrivacy: () => undefined as unknown,
   type: (_: string) => undefined as void,
+  os: "android",
+  dismissed: () => undefined as void,
   sheet: { visible: false, locked: false },
   del: vi.fn(),
   signOut: vi.fn(),
@@ -19,6 +21,7 @@ const ui = vi.hoisted(() => ({
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
+    Platform: { get OS() { return ui.os; } },
     Pressable: ({ onPress }: { onPress: () => unknown }) => {
       ui.openPrivacy = onPress;
       return null;
@@ -40,7 +43,8 @@ vi.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.test" }));
 vi.mock("@/components/ui/bottom-sheet", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
-    BottomSheet: ({ children, visible, locked }: { children?: unknown; visible: boolean; locked: boolean }) => {
+    BottomSheet: ({ children, visible, locked, onDismissed }: { children?: unknown; visible: boolean; locked: boolean; onDismissed: () => void }) => {
+      ui.dismissed = onDismissed;
       ui.sheet = { visible, locked };
       return visible ? h(Fragment, null, children as never) : null;
     },
@@ -80,6 +84,7 @@ async function open(word: string) {
 beforeEach(async () => {
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   ui.lang = "en";
+  ui.os = "android";
   ui.buttons = [];
   ui.texts = [];
   ui.del.mockReset().mockResolvedValue(undefined);
@@ -117,6 +122,44 @@ describe("AccountLinks", () => {
     expect(ui.del.mock.calls).toEqual([["/api/users/me", { lang: "tr" }]]);
     expect(ui.sheet.visible).toBe(false);
     expect(ui.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("on an iPhone signs out only once the sheet has left the screen", async () => {
+    ui.os = "ios";
+    await render();
+    await open("DELETE");
+    await run(() => confirm().onPress());
+    expect(ui.sheet.visible).toBe(false);
+    expect(ui.signOut).not.toHaveBeenCalled();
+    await run(() => ui.dismissed());
+    expect(ui.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not sign out when the sheet is only closed", async () => {
+    ui.os = "ios";
+    await render();
+    await open("DELETE");
+    await run(() => last("Cancel").onPress());
+    await run(() => ui.dismissed());
+    expect(ui.sheet.visible).toBe(false);
+    expect(ui.del).not.toHaveBeenCalled();
+    expect(ui.signOut).not.toHaveBeenCalled();
+  });
+
+  it("asks for the word again each time it is opened", async () => {
+    await render();
+    await open("DELETE");
+    await run(() => last("Cancel").onPress());
+    await run(() => confirm().onPress());
+    expect(confirm().disabled).toBe(true);
+  });
+
+  it("says the account is gone when only the sign-out fails", async () => {
+    ui.signOut.mockRejectedValue(new Error("keychain"));
+    await render();
+    await open("DELETE");
+    await run(() => confirm().onPress());
+    expect(ui.texts).toContain("Your account is deleted, but signing out failed. Press Sign out.");
   });
 
   it("locks the sheet and the button while it runs", async () => {

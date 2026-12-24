@@ -35,23 +35,21 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
       return true;
     },
-    async session({ session }) {
-      if (session.user?.email) {
-        const supabase = getSupabase();
-        const { data, error } = await supabase
-          .from("users")
-          .select("id")
-          .eq("email", normalizeEmail(session.user.email))
-          .single();
-        if (error) {
-          console.error("session user lookup error:", error);
-        }
-        if (data) {
-          (session.user as { id?: string }).id = data.id;
-          console.log("session user id set:", data.id);
-        } else {
-          console.error("session: no user found for email:", session.user.email);
-        }
+    // Runs whenever a session is read. Null ends it: the account was deleted, maybe on another device.
+    async jwt({ token }) {
+      if (!token.email) return token;
+      const { data, error } = await getSupabase()
+        .from("users")
+        .select("id")
+        .eq("email", normalizeEmail(token.email))
+        .maybeSingle();
+      if (error) console.error("session user lookup error:", error);
+      else if (!data) return null;
+      return { ...token, userId: data?.id };
+    },
+    async session({ session, token }) {
+      if (session.user && typeof token.userId === "string") {
+        (session.user as { id?: string }).id = token.userId;
       }
       return session;
     },

@@ -91,6 +91,8 @@ describe("GET /api/users/me", () => {
     const res = await GET(get() as never);
 
     expect(res.status).toBe(404);
+    // The phone signs out on this code, not on any 404.
+    await expect(res.json()).resolves.toMatchObject({ code: "account_gone" });
   });
 
   it("500s with the database message when the lookup fails", async () => {

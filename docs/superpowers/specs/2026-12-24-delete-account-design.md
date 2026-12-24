@@ -34,8 +34,9 @@ person instead of disappearing.
   Letter case and the dotted or dotless Turkish i do not matter. A failure keeps the dialog open
   with an error. A success signs out.
 - Signing in again with the same Google account opens a new, empty account.
-- A phone that still holds a session for a deleted account signs out at its next start (`404` from
-  `GET /api/users/me`).
+- Other devices: a browser's session ends at its next read, and a phone signs out at its next start
+  (`account_gone` from `GET /api/users/me`).
+- Deletions run one at a time (advisory lock), so two people who share a team can delete together.
 - The privacy policy describes the above and keeps the email address as a second way.
 
 ## Approaches

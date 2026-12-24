@@ -22,6 +22,10 @@ describe("deletedUserLabel", () => {
     expect(translationsFor(lang).deleteAccountShared).toContain(`“${deletedUserLabel(lang)}”`);
   });
 
+  it.each([["en", "are deleted if nobody else"], ["tr", "hesabı olan başka kimse yoksa silinir"]] as const)("%s says what happens when nobody is left", (lang, text) => {
+    expect(translationsFor(lang).deleteAccountShared).toContain(text);
+  });
+
   it("imports nothing, so the server route can call it", () => {
     expect(readFileSync("shared/delete-account.ts", "utf8")).not.toMatch(/^import /m);
   });

@@ -314,14 +314,28 @@ describe("signOut push unregister", () => {
 
 describe("a restored session's profile", () => {
   it("signs out when the account no longer exists", async () => {
-    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found"));
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found", "account_gone"));
     await mount();
     expect(ctx.isAuthenticated).toBe(false);
     expect(clearToken).toHaveBeenCalledTimes(1);
   });
 
-  it("stays signed in when the profile fails for another reason", async () => {
-    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(500, "boom"));
+  it("leaves the next person signed in when the previous person's answer comes late", async () => {
+    let fail: (e: unknown) => void = () => undefined;
+    vi.mocked(fetchProfile).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await mount();
+    await signOut();
+    await signIn("jwt-B");
+    fail(new ApiError(404, "User not found", "account_gone"));
+    await flush();
+    expect(ctx.isAuthenticated).toBe(true);
+  });
+
+  it.each([
+    ["a server error", new ApiError(500, "boom")],
+    ["a 404 that is not from the route", new ApiError(404, "HTTP 404")],
+  ])("stays signed in after %s", async (_, error) => {
+    vi.mocked(fetchProfile).mockRejectedValue(error);
     await mount();
     expect(ctx.isAuthenticated).toBe(true);
     expect(clearToken).not.toHaveBeenCalled();

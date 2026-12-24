@@ -7,7 +7,6 @@ import Modal from "@/components/ui/Modal";
 import { button, dialogSize, input, label } from "@/components/ui/styles";
 import { confirmsDelete } from "@/lib/delete-account";
 import { useLang } from "@/lib/i18n";
-import { sendJson } from "@/lib/send-json";
 import { signOutWithPushCleanup } from "@/lib/web-push-client";
 
 export default function DeleteAccountMenuItem() {
@@ -42,16 +41,22 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     if (!ready) return;
     setBusy(true);
     setError(null);
-    if (await sendJson("/api/users/me", "DELETE", { lang }, t.deleteAccountFailed)) {
+    const res = await fetch("/api/users/me", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang }),
+    }).catch(() => null);
+    // 401: no account behind this session any more, for example when the first answer got lost.
+    if (!res?.ok && res?.status !== 401) {
       setError(t.deleteAccountFailed);
       setBusy(false);
       return;
     }
-    setDeleted(true);
+    setDeleted(res.ok);
     try {
       await signOutWithPushCleanup();
     } catch {
-      setError(t.deleteAccountSignOutFailed);
+      setError(res.ok ? t.deleteAccountSignOutFailed : t.deleteAccountFailed);
       setBusy(false);
     }
   }

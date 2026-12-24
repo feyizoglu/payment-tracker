@@ -61,6 +61,42 @@ describe("DeleteAccountMenuItem", () => {
     expect(submitButton().props.disabled).toBe(false);
   });
 
+  it("signs out when there is no session left: the account went before, but its answer was lost", async () => {
+    await openDialog();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ error: "Unauthorized" }) })));
+    await typeWord("DELETE");
+    await submit();
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(shows(FAILED)).toBe(false);
+  });
+
+  it("does not say the account is deleted when it only knows the session is gone", async () => {
+    signOut.mockRejectedValue(new Error("Sign-out failed"));
+    await openDialog();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401 })));
+    await typeWord("DELETE");
+    await submit();
+    expect(shows(FAILED)).toBe(true);
+  });
+
+  it("shows the error when the network is down", async () => {
+    await openDialog();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await typeWord("DELETE");
+    await submit();
+    expect(shows(FAILED)).toBe(true);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("closes with Cancel and sends nothing", async () => {
+    await openDialog();
+    const fetch = stubFetch(() => null);
+    await typeWord("DELETE");
+    await click("Cancel");
+    expect(nodes("form")).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("sends one request however often it is pressed, and cannot be closed meanwhile", async () => {
     await openDialog();
     let finish: (reply: unknown) => void = () => undefined;
@@ -83,7 +119,7 @@ describe("DeleteAccountMenuItem", () => {
     await typeWord("DELETE");
     await submit();
     expect(shows(FAILED)).toBe(false);
-    expect(shows("Your account is deleted, but signing out failed. Use Sign out in the menu.")).toBe(true);
+    expect(shows("Your account is deleted, but signing out failed. Press Sign out.")).toBe(true);
     expect(submitButton().props.disabled).toBe(true);
   });
 });

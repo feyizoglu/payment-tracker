@@ -381,14 +381,15 @@ declare
   v_creator uuid;
   v_heir uuid;
 begin
+  -- One deletion at a time: two people who share a team would each need the other's row.
+  perform pg_advisory_xact_lock(hashtext('account_delete'));
+
   -- Blocks new rows that refer to this account until the end.
   perform 1 from users where id = p_user for update;
   if not found then
     return false;
   end if;
 
-  -- Every team the person is in, not only the owned ones: another owner may be deleting their
-  -- account right now, and the row lock makes the second one see who is left.
   for v_team in
     select t.id from teams t
     where t.created_by = p_user

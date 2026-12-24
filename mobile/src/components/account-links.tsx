@@ -1,8 +1,8 @@
 import { confirmsDelete } from "@ptracker/shared/delete-account";
 import { useLang } from "@ptracker/shared/i18n";
 import { openBrowserAsync } from "expo-web-browser";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { DangerLink } from "@/components/ui/danger-link";
@@ -19,11 +19,17 @@ export function AccountLinks() {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const leaving = useRef(false);
 
   function start() {
     setTyped("");
     setError(null);
     setOpen(true);
+  }
+
+  function close() {
+    setOpen(false);
+    setError(null);
   }
 
   async function remove() {
@@ -36,10 +42,21 @@ export function AccountLinks() {
       setBusy(false);
       return;
     }
-    // Closed first: signing out takes this screen away.
+    // Closed first: signing out takes this screen away, and iOS has to finish closing the sheet.
+    leaving.current = true;
     setOpen(false);
     setBusy(false);
-    await signOut();
+    if (Platform.OS !== "ios") await leave();
+  }
+
+  async function leave() {
+    if (!leaving.current) return;
+    leaving.current = false;
+    try {
+      await signOut();
+    } catch {
+      setError(t.deleteAccountSignOutFailed);
+    }
   }
 
   return (
@@ -52,7 +69,9 @@ export function AccountLinks() {
       </Pressable>
       <DangerLink label={t.deleteAccount} onPress={start} />
 
-      <BottomSheet visible={open} locked={busy} onClose={() => setOpen(false)} closeLabel={t.close}>
+      {error && !open ? <ErrorBanner message={error} /> : null}
+
+      <BottomSheet visible={open} locked={busy} onClose={close} onDismissed={() => void leave()} closeLabel={t.close}>
         <Text accessibilityRole="header" className="text-xl font-semibold text-gray-900">{t.deleteAccount}</Text>
         <Text className="text-sm text-gray-700">{t.deleteAccountWarning}</Text>
         <Text className="text-sm text-gray-700">{t.deleteAccountShared}</Text>
@@ -72,7 +91,7 @@ export function AccountLinks() {
           disabled={!confirmsDelete(typed, t.deleteAccountWord)}
           onPress={remove}
         />
-        <PrimaryButton tone="outline" label={t.cancel} disabled={busy} onPress={() => setOpen(false)} />
+        <PrimaryButton tone="outline" label={t.cancel} disabled={busy} onPress={close} />
       </BottomSheet>
     </View>
   );

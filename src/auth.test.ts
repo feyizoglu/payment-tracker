@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 type Callbacks = {
   signIn(args: { user: { email?: string | null; name?: string | null; image?: string | null } }): Promise<boolean>;
-  session(args: { session: { user?: { email?: string | null } } }): Promise<{ user?: { email?: string | null; id?: string } }>;
+  jwt(args: { token: Record<string, unknown> }): Promise<Record<string, unknown> | null>;
+  session(args: { session: { user?: { email?: string | null } }; token: Record<string, unknown> }): Promise<{ user?: { email?: string | null; id?: string } }>;
 };
 
-const captured = vi.hoisted(() => ({ callbacks: null as unknown, ops: [] as unknown[][] }));
+const captured = vi.hoisted(() => ({ callbacks: null as unknown, ops: [] as unknown[][], lookup: {} as unknown }));
 
 vi.mock("next-auth", () => ({
   default: (config: { callbacks: unknown }) => {
@@ -27,6 +28,7 @@ vi.mock("@supabase/supabase-js", () => ({
         return builder;
       },
       single: () => Promise.resolve({ data: { id: "u1" }, error: null }),
+      maybeSingle: () => Promise.resolve(captured.lookup),
     };
     return { from: () => builder };
   },
@@ -38,6 +40,7 @@ const callbacks = () => captured.callbacks as Callbacks;
 
 beforeEach(() => {
   captured.ops.length = 0;
+  captured.lookup = { data: { id: "u1" }, error: null };
   vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
@@ -50,8 +53,24 @@ describe("NextAuth callbacks", () => {
   });
 
   it("looks the session user up by the lowercased email", async () => {
-    const session = await callbacks().session({ session: { user: { email: "Ann@Example.com" } } });
+    const token = await callbacks().jwt({ token: { email: "Ann@Example.com" } });
     expect(captured.ops).toEqual([["eq", "email", "ann@example.com"]]);
+    const session = await callbacks().session({ session: { user: { email: "Ann@Example.com" } }, token: token! });
     expect(session.user?.id).toBe("u1");
+  });
+
+  it("ends the session when the account is deleted", async () => {
+    captured.lookup = { data: null, error: null };
+    expect(await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } })).toBeNull();
+  });
+
+  it("keeps the session, without an id, when the lookup fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    captured.lookup = { data: null, error: { message: "timeout" } };
+    const token = await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } });
+    expect(token).toMatchObject({ email: "ann@example.com" });
+    const session = await callbacks().session({ session: { user: { email: "ann@example.com" } }, token: token! });
+    expect(session.user?.id).toBeUndefined();
+    log.mockRestore();
   });
 });

@@ -27,7 +27,8 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   // A valid session whose row is gone is a 404, not a 401: the token itself is
   // fine, so answering 401 would send the client into a re-sign-in loop.
-  if (!data) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  // The code tells the phone the account is deleted, unlike a 404 from the host.
+  if (!data) return NextResponse.json({ error: "User not found", code: "account_gone" }, { status: 404 });
 
   return NextResponse.json(data);
 }

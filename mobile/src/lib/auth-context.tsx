@@ -124,8 +124,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Sign-out can land while this is in flight; don't resurrect the profile.
         if (!cancelled) setUser(profile);
       } catch (e) {
-        // 404: the account was deleted, on another device for example, and this token outlived it.
-        if (!cancelled && e instanceof ApiError && e.status === 404) await signOut();
+        // The account was deleted, on another device for example, and this token outlived it.
+        if (!cancelled && e instanceof ApiError && e.code === "account_gone") await signOut();
         // A 401 already ran the client's onUnauthorized (sign-out). Anything
         // else is transient: leave the profile null, exactly as before.
       }
