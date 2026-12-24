@@ -59,8 +59,10 @@ function AssetCheck() {
     setBusy(true);
     try {
       await api.patch("/api/assets", { items: checked.items });
-      // The person may have left while this was running; do not close the screen they moved to.
-      if (navigation.isFocused()) return router.back();
+      if (navigation.isFocused()) return router.canGoBack() ? router.back() : router.replace("/economy");
+      // The person has moved on: leave that screen alone, and show what was saved when they come back.
+      setEdits({});
+      await load();
     } catch (e) {
       const changed = e instanceof ApiError && e.status === 409;
       if (changed) await load();

@@ -26,7 +26,7 @@ of each month at 21:00 Turkish time.
 ## Design
 
 - `assets.checked_at timestamptz`, null for old rows, `now()` for new ones; the single edit sets it too,
-  but not when a team owner edits a member's asset.
+  but not when a team owner adds or edits an asset for a member.
 - `assets_check(p_user, p_items)` updates all rows in one statement and raises `P0404` when one is
   missing or not the person's own. Revoked from the public keys.
 - `PATCH /api/assets` with `{ items: [{ id, amount? }] }`: 204, 400 for a bad body, 409 when the list changed.

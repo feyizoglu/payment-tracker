@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   gateRenders: 0,
   teams: [] as { id: string; name: string }[],
   extraAssets: [] as unknown[],
-  userId: "u1",
+  userId: "u1" as string | null,
   focus: () => undefined as void,
   check: undefined as string | undefined,
 }));
@@ -78,7 +78,7 @@ vi.mock("@/components/tab-screen", async () => {
 vi.mock("@/lib/auth-context", () => {
   const assets = [{ id: "a1", user_id: "u1", team_id: null, bank_name: "Bank", currency: "USD", amount: 5, created_at: "" }];
   const api = { get: async (path: string) => (path === "/api/assets" ? [...assets, ...state.extraAssets] : state.teams) };
-  return { useAuth: () => ({ api, user: { id: state.userId } }) };
+  return { useAuth: () => ({ api, user: state.userId ? { id: state.userId } : null }) };
 });
 vi.mock("@/lib/economy-storage", () => ({
   getCachedRates: async () => null,
@@ -167,6 +167,12 @@ describe("Economy modal routes", () => {
     state.userId = "u2";
     await mount();
     expect(state.pressables.some((p) => p.label.includes("updateAmounts"))).toBe(false);
+  });
+
+  it("keeps the button while the profile is missing after an offline launch", async () => {
+    state.userId = null;
+    await mount();
+    expect(state.pressables.some((p) => p.label.includes("updateAmounts"))).toBe(true);
   });
 
   it("opens the amounts screen once for a tapped reminder", async () => {

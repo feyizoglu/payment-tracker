@@ -176,7 +176,8 @@ function EconomyContent() {
           />
         ) : null}
 
-        {ownAssets(assets, user?.id).length > 0 ? (
+        {/* After an offline launch the profile is missing; the screen itself finds out whose assets are whose. */}
+        {(user ? ownAssets(assets, user.id) : assets).length > 0 ? (
           <Pressable
             accessibilityRole="button"
             className="min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-surface active:opacity-60"

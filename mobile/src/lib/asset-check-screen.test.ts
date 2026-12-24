@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
   banners: [] as unknown[],
   back: vi.fn(),
+  replace: vi.fn(),
+  canGoBack: true,
   get: vi.fn(),
   patch: vi.fn(),
   user: { id: "u1" } as { id: string } | null,
@@ -23,7 +25,7 @@ vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { Text: () => null, View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
-vi.mock("expo-router", () => ({ router: { back: state.back }, useNavigation: () => ({ isFocused: () => state.focused }) }));
+vi.mock("expo-router", () => ({ router: { back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) }));
 vi.mock("@ptracker/shared/i18n", async (load) => {
   const actual = await load<typeof import("@ptracker/shared/i18n")>();
   const t = actual.translationsFor("en");
@@ -87,6 +89,7 @@ beforeEach(() => {
   state.patch.mockResolvedValue(undefined);
   state.user = { id: "u1" };
   state.focused = true;
+  state.canGoBack = true;
   state.gates = 0;
 });
 afterEach(async () => {
@@ -110,10 +113,26 @@ describe("AssetCheckScreen", () => {
 
   it("does not close the screen the person moved to while the save was running", async () => {
     await mount();
+    await type(LIRA, "9");
     state.focused = false;
+    state.get.mockResolvedValue([asset({ amount: 9, checked_at: new Date().toISOString() })]);
     await submit();
     expect(state.patch).toHaveBeenCalledTimes(1);
     expect(state.back).not.toHaveBeenCalled();
+    // Coming back shows the saved list, and the next save sends no old text.
+    expect(form().busy).toBe(false);
+    expect(field(LIRA)).toMatchObject({ value: "9", hint: "Updated today" });
+    state.focused = true;
+    await submit();
+    expect(state.patch).toHaveBeenLastCalledWith("/api/assets", { items: [{ id: "a1" }] });
+  });
+
+  it("goes to the Economy tab when a link opened it with nothing behind it", async () => {
+    await mount();
+    state.canGoBack = false;
+    await submit();
+    expect(state.back).not.toHaveBeenCalled();
+    expect(state.replace).toHaveBeenCalledWith("/economy");
   });
 
   it("shows when an amount was last updated", async () => {

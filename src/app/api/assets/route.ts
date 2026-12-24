@@ -91,6 +91,8 @@ export async function POST(req: NextRequest) {
       bank_name: body.bank_name,
       currency: body.currency,
       amount: body.amount,
+      // The column dates a new asset as looked at now, which is not true of the member it is added for.
+      ...(target.userId === userId ? {} : { checked_at: null }),
     })
     .select("*")
     .single();

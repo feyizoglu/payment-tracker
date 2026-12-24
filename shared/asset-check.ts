@@ -1,6 +1,7 @@
 import { readAmount } from "./asset-form";
 import type { Translations } from "./i18n";
 import { amountInput } from "./money";
+import { daysUntil } from "./month-view";
 import type { Asset } from "./types";
 
 // The "update amounts" screen of the web and mobile apps.
@@ -44,8 +45,7 @@ export function checkedText(
   t: Pick<Translations, "checkedToday" | "checkedYesterday" | "checkedDaysAgo">
 ): string | null {
   if (!checkedAt) return null;
-  const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((midnight(now) - midnight(new Date(checkedAt))) / 86_400_000);
+  const days = daysUntil(now, new Date(checkedAt));
   if (days <= 0) return t.checkedToday;
   return days === 1 ? t.checkedYesterday : t.checkedDaysAgo.replace("{n}", String(days));
 }
