@@ -363,6 +363,87 @@ $$;
 
 revoke all on function vocab_word_answer(uuid, uuid, boolean) from public, anon, authenticated;
 
+-- Whoever recorded an expense or a settlement may delete their account; the record stays.
+alter table event_expenses alter column created_by drop not null;
+alter table event_settlements alter column created_by drop not null;
+
+-- Deletes an account in one transaction. Teams and events other people are still in pass to one of
+-- them, and in those events the person becomes a guest named p_label, so no balance changes.
+-- Returns false when there is no such account.
+create or replace function account_delete(p_user uuid, p_label text)
+returns boolean
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_team uuid;
+  v_event uuid;
+  v_creator uuid;
+  v_heir uuid;
+begin
+  -- Blocks new rows that refer to this account until the end.
+  perform 1 from users where id = p_user for update;
+  if not found then
+    return false;
+  end if;
+
+  -- Every team the person is in, not only the owned ones: another owner may be deleting their
+  -- account right now, and the row lock makes the second one see who is left.
+  for v_team in
+    select t.id from teams t
+    where t.created_by = p_user
+      or exists (select 1 from team_members m where m.team_id = t.id and m.user_id = p_user)
+    order by t.id
+    for update of t
+  loop
+    select m.user_id into v_heir from team_members m
+    where m.team_id = v_team and m.user_id <> p_user
+    order by (m.role = 'owner') desc, m.joined_at, m.user_id
+    limit 1;
+    if v_heir is null then
+      delete from teams where id = v_team;
+    else
+      update team_members set role = 'owner' where team_id = v_team and user_id = v_heir;
+      update teams set created_by = v_heir where id = v_team and created_by = p_user;
+    end if;
+  end loop;
+
+  for v_event, v_creator in
+    select e.id, e.created_by from events e
+    where e.created_by = p_user
+      or exists (select 1 from event_participants p where p.event_id = e.id and p.user_id = p_user)
+    order by e.id
+    for update of e
+  loop
+    if v_creator = p_user then
+      select p.user_id into v_heir from event_participants p
+      where p.event_id = v_event and p.user_id <> p_user
+      order by p.created_at, p.id
+      limit 1;
+      if v_heir is null then
+        delete from events where id = v_event;
+        continue;
+      end if;
+      update events set created_by = v_heir where id = v_event;
+    end if;
+    delete from event_participants p
+    where p.event_id = v_event and p.user_id = p_user
+      and not exists (select 1 from event_expenses x where x.paid_by = p.id)
+      and not exists (select 1 from event_expense_shares s where s.participant_id = p.id)
+      and not exists (select 1 from event_settlements s where p.id in (s.from_participant, s.to_participant));
+    update event_participants set user_id = null, display_name = p_label
+    where event_id = v_event and user_id = p_user;
+  end loop;
+
+  update event_expenses set created_by = null where created_by = p_user;
+  update event_settlements set created_by = null where created_by = p_user;
+  delete from users where id = p_user;
+  return true;
+end;
+$$;
+
+revoke all on function account_delete(uuid, text) from public, anon, authenticated;
+
 -- An older database may still have policies, under names this file no longer knows, that let the
 -- anon key in. Keep this block last: it removes every policy.
 do $$
