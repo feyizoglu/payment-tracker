@@ -36,31 +36,49 @@ export function MonthPager({
   const touchedAt = useSharedValue(0); // where on the screen the finger came down
   const grabbedAt = useSharedValue(0); // how far the strip was from its goal when the finger took it
 
-  // The months swiped to that are not drawn yet; the strip is on its way to them already.
-  const swipedTo = useRef<number[]>([]);
-  const target = useRef(current);
+  // A swipe moves the strip at once and tells the owner of the month, which answers with a redraw.
+  // `asked` counts the swipes told, `answered` those that the drawn month takes into account: both
+  // state changes of one swipe are always drawn together.
+  const asked = useRef(0);
+  const [answered, setAnswered] = useState(0);
+  const target = useRef(current); // the month the strip is on or on its way to, as far as this thread knows
+  const redirected = useRef(false);
+
+  function slideTo(index: number, from = position.get()) {
+    goal.set(index);
+    position.set(from);
+    position.set(withTiming(index, SLIDE));
+  }
+
   function shift(delta: number) {
+    asked.current += 1;
     target.current += delta;
-    swipedTo.current.push(target.current);
+    // The strip was sent elsewhere while this swipe was on its way here.
+    if (redirected.current) slideTo(target.current);
+    redirected.current = false;
+    setAnswered(asked.current);
     onShiftMonth(delta);
   }
 
   // The arrows, a grey day and a reminder change the month from outside.
   useEffect(() => {
-    const drawn = swipedTo.current.indexOf(current);
-    swipedTo.current = drawn < 0 ? [] : swipedTo.current.slice(drawn + 1);
-    if (drawn >= 0 || target.current === current) return;
+    if (answered !== asked.current || target.current === current) return;
     const near = Math.abs(target.current - current) === 1;
     target.current = current;
-    goal.set(current);
-    // Only the neighbours are drawn, so a slide cannot start from further away.
-    position.set(near ? Math.max(current - 1, Math.min(current + 1, position.get())) : current);
-    if (near) position.set(withTiming(current, SLIDE));
-  }, [current, goal, position]);
+    redirected.current = true;
+    if (near) {
+      // Only the neighbours are drawn, so a slide cannot start from further away.
+      slideTo(current, Math.max(current - 1, Math.min(current + 1, position.get())));
+    } else {
+      goal.set(current);
+      position.set(current);
+    }
+  });
 
   const pan = Gesture.Pan()
     // Only a sideways move, or taps on a day and scrolling the page would be lost.
-    .activeOffsetX([-12, 12])
+    .maxPointers(1)
+    .activeOffsetX([-16, 16])
     .failOffsetY([-12, 12])
     .onBegin((e) => touchedAt.set(e.absoluteX))
     .onStart((e) => {
