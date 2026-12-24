@@ -6,6 +6,7 @@ import { useLastNotificationResponse } from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, useColorScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LanguageProvider, type Lang } from '@ptracker/shared/i18n';
 
@@ -148,16 +149,19 @@ function LanguageGate({ children }: { children: React.ReactNode }) {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  // Above every scrolling page, so that a swipe that has started is not taken over by the scroll.
   return (
-    <AuthProvider>
-      <LanguageGate>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <AnimatedSplashOverlay />
-          <AppLockProvider>
-            <RootNavigator />
-          </AppLockProvider>
-        </ThemeProvider>
-      </LanguageGate>
-    </AuthProvider>
+    <GestureHandlerRootView>
+      <AuthProvider>
+        <LanguageGate>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <AnimatedSplashOverlay />
+            <AppLockProvider>
+              <RootNavigator />
+            </AppLockProvider>
+          </ThemeProvider>
+        </LanguageGate>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }

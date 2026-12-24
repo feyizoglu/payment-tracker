@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
-import { act, createElement } from "react";
+import { act, createElement, type ReactNode } from "react";
 import type { Occurrence, Team } from "@ptracker/shared/types";
 
 interface Rec {
@@ -8,17 +8,13 @@ interface Rec {
   props: Record<string, unknown>;
 }
 
-interface Move {
-  dx: number;
-  dy: number;
-}
-interface Swipe {
-  onMoveShouldSetPanResponder: (e: unknown, g: Move) => boolean;
-  onPanResponderRelease: (e: unknown, g: Move) => void;
-  onPanResponderTerminationRequest: () => boolean;
+interface Pager {
+  heightOf: (year: number, month: number) => number;
+  renderMonth: (year: number, month: number) => ReactNode;
+  onShiftMonth: (delta: number) => void;
 }
 
-const rendered = vi.hoisted(() => ({ swipe: null as Swipe | null, records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
+const rendered = vi.hoisted(() => ({ pager: null as Pager | null, records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -28,17 +24,17 @@ vi.mock("react-native", async () => {
       rendered.records.push({ type, props });
       return renderChildren ? h(Fragment, null, props.children as never) : null;
     };
-  const PanResponder = {
-    create: (config: Swipe) => {
-      rendered.swipe = config;
-      return { panHandlers: { swipeArea: true } };
-    },
-  };
-  return { PanResponder, View: host("View", true), Pressable: host("Pressable", true), Text: host("Text", false) };
+  return { View: host("View", true), Pressable: host("Pressable", true), Text: host("Text", false) };
 });
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
   useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments", paymentsOnDayOne: "{day}, 1 payment" }, lang: "en" }),
+}));
+vi.mock("@/components/month-pager", () => ({
+  MonthPager: (props: Pager & { year: number; month: number }) => {
+    rendered.pager = props;
+    return props.renderMonth(props.year, props.month);
+  },
 }));
 vi.mock("@/components/occurrence-row", () => ({
   OccurrenceRow: ({ occurrence, busy, canManage }: { occurrence: Occurrence; busy: boolean; canManage: boolean }) => {
@@ -82,7 +78,8 @@ async function renderCalendar(
   occurrences: Occurrence[],
   people: People = {},
   busyKeys: string[] = [],
-  access: { meId?: string; teams: Team[] } = { teams: [] }
+  access: { meId?: string; teams: Team[] } = { teams: [] },
+  selectedDay: Date | null = null
 ) {
   rendered.records = [];
   rendered.rows = [];
@@ -93,9 +90,9 @@ async function renderCalendar(
       createElement(PaymentsCalendar, {
         year,
         month,
-        occurrences,
+        occurrencesOf: (y: number, m: number) => occurrences.filter((o) => o.dueDate.getFullYear() === y && o.dueDate.getMonth() === m),
         people,
-        selectedDay: null,
+        selectedDay,
         onSelectDay,
         onShiftMonth,
         busyKeys,
@@ -136,6 +133,11 @@ function circleClass(cell: Cell): string {
 
 function dots(cell: Cell): string[] {
   return cell.views.filter((v) => v.testID === "dot").map((v) => String(v.className));
+}
+
+function selectedLabels(): unknown[] {
+  const chosen = rendered.records.filter((r) => r.type === "Pressable" && (r.props.accessibilityState as { selected: boolean }).selected);
+  return chosen.map((r) => r.props.accessibilityLabel);
 }
 
 function occ(sourceId: string, day: Date, userId: string, isPaid: boolean): Occurrence {
@@ -195,54 +197,28 @@ describe("PaymentsCalendar days of the neighbouring months", () => {
   });
 });
 
-describe("PaymentsCalendar swipe", () => {
-  // Each move is the finger's distance from where it came down. As in React Native, the distance
-  // starts again at 0 when the calendar takes the gesture over.
-  const swipe = async (...moves: [dx: number, dy?: number][]) => {
-    onShiftMonth.mockClear();
+describe("PaymentsCalendar months", () => {
+  it("lets a swipe change the month", async () => {
     await renderCalendar(2026, 6, []);
-    let taken: number | null = null;
-    for (const [dx, dy = 0] of moves) {
-      if (taken === null && rendered.swipe!.onMoveShouldSetPanResponder(null, { dx, dy })) taken = dx;
-    }
-    if (taken !== null) rendered.swipe!.onPanResponderRelease(null, { dx: moves.at(-1)![0] - taken, dy: 0 });
-    return onShiftMonth.mock.calls;
-  };
+    expect(rendered.pager!.onShiftMonth).toBe(onShiftMonth);
+  });
 
-  it("listens on the month grid", async () => {
+  it("makes room for the weeks of each month", async () => {
     await renderCalendar(2026, 6, []);
-    expect(rendered.records.filter((r) => r.props.swipeArea)).toHaveLength(1);
+    expect(rendered.pager!.heightOf(2026, 6)).toBe(5 * 50);
+    expect(rendered.pager!.heightOf(2026, 7)).toBe(6 * 50);
   });
 
-  it("goes to the next month on a swipe to the left", async () => {
-    expect(await swipe([-25, 5], [-50, 10])).toEqual([[1]]);
-  });
-
-  it("goes to the previous month on a swipe to the right", async () => {
-    expect(await swipe([25, -5], [50, -10])).toEqual([[-1]]);
-  });
-
-  it("counts a flick that arrives in one move", async () => {
-    expect(await swipe([-60])).toEqual([[1]]);
-  });
-
-  it("leaves a tap that slips a little to the day", async () => {
-    expect(await swipe([-8])).toEqual([]);
-  });
-
-  it("leaves a mostly vertical move to the scrolling page", async () => {
-    expect(await swipe([-60, 90])).toEqual([]);
-  });
-
-  it("stays on the month when the finger comes back before it lifts", async () => {
-    expect(await swipe([-30], [-5])).toEqual([]);
+  it("draws a neighbour with its own payments and the day it opens on", async () => {
+    await renderCalendar(2026, 6, [occ("s1", new Date(2026, 7, 20), "u2", false)]);
+    rendered.records = [];
     await act(async () => root?.unmount());
-    expect(await swipe([-30], [15])).toEqual([]);
-  });
-
-  it("does not hand a started swipe over to the scrolling page", async () => {
-    await renderCalendar(2026, 6, []);
-    expect(rendered.swipe!.onPanResponderTerminationRequest()).toBe(false);
+    root = createRoot(container());
+    const august = rendered.pager!.renderMonth(2026, 7);
+    await act(async () => root?.render(august));
+    const all = cells();
+    expect(dots(cellFor(all, 2026, 7, 20))).toHaveLength(1);
+    expect(selectedLabels()).toEqual(["1 August"]);
   });
 });
 
@@ -286,6 +262,13 @@ describe("PaymentsCalendar shown day", () => {
   it("shows the 1st of a month that is not the current one", async () => {
     await renderCalendar(2026, 8, []);
     expect(shown()).toContain("1 September");
+  });
+});
+
+describe("PaymentsCalendar tapped day", () => {
+  it("marks only the tapped day as selected", async () => {
+    await renderCalendar(2026, 6, [], {}, [], { teams: [] }, new Date(2026, 6, 10));
+    expect(selectedLabels()).toEqual(["10 July"]);
   });
 });
 
