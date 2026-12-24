@@ -43,6 +43,7 @@ export function AmountLines({
             </View>
             <TextInput
               className={`${inputBoxClass} flex-1 text-base`}
+              accessibilityLabel={`${label}, ${line.currency}`}
               value={line.amount}
               onChangeText={(amount) => update(index, { amount })}
               placeholder={`${getCurrencySymbol(line.currency)} 0.00`}

@@ -36,6 +36,7 @@ export function TextField({
     <Field label={label} hint={hint}>
       <TextInput
         className={`${inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
