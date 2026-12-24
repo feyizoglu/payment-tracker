@@ -37,7 +37,7 @@ export default function OccurrenceEditScreen() {
     sourceId?: string;
     installmentIndex?: string;
     period?: string;
-    dueDate?: string; // 'yyyy-MM-dd' — identifies which month to rebuild
+    dueDate?: string; // 'yyyy-MM-dd' — the month to look for an instalment in; a reminder goes by `period`
     date?: string; // typed in the short form, as are the next two
     amount?: string;
     scope?: string;

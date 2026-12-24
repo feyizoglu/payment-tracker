@@ -19,7 +19,6 @@ vi.mock("expo-router", async () => {
   return {
     router: {
       navigate: vi.fn(),
-      push: vi.fn(),
       replace: vi.fn(),
       dismissAll: vi.fn(),
       canDismiss: () => state.canDismiss,
@@ -145,22 +144,22 @@ describe("RootNavigator notification deep link", () => {
 
   const card = { month: "2027-01", edit: { sourceId: "r1", period: "2027-01-01", dueDate: "2027-01-10" } };
 
-  it("opens the edit form of the one payment a reminder asks to fill in, over its month", async () => {
+  it("tells the Payments tab which payment a reminder asks to fill in", async () => {
     state.response = tap("e1", card);
     await render();
-    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1" } });
-    expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith({ pathname: "/occurrence-edit", params: { kind: "recurring", installmentIndex: "", ...card.edit } });
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1", ...card.edit } });
   });
 
-  it("does not open the edit form in game mode, or for a reminder that names no payment", async () => {
+  it("names no payment in game mode, which has no edit form, or when the reminder has none", async () => {
     state.gameMode = true;
     state.response = tap("e1", card);
     await render();
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1" } });
     state.gameMode = false;
     state.response = tap("n2", { month: "2027-01" });
     await render();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/", params: { month: "2027-01", tap: "n2" } });
   });
 
   it("opens the My Words review for the daily words nudge", async () => {

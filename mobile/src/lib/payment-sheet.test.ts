@@ -131,13 +131,13 @@ const bill: Occurrence = {
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
 
-async function show(target: SheetTarget | null, toggling = false, canManage = true) {
+async function show(target: SheetTarget | null, toggling = false, canManage = true, next: { go: () => void } | null = null) {
   state.texts = [];
   state.presses = [];
   state.amount = null;
   state.scope = null;
   root ??= createRoot(container());
-  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", toggling, canManage, ...calls })));
+  await act(async () => root?.render(createElement(PaymentSheet, { target, subtitle: "Personal, You", toggling, canManage, next, ...calls })));
 }
 
 async function press(label: string) {
@@ -387,6 +387,62 @@ describe("PaymentSheet", () => {
     await show(null);
     await show({ occurrence: installment, lines: [installment], payment: loan });
     expect(state.presses.map((p) => p.label)).toContain("Mark as paid");
+  });
+
+  describe("when a tapped reminder needs another screen", () => {
+    const open: SheetTarget = { occurrence: installment, lines: [installment], payment: loan };
+
+    it("opens it at once when no payment is open", async () => {
+      for (const os of ["android", "ios"]) {
+        state.os = os;
+        const next = { go: vi.fn() };
+        await show(null, false, true, next);
+        await show(null, false, true, next);
+        expect(next.go).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it("closes the open payment first, and on iOS waits until it has left", async () => {
+      const next = { go: vi.fn() };
+      await show(open);
+      await show(open, false, true, next);
+      expect(calls.onClose).toHaveBeenCalledTimes(1);
+      expect(next.go).toHaveBeenCalledTimes(1);
+
+      state.os = "ios";
+      const later = { go: vi.fn() };
+      await show(open, false, true, later);
+      expect(calls.onClose).toHaveBeenCalledTimes(2);
+      await show(null, false, true, later);
+      expect(later.go).not.toHaveBeenCalled();
+      state.dismissed();
+      expect(later.go).toHaveBeenCalledTimes(1);
+    });
+
+    it("also waits on iOS for a payment that is just closing", async () => {
+      state.os = "ios";
+      const next = { go: vi.fn() };
+      await show(open);
+      await show(null);
+      await show(null, false, true, next);
+      expect(next.go).not.toHaveBeenCalled();
+      state.dismissed();
+      expect(next.go).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays on a payment that is being saved, whose result has to be seen", async () => {
+      let fail: (e: Error) => void = () => undefined;
+      state.api.put = vi.fn(() => new Promise((_, reject) => (fail = reject)));
+      const next = { go: vi.fn() };
+      await show(open);
+      await press("Edit this installment");
+      await press("Save");
+      await show(open, false, true, next);
+      await act(async () => fail(new Error("offline")));
+      expect(state.texts).toContain("offline");
+      expect(calls.onClose).not.toHaveBeenCalled();
+      expect(next.go).not.toHaveBeenCalled();
+    });
   });
 
   it("opens the series at once on Android, and on iOS after the sheet has left", async () => {
