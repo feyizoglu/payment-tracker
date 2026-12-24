@@ -33,7 +33,7 @@ const POLICIES: Policy[] = [
           "From your Google account, when you sign in: your name, email address and profile picture. We do not ask for access to your Gmail, contacts, calendar or files.",
           "What you enter: payments, recurring entries, savings and assets, teams, events, shared expenses and vocabulary words.",
           "If you turn on notifications: a push token for your phone or browser.",
-          "On your own device: your session, language, theme, app lock and game settings.",
+          "On your own device: your session, language, currency, theme, app lock and game settings, a copy of your word list for Word Race and, for the Android home-screen widget, a copy of your upcoming payments and the names of the people in your teams.",
         ],
       },
       {
@@ -41,23 +41,24 @@ const POLICIES: Policy[] = [
         items: [
           "To sign you in, show your records and send the payment and word reminders.",
           "We do not sell your data, show ads, use analytics trackers or use your data to train AI models.",
-          "Data from your Google account is used only for signing in and for showing who you are to the people you share with.",
+          "Data from your Google account is used only for signing you in, emailing you payment reminders, letting people find you by email when they invite you, and showing who you are to the people you share with.",
         ],
       },
       {
         heading: "Who can see it",
         items: [
-          "People in your teams and events see your name, email address, profile picture and the records shared there.",
+          "People in your teams see your name, email address, profile picture and the records shared there. People in your events see your name, email address and the expenses there.",
           "The developer runs the database and can access it to maintain the app.",
-          "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Resend (reminder emails), and Expo, Apple and your browser's push service (notifications).",
-          "Your device looks up the words you add in a public dictionary service (dictionaryapi.dev). That service sees the word and your IP address, not your name or email address.",
+          "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Resend (reminder emails), Expo (notifications and app updates), and Apple and your browser's push service (notifications).",
+          "Your device, or our server if that fails, looks up the words you add in a public dictionary service (dictionaryapi.dev). That service sees the word and the IP address the request comes from, not your name or email address.",
         ],
       },
       {
         heading: "Keeping and deleting data",
         items: [
           "Your data is kept until you delete it or ask us to delete your account.",
-          "To get a copy of your data, correct it or delete your account, write to the address below. Deleting an account also deletes the teams and events it created, including the records other people added there.",
+          "To get a copy of your data, correct it or delete your account, write to the address below. We delete accounts by hand after we receive your request.",
+          "Deleting an account deletes its payments, recurring entries, assets and words, and the teams and events it created, including the records other people added there. In events created by someone else, your expenses stay so that the balances of the others do not change, but your name and email address are removed from them.",
           "You can remove the app's access to your Google account at any time at myaccount.google.com/connections.",
         ],
       },
@@ -78,7 +79,7 @@ const POLICIES: Policy[] = [
           "Giriş yaptığında Google hesabından: adın, e-posta adresin ve profil fotoğrafın. Gmail, kişiler, takvim veya dosyalarına erişim istemeyiz.",
           "Senin girdiklerin: ödemeler, düzenli kayıtlar, birikim ve varlıklar, takımlar, etkinlikler, ortak harcamalar ve kelimeler.",
           "Bildirimleri açarsan: telefonunun veya tarayıcının bildirim anahtarı.",
-          "Kendi cihazında: oturumun, dil, tema, uygulama kilidi ve oyun ayarların.",
+          "Kendi cihazında: oturumun, dil, para birimi, tema, uygulama kilidi ve oyun ayarların, Kelime Yarışı için kelime listenin bir kopyası ve Android ana ekran widget'ı için yaklaşan ödemelerinin ve takımlarındaki kişilerin adlarının bir kopyası.",
         ],
       },
       {
@@ -86,23 +87,24 @@ const POLICIES: Policy[] = [
         items: [
           "Giriş yapman, kayıtlarını görmen ve ödeme ile kelime hatırlatmalarını alman için.",
           "Verilerini satmayız, reklam göstermeyiz, analiz takipçisi kullanmayız ve verilerinle yapay zekâ modeli eğitmeyiz.",
-          "Google hesabından gelen veriler yalnızca giriş için ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
+          "Google hesabından gelen veriler yalnızca giriş yapman, sana ödeme hatırlatma e-postası göndermek, seni davet edenlerin e-posta adresinle bulabilmesi ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
         ],
       },
       {
         heading: "Verileri kimler görebilir",
         items: [
-          "Takımlarındaki ve etkinliklerindeki kişiler adını, e-posta adresini, profil fotoğrafını ve orada paylaşılan kayıtları görür.",
+          "Takımlarındaki kişiler adını, e-posta adresini, profil fotoğrafını ve orada paylaşılan kayıtları görür. Etkinliklerindeki kişiler adını, e-posta adresini ve oradaki harcamaları görür.",
           "Veritabanını geliştirici yönetir ve uygulamanın bakımı için erişebilir.",
-          "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Resend (hatırlatma e-postaları), Expo, Apple ve tarayıcının bildirim hizmeti (bildirimler).",
-          "Cihazın, eklediğin kelimeleri herkese açık bir sözlük hizmetinde (dictionaryapi.dev) arar. Bu hizmet kelimeyi ve IP adresini görür; adını ve e-posta adresini görmez.",
+          "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Resend (hatırlatma e-postaları), Expo (bildirimler ve uygulama güncellemeleri), Apple ve tarayıcının bildirim hizmeti (bildirimler).",
+          "Eklediğin kelimeleri cihazın, bu olmazsa sunucumuz, herkese açık bir sözlük hizmetinde (dictionaryapi.dev) arar. Bu hizmet kelimeyi ve isteğin geldiği IP adresini görür; adını ve e-posta adresini görmez.",
         ],
       },
       {
         heading: "Saklama ve silme",
         items: [
           "Verilerin, sen silene veya hesabının silinmesini isteyene kadar saklanır.",
-          "Verilerinin kopyasını almak, düzeltmek veya hesabını sildirmek için aşağıdaki adrese yaz. Hesap silinince o hesabın oluşturduğu takımlar ve etkinlikler, başkalarının oraya eklediği kayıtlarla birlikte silinir.",
+          "Verilerinin kopyasını almak, düzeltmek veya hesabını sildirmek için aşağıdaki adrese yaz. Hesapları, talebini aldıktan sonra elle sileriz.",
+          "Hesap silinince ödemeleri, düzenli kayıtları, varlıkları ve kelimeleri ile oluşturduğu takımlar ve etkinlikler, başkalarının oraya eklediği kayıtlarla birlikte silinir. Başkasının oluşturduğu etkinliklerde, diğerlerinin bakiyesi değişmesin diye harcamaların kalır, ama adın ve e-posta adresin kaldırılır.",
           "Uygulamanın Google hesabına erişimini istediğin zaman myaccount.google.com/connections adresinden kaldırabilirsin.",
         ],
       },

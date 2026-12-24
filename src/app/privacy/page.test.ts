@@ -13,6 +13,15 @@ describe("PrivacyPage", () => {
     expect(html).toContain("Gizlilik Politikası</h1>");
   });
 
+  it.each([
+    ["emailing you payment reminders", "ödeme hatırlatma e-postası"],
+    ["home-screen widget", "ana ekran widget"],
+    ["In events created by someone else", "Başkasının oluşturduğu etkinliklerde"],
+  ])("says the same in both languages: %s", (en, tr) => {
+    expect(html).toContain(en);
+    expect(html).toContain(tr);
+  });
+
   it("gives a contact address in each language", () => {
     expect(html.match(/href="mailto:[^"]+@[^"]+"/g)).toHaveLength(2);
   });
