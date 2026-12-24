@@ -44,13 +44,17 @@ describe("ShareEvent", () => {
     shareText.mockResolvedValue("copied");
     await click("Share");
     expect(shows("Copied, you can paste it into a message")).toBe(true);
+    await run(() => (field({ type: "checkbox" }).props.onChange as (e: unknown) => void)({ target: { checked: true } }));
+    expect(shows("Copied, you can paste it into a message")).toBe(false);
     shareText.mockResolvedValue("failed");
     await click("Share");
     expect(shows("Could not share")).toBe(true);
   });
 
-  it("is hidden while there is no expense", async () => {
+  it("is hidden while nothing was spent or paid", async () => {
     await render({ ...event, expenses: [] });
     expect(nodes("button")).toEqual([]);
+    await render({ ...event, expenses: [], settlements: [{ id: "s1", event_id: "e1", from_participant: "p2", to_participant: "p1", amount_minor: 500, currency: "TRY", created_by: null, created_at: "" }] });
+    expect(nodes("button")).toHaveLength(1);
   });
 });

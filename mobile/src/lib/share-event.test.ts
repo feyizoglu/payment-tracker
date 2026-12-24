@@ -90,10 +90,17 @@ describe("ShareEvent", () => {
     await render(event);
     await act(async () => state.press!());
     expect(state.texts).toContain("Could not share");
+    state.share = async () => ({});
+    state.texts = [];
+    await act(async () => state.press!());
+    expect(state.texts).not.toContain("Could not share");
   });
 
-  it("is hidden while there is no expense", async () => {
+  it("is hidden while nothing was spent or paid", async () => {
     await render({ ...event, expenses: [] });
     expect(state.press).toBeNull();
+    await act(async () => root?.unmount());
+    await render({ ...event, expenses: [], settlements: [{ id: "s1", event_id: "e1", from_participant: "p2", to_participant: "p1", amount_minor: 500, currency: "TRY", created_by: null, created_at: "" }] });
+    expect(state.press).not.toBeNull();
   });
 });

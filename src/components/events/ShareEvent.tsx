@@ -11,12 +11,15 @@ import type { EventDetail } from "@/types";
 export default function ShareEvent({ event }: { event: EventDetail }) {
   const { t } = useLang();
   const [withExpenses, setWithExpenses] = useState(false);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof shareText>> | null>(null);
-  if (event.expenses.length === 0) return null;
+  const [last, setLast] = useState<{ text: string; result: Awaited<ReturnType<typeof shareText>> } | null>(null);
+  if (event.expenses.length === 0 && event.settlements.length === 0) return null;
+  const text = eventShareText(event, t, withExpenses);
+  // A note about an older text would send the person off to paste the wrong one.
+  const result = last?.text === text ? last.result : null;
 
   async function share() {
-    setResult(null);
-    setResult(await shareText(eventShareText(event, t, withExpenses)));
+    setLast(null);
+    setLast({ text, result: await shareText(text) });
   }
 
   return (

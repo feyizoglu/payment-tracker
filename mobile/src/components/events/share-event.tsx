@@ -10,7 +10,7 @@ export function ShareEvent({ event }: { event: EventDetail }) {
   const { t } = useLang();
   const [withExpenses, setWithExpenses] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (event.expenses.length === 0) return null;
+  if (event.expenses.length === 0 && event.settlements.length === 0) return null;
 
   async function share() {
     setFailed(false);

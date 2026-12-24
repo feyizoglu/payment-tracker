@@ -14,8 +14,9 @@ it needs a native module, so a new build on both phones, and amounts in it canno
 - The text holds the event name, the transfers still open and the total spent per currency. When nothing is
   open it says that everyone is even.
 - A switch, off by default, adds the expenses with their payer and the payments already made.
-- An email address shown as a name is cut at the @.
-- Hidden while the event has no expenses; also there on a closed event.
+- Of an email address in a name only the part before the @ is sent. People who then have the same name get a
+  number.
+- Hidden while the event has no expenses and no payments; also there on a closed event.
 - On the web, a browser without a share menu copies the text instead.
 
 ## Design

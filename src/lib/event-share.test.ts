@@ -52,5 +52,17 @@ describe("eventShareText", () => {
     const text = eventShareText(trip({ participants } as Partial<EventDetail>), t, true);
     expect(text).toContain("ben → ann:");
     expect(text).not.toContain("@");
+    const inside = [person("p1", "Ann (ann@x.com)"), person("p2", "Ben @home")];
+    expect(eventShareText(trip({ participants: inside } as Partial<EventDetail>), t, false)).toContain("Ben @home → Ann (ann):");
+  });
+
+  it("keeps two people with the same short name apart", () => {
+    const participants = [person("p1", null, { name: null, email: "ali@x.com" }), person("p2", null, { name: null, email: "ali@y.com" })];
+    expect(eventShareText(trip({ participants } as Partial<EventDetail>), t, false)).toContain("ali (2) → ali:");
+  });
+
+  it("still says who pays whom when only a payment is left", () => {
+    const text = eventShareText(trip({ expenses: [], settlements: [paid(20000)] }), t, true);
+    expect(text).toBe("Trip: kim kime ne verecek\n\nAnn → Ben: ₺200,00\n\nÖdemeler\nBen → Ann: ₺200,00");
   });
 });

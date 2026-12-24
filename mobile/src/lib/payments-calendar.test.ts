@@ -15,6 +15,7 @@ interface Move {
 interface Swipe {
   onMoveShouldSetPanResponder: (e: unknown, g: Move) => boolean;
   onPanResponderRelease: (e: unknown, g: Move) => void;
+  onPanResponderTerminationRequest: () => boolean;
 }
 
 const rendered = vi.hoisted(() => ({ swipe: null as Swipe | null, records: [] as Rec[], rows: [] as [string, boolean][], manage: [] as [string, boolean][] }));
@@ -195,11 +196,16 @@ describe("PaymentsCalendar days of the neighbouring months", () => {
 });
 
 describe("PaymentsCalendar swipe", () => {
-  const swipe = async (dx: number, dy = 0) => {
+  // Each move is the finger's distance from where it came down. As in React Native, the distance
+  // starts again at 0 when the calendar takes the gesture over.
+  const swipe = async (...moves: [dx: number, dy?: number][]) => {
     onShiftMonth.mockClear();
     await renderCalendar(2026, 6, []);
-    const taken = rendered.swipe!.onMoveShouldSetPanResponder(null, { dx, dy });
-    if (taken) rendered.swipe!.onPanResponderRelease(null, { dx, dy });
+    let taken: number | null = null;
+    for (const [dx, dy = 0] of moves) {
+      if (taken === null && rendered.swipe!.onMoveShouldSetPanResponder(null, { dx, dy })) taken = dx;
+    }
+    if (taken !== null) rendered.swipe!.onPanResponderRelease(null, { dx: moves.at(-1)![0] - taken, dy: 0 });
     return onShiftMonth.mock.calls;
   };
 
@@ -209,27 +215,34 @@ describe("PaymentsCalendar swipe", () => {
   });
 
   it("goes to the next month on a swipe to the left", async () => {
-    expect(await swipe(-80, 10)).toEqual([[1]]);
+    expect(await swipe([-25, 5], [-50, 10])).toEqual([[1]]);
   });
 
   it("goes to the previous month on a swipe to the right", async () => {
-    expect(await swipe(80, -10)).toEqual([[-1]]);
+    expect(await swipe([25, -5], [50, -10])).toEqual([[-1]]);
+  });
+
+  it("counts a flick that arrives in one move", async () => {
+    expect(await swipe([-60])).toEqual([[1]]);
   });
 
   it("leaves a tap that slips a little to the day", async () => {
-    expect(await swipe(-8)).toEqual([]);
+    expect(await swipe([-8])).toEqual([]);
   });
 
   it("leaves a mostly vertical move to the scrolling page", async () => {
-    expect(await swipe(-60, 90)).toEqual([]);
+    expect(await swipe([-60, 90])).toEqual([]);
   });
 
   it("stays on the month when the finger comes back before it lifts", async () => {
-    onShiftMonth.mockClear();
+    expect(await swipe([-30], [-5])).toEqual([]);
+    await act(async () => root?.unmount());
+    expect(await swipe([-30], [15])).toEqual([]);
+  });
+
+  it("does not hand a started swipe over to the scrolling page", async () => {
     await renderCalendar(2026, 6, []);
-    expect(rendered.swipe!.onMoveShouldSetPanResponder(null, { dx: -30, dy: 0 })).toBe(true);
-    rendered.swipe!.onPanResponderRelease(null, { dx: -5, dy: 0 });
-    expect(onShiftMonth).not.toHaveBeenCalled();
+    expect(rendered.swipe!.onPanResponderTerminationRequest()).toBe(false);
   });
 });
 

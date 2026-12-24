@@ -5,8 +5,8 @@ export async function shareText(text: string): Promise<"shared" | "copied" | "fa
       await navigator.share({ text });
       return "shared";
     } catch (e) {
-      // The person closed the menu.
-      if (e instanceof DOMException && e.name === "AbortError") return "shared";
+      // The person closed the menu, or pressed again while it was open.
+      if (e instanceof DOMException && ["AbortError", "InvalidStateError"].includes(e.name)) return "shared";
     }
   }
   try {

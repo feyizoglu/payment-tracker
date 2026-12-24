@@ -11,9 +11,9 @@ describe("shareText", () => {
     expect(share).toHaveBeenCalledWith({ text: "hi" });
   });
 
-  it("copies nothing when the person closes the menu", async () => {
+  it.each(["AbortError", "InvalidStateError"])("copies nothing when the menu is closed or already open (%s)", async (name) => {
     const writeText = vi.fn();
-    const share = async () => Promise.reject(new DOMException("closed", "AbortError"));
+    const share = async () => Promise.reject(new DOMException("no", name));
     vi.stubGlobal("navigator", { share, clipboard: { writeText } });
     expect(await shareText("hi")).toBe("shared");
     expect(writeText).not.toHaveBeenCalled();

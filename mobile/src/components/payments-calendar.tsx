@@ -56,18 +56,22 @@ export function PaymentsCalendar({
     return map;
   }, [occurrences]);
 
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        // Only a clearly sideways move, or taps on a day and scrolling the page would be lost.
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > SWIPE_START && Math.abs(g.dx) > 2 * Math.abs(g.dy),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: (_e, g) => {
-          if (Math.abs(g.dx) >= SWIPE_DISTANCE) onShiftMonth(g.dx < 0 ? 1 : -1);
-        },
-      }),
-    [onShiftMonth]
-  );
+  const swipe = useMemo(() => {
+    // React Native counts `dx` from 0 again once the gesture is taken over.
+    let before = 0;
+    return PanResponder.create({
+      // Only a clearly sideways move, or taps on a day and scrolling the page would be lost.
+      onMoveShouldSetPanResponder: (_e, g) => {
+        before = g.dx;
+        return Math.abs(g.dx) > SWIPE_START && Math.abs(g.dx) > 2 * Math.abs(g.dy);
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_e, g) => {
+        const distance = before + g.dx;
+        if (Math.abs(distance) >= SWIPE_DISTANCE) onShiftMonth(distance < 0 ? 1 : -1);
+      },
+    });
+  }, [onShiftMonth]);
 
   const today = new Date();
   const todayKey = dayKey(today);
