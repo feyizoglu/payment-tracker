@@ -183,7 +183,8 @@ export async function participantIsReferenced(db: Db, participantId: string): Pr
   return checks.some((c) => (c.count ?? 0) > 0);
 }
 
-// Returns false when an expense, share or settlement still references the participant.
+// "referenced": an expense, share or settlement still points to the participant.
+// "creator": the event belongs to them, maybe only since the caller looked.
 export async function deleteParticipant(
   db: Db,
   participantId: string

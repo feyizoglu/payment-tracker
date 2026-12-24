@@ -219,6 +219,14 @@ describe("event_participant_delete", () => {
     expect(await leave(PC)).toBe(true);
   });
 
+  // One connection cannot show the race itself, so this only guards the lock that prevents it.
+  it("locks the event before it looks at the creator", async () => {
+    const [{ source }] = await rows<{ source: string }>(
+      "select pg_get_functiondef('event_participant_delete(uuid)'::regprocedure) as source"
+    );
+    expect(source).toMatch(/from events[^;]*for update;[\s\S]*created_by/);
+  });
+
   it("still refuses a participant an expense refers to", async () => {
     await event(ANN, [{ id: PA, user: ANN }, { id: PB, user: BOB }]);
     await expense(ANN, PA, [PA, PB], 1000);

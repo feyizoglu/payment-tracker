@@ -125,7 +125,10 @@ describe("Participants remove", () => {
     ],
   } as unknown as EventDetail;
 
+  const onChanged = vi.fn();
+
   async function removeBob(error: string) {
+    onChanged.mockClear();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error }), { status: 409 }))
@@ -136,7 +139,7 @@ describe("Participants remove", () => {
         createElement(
           LanguageProvider,
           { initialLang: "en" },
-          createElement(Participants, { event: withGuest, myId: "u1", editable: true, onChanged: () => {} })
+          createElement(Participants, { event: withGuest, myId: "u1", editable: true, onChanged })
         )
       )
     );
@@ -150,6 +153,17 @@ describe("Participants remove", () => {
 
   it("says the event is closed when it was closed after the page loaded", async () => {
     expect(await removeBob("Event is closed")).toBe("This event is closed");
+  });
+
+  it("names the manager, not expenses, when the event passed to the person meanwhile", async () => {
+    expect(await removeBob("The creator cannot be removed")).toBe(
+      "This person manages the event, so they cannot be removed from it"
+    );
+  });
+
+  it("loads the event again on a 409, so an old manager or status does not stay on screen", async () => {
+    await removeBob("The creator cannot be removed");
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the cannot-remove message for any other 409", async () => {
