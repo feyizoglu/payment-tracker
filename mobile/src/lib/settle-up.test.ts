@@ -7,6 +7,7 @@ type AlertButton = { text: string; style?: string; onPress?: () => void };
 
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
+  inputs: [] as unknown[],
   pressables: new Set<{ current: { onPress: () => void; disabled?: boolean } }>(),
   alert: (_title: string, _message: string, _buttons: AlertButton[]) => undefined as void,
   auth: {
@@ -38,7 +39,10 @@ vi.mock("react-native", async () => {
       state.texts.push(children);
       return null;
     },
-    TextInput: () => null,
+    TextInput: (props: { accessibilityLabel?: string }) => {
+      state.inputs.push(props.accessibilityLabel);
+      return null;
+    },
     View: pass,
   };
 });
@@ -54,6 +58,7 @@ vi.mock("@ptracker/shared/i18n", () => ({
       undo: "Undo",
       undoPaymentConfirm: "Undo?",
       cancel: "Cancel",
+      amount: "AMOUNT",
     },
   }),
 }));
@@ -156,6 +161,12 @@ afterEach(async () => {
 });
 
 describe("SettleUp record", () => {
+  it("names each amount box after its transfer", async () => {
+    state.inputs = [];
+    await render(makeEvent([]), vi.fn());
+    expect(new Set(state.inputs)).toEqual(new Set(["Ben → Ann, AMOUNT"]));
+  });
+
   it("shows the above-debt error in the user's language and refreshes on a 409", async () => {
     state.auth.api.post = vi.fn(async () => {
       throw new ApiError(409, "Amount is more than the current debt");

@@ -2,37 +2,57 @@ import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent } from 
 
 const CONTROLS = "a[href], button, input, select, textarea, [tabindex]";
 
-// Which element each open or closed dialog was opened from.
-const openers = new WeakMap<Element, HTMLElement | null>();
+// Where each dialog was opened from: the control and the elements around it, nearest first.
+const origins = new WeakMap<Element, HTMLElement[]>();
 
-export function focusEdge(dialog: HTMLElement, edge: "first" | "last") {
-  const controls = [...dialog.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => el.tabIndex >= 0);
+export function focusEdge(area: HTMLElement, edge: "first" | "last") {
+  const controls = [...area.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => el.tabIndex >= 0);
   if (edge === "last") controls.reverse();
-  for (const el of controls) {
-    el.focus();
+  for (const el of [...controls, area]) {
+    el.focus({ preventScroll: el === area });
     // A disabled or hidden control refuses focus.
     if (document.activeElement === el) return;
   }
-  dialog.focus();
+}
+
+function originOf(openedFrom: HTMLElement | null): HTMLElement[] {
+  // A dialog opened from another one that closed goes back to where the first was opened.
+  const previous = openedFrom?.isConnected ? null : openedFrom?.closest('[role="dialog"]');
+  if (previous) return origins.get(previous) ?? [];
+  const path: HTMLElement[] = [];
+  for (let el = openedFrom; el && el !== document.body; el = el.parentElement) path.push(el);
+  return path;
+}
+
+const focusIsLost = () => !document.activeElement || document.activeElement === document.body;
+
+function returnFocus([opener, ...around]: HTMLElement[]) {
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+  // The control can be gone (a row marked as paid) or hidden (a menu that closed).
+  for (const area of around) {
+    if (!focusIsLost()) return;
+    if (area.isConnected) focusEdge(area, "first");
+  }
 }
 
 export function holdFocus(dialog: HTMLElement, openedFrom: HTMLElement | null): () => void {
-  // A dialog opened from another one that closed goes back to where the first was opened.
-  const previous = openedFrom?.isConnected ? null : openedFrom?.closest('[role="dialog"]');
-  const opener = previous ? (openers.get(previous) ?? null) : openedFrom;
-  openers.set(dialog, opener);
+  const origin = originOf(openedFrom);
+  origins.set(dialog, origin);
   if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
 
-  // When the focused control disappears, focus falls to the page and Tab would go on behind the dialog.
+  // Focus can end up on the page behind: its control disappeared, or it came from the address bar.
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Tab" || (document.activeElement && document.activeElement !== document.body)) return;
+    if (e.key !== "Tab" || document.activeElement?.closest('[role="dialog"]')) return;
     e.preventDefault();
     focusEdge(dialog, e.shiftKey ? "last" : "first");
   };
   document.addEventListener("keydown", onKey);
   return () => {
     document.removeEventListener("keydown", onKey);
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    // Once the update is done: a dialog that stays, or the next one, keeps its focus.
+    queueMicrotask(() => {
+      if (!dialog.isConnected && focusIsLost()) returnFocus(origin);
+    });
   };
 }
 

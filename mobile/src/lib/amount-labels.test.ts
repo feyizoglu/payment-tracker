@@ -40,9 +40,14 @@ describe("what a screen reader calls an amount box", () => {
     expect(labels(createElement(TextField, { label: "Amount", value: "", onChangeText: ignore }))).toEqual(["Amount"]);
   });
 
+  it("takes a name of its own when the caption is drawn elsewhere", () => {
+    expect(labels(createElement(TextField, { accessibilityLabel: "Total", value: "", onChangeText: ignore }))).toEqual(["Total"]);
+  });
+
   it("tells the rows of a mixed-currency amount apart", () => {
-    const lines = [{ currency: "TRY", amount: "10" }, { currency: "USD", amount: "5" }];
+    const lines = [{ currency: "TRY", amount: "10" }, { currency: "TRY", amount: "" }];
     const node = createElement(AmountLines, { label: "Amounts", lines, currencyOptions: [], onChange: ignore, addLabel: "Add" });
-    expect(labels(node)).toEqual(["Amounts, TRY", "Amounts, USD"]);
+    expect(labels(node)).toEqual(["Amounts 1, TRY", "Amounts 2, TRY"]);
+    expect(labels(createElement(AmountLines, { ...node.props, lines: [lines[0]] }))).toEqual(["Amounts, TRY"]);
   });
 });

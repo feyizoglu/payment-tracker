@@ -6,7 +6,7 @@ import { focusEdge, holdFocus, useFocusTrap } from "./focus-trap";
 type Key = { key: string; shiftKey: boolean; preventDefault: () => void };
 let active: unknown;
 let listeners: ((e: Key) => void)[];
-const body = {};
+const body = { closest: () => null };
 const setActive = (el: unknown) => {
   active = el;
 };
@@ -29,6 +29,9 @@ class El {
   contains(el: unknown): boolean {
     return el === this || this.children.some((c) => c.contains(el));
   }
+  get parentElement() {
+    return this.parent;
+  }
   closest(): El | null {
     return this.name === "dialog" ? this : (this.parent?.closest() ?? null);
   }
@@ -46,6 +49,14 @@ const tab = (shiftKey = false) => {
   const preventDefault = vi.fn();
   for (const l of listeners) l({ key: "Tab", shiftKey, preventDefault });
   return preventDefault;
+};
+
+// React removes the dialog, which drops its focus on the page, and focus returns after that.
+const closed = async (dialog: El, release: () => void, focused: unknown = body) => {
+  dialog.isConnected = false;
+  setActive(focused);
+  release();
+  await Promise.resolve();
 };
 
 beforeEach(() => {
@@ -80,13 +91,13 @@ describe("focusEdge", () => {
 });
 
 describe("holdFocus", () => {
-  it("moves focus into the dialog and gives it back on close", () => {
+  it("moves focus into the dialog and gives it back on close", async () => {
     const opener = new El("opener");
     opener.focus();
     const dialog = dialogOf(new El("close"));
     const release = holdFocus(html(dialog), html(opener));
     expect(active).toBe(dialog);
-    release();
+    await closed(dialog, release);
     expect(active).toBe(opener);
     expect(listeners).toHaveLength(0);
   });
@@ -118,16 +129,66 @@ describe("holdFocus", () => {
     expect(active).toBe(close);
   });
 
-  it("returns to the page when one dialog was opened from another that closed", () => {
+  it("returns to the page when one dialog was opened from another that closed", async () => {
     const row = new El("row");
     const edit = new El("edit");
     const first = dialogOf(edit);
     const releaseFirst = holdFocus(html(first), html(row));
+    const second = dialogOf(new El("save"));
     first.isConnected = edit.isConnected = false;
     releaseFirst();
-    const releaseSecond = holdFocus(html(dialogOf(new El("save"))), html(edit));
-    releaseSecond();
+    const releaseSecond = holdFocus(html(second), html(edit));
+    await Promise.resolve();
+    expect(active).toBe(second);
+    await closed(second, releaseSecond);
     expect(active).toBe(row);
+  });
+
+  it("goes next to the control it was opened from when that is hidden or gone", async () => {
+    const [toggle, teams] = [new El("toggle"), new El("teams", true)];
+    new El("header", true).add(toggle, new El("menu", true).add(teams));
+    const hidden = dialogOf(new El("save"));
+    await closed(hidden, holdFocus(html(hidden), html(teams)));
+    expect(active).toBe(toggle);
+
+    const [paid, other] = [new El("paid"), new El("other")];
+    new El("list", true).add(other, paid);
+    const removed = dialogOf(new El("save"));
+    const release = holdFocus(html(removed), html(paid));
+    paid.isConnected = false;
+    await closed(removed, release);
+    expect(active).toBe(other);
+  });
+
+  it("leaves focus alone on close when the user already moved it", async () => {
+    const [opener, elsewhere] = [new El("opener"), new El("elsewhere")];
+    const dialog = dialogOf(new El("save"));
+    const release = holdFocus(html(dialog), html(opener));
+    elsewhere.focus();
+    await closed(dialog, release, elsewhere);
+    expect(active).toBe(elsewhere);
+  });
+
+  it("keeps a field's focus when the effect runs twice, as in development", async () => {
+    const name = new El("name");
+    const dialog = dialogOf(new El("close"), name);
+    name.focus();
+    holdFocus(html(dialog), html(new El("opener")))();
+    holdFocus(html(dialog), html(new El("opener")));
+    await Promise.resolve();
+    expect(active).toBe(name);
+  });
+
+  it("brings Tab in from the page behind, but not from another dialog", () => {
+    const close = new El("close");
+    holdFocus(html(dialogOf(close)), null);
+    const other = new El("other");
+    dialogOf(other);
+    other.focus();
+    expect(tab()).not.toHaveBeenCalled();
+    new El("behind").focus();
+    expect(tab()).toHaveBeenCalled();
+    expect(active).toBe(close);
   });
 });
 
@@ -168,6 +229,8 @@ describe("useFocusTrap", () => {
   it("returns focus to the element that was active before a field in the dialog took it", async () => {
     await show(dialog, () => name.focus());
     expect(active).toBe(name);
+    dialog.isConnected = false;
+    setActive(body);
     await unmount();
     expect(active).toBe(opener);
   });

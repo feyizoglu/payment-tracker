@@ -7,6 +7,7 @@ import { Field, inputBoxClass } from "@/components/ui/field";
 // numeric keyboard still lets the user type "1.2.3" on some devices.
 export function TextField({
   label,
+  accessibilityLabel = label,
   value,
   onChangeText,
   placeholder,
@@ -20,6 +21,7 @@ export function TextField({
   autoCorrect,
 }: {
   label?: string;
+  accessibilityLabel?: string; // when the caption is drawn outside the field
   value: string;
   onChangeText: (next: string) => void;
   placeholder?: string;
@@ -36,7 +38,7 @@ export function TextField({
     <Field label={label} hint={hint}>
       <TextInput
         className={`${inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

@@ -140,6 +140,12 @@ describe("WordsPage", () => {
     expect(text()).toContain("Review (1)");
   });
 
+  it("speaks of a single word in the singular", async () => {
+    client.listWords.mockResolvedValue({ ok: true, data: [word({})] });
+    await mount(WordsPage);
+    expect(text()).toContain("1 word · 0 learned");
+  });
+
   it("filters to learned words", async () => {
     await mount(WordsPage);
     await click(t.wordsFilterLearned);

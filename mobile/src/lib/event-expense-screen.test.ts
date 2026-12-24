@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
     description: "DESCRIPTION",
     amount: "AMOUNT",
   },
+  inputs: [] as unknown[],
+  toMode: (_v: string) => undefined as void,
   auth: {
     api: {
       get: async (_path: string) => undefined as unknown,
@@ -30,7 +32,7 @@ const state = vi.hoisted(() => ({
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
-  return { Platform: { OS: "android" }, Pressable: pass, Text: () => null, TextInput: () => null, View: pass };
+  return { Platform: { OS: "android" }, Pressable: pass, Text: () => null, TextInput: (p: { accessibilityLabel?: string }) => (state.inputs.push(p.accessibilityLabel), null), View: pass };
 });
 vi.mock("expo-router", () => ({
   router: { back: vi.fn() },
@@ -59,7 +61,7 @@ vi.mock("@/components/ui/field", async () => {
 });
 vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
 vi.mock("@/components/ui/date-field", () => ({ DateField: () => null }));
-vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: () => null }));
+vi.mock("@/components/ui/segmented-toggle", () => ({ SegmentedToggle: (p: { onChange: (v: string) => void }) => ((state.toMode = p.onChange), null) }));
 
 import { router } from "expo-router";
 import { ApiError } from "@/lib/api";
@@ -157,6 +159,16 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = null;
   vi.unstubAllGlobals();
+});
+
+describe("EventExpenseScreen exact shares", () => {
+  it("names each box after its person", async () => {
+    state.params = { eventId: "e1" };
+    await render();
+    state.inputs = [];
+    await act(async () => state.toMode("exact"));
+    expect(new Set(state.inputs)).toEqual(new Set(["Ann, AMOUNT", "Ben, AMOUNT"]));
+  });
 });
 
 describe("EventExpenseScreen submit", () => {

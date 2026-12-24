@@ -131,7 +131,7 @@ export function SettleUp({
                 <View className="flex-row items-center gap-2">
                   <TextInput
                     className={`${inputBoxClass} flex-1 text-base`}
-                    accessibilityLabel={t.amount}
+                    accessibilityLabel={`${name(tr.from)} → ${name(tr.to)}, ${t.amount}`}
                     value={partial[k] ?? ""}
                     onChangeText={(text) => setPartial((prev) => ({ ...prev, [k]: text }))}
                     placeholder={(tr.amount_minor / 100).toFixed(2)}
