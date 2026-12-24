@@ -142,6 +142,26 @@ describe("RootNavigator notification deep link", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2026-03", tap: "n1" } });
   });
 
+  const card = { month: "2027-01", edit: { sourceId: "r1", period: "2027-01-01", dueDate: "2027-01-10" } };
+
+  it("tells the Payments tab which payment a reminder asks to fill in", async () => {
+    state.response = tap("e1", card);
+    await render();
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1", ...card.edit } });
+  });
+
+  it("names no payment in game mode, which has no edit form, or when the reminder has none", async () => {
+    state.gameMode = true;
+    state.response = tap("e1", card);
+    await render();
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1" } });
+    state.gameMode = false;
+    state.response = tap("n2", { month: "2027-01" });
+    await render();
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/", params: { month: "2027-01", tap: "n2" } });
+  });
+
   it("opens the My Words review for the daily words nudge", async () => {
     state.response = tap("w1", { screen: "words-review" });
     await render();

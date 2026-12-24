@@ -5,6 +5,7 @@ import type { Asset } from "@ptracker/shared/types";
 
 type Form = { onSubmit: () => Promise<void>; disabled?: boolean; busy?: boolean; loading?: boolean };
 type FieldProps = { label?: string; accessibilityLabel: string; value: string; error?: string; hint?: string; onChangeText: (v: string) => void };
+type Answer = { resolve: (list: Asset[]) => void; reject: (e: Error) => void };
 type Banner = { message: string; onRetry?: () => void };
 
 const state = vi.hoisted(() => ({
@@ -12,6 +13,9 @@ const state = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
   banners: [] as unknown[],
   back: vi.fn(),
+  push: vi.fn(),
+  add: null as unknown,
+  focus: null as unknown,
   replace: vi.fn(),
   canGoBack: true,
   get: vi.fn(),
@@ -24,9 +28,16 @@ const state = vi.hoisted(() => ({
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
-  return { Text: ({ children }: { children?: unknown }) => (state.texts.push(children), null), View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
+  return { Pressable: (props: unknown) => ((state.add = props), null), Text: ({ children }: { children?: unknown }) => (state.texts.push(children), null), View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
-vi.mock("expo-router", () => ({ router: { back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) }));
+vi.mock("expo-router", async () => {
+  const { useEffect } = await import("react");
+  const useFocusEffect = (effect: () => void) => {
+    state.focus = effect;
+    useEffect(effect, [effect]);
+  };
+  return { useFocusEffect, router: { push: state.push, back: state.back, replace: state.replace, canGoBack: () => state.canGoBack }, useNavigation: () => ({ isFocused: () => state.focused }) };
+});
 vi.mock("@ptracker/shared/i18n", async (load) => {
   const actual = await load<typeof import("@ptracker/shared/i18n")>();
   const t = actual.translationsFor("en");
@@ -141,6 +152,7 @@ describe("AssetCheckScreen", () => {
     state.get.mockResolvedValue([asset({ user_id: "u2" })]);
     await mount();
     expect(state.texts).toContain("No assets yet");
+    expect(state.add).toMatchObject({ disabled: false });
     expect(form().disabled).toBe(true);
   });
 
@@ -209,6 +221,42 @@ describe("AssetCheckScreen", () => {
       await Promise.all([onSubmit(), onSubmit()]);
     });
     expect(state.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the add form, and coming back shows the new bank beside the amounts typed so far", async () => {
+    await mount();
+    await type(LIRA, "9");
+    (state.add as { onPress: () => void }).onPress();
+    expect(state.push).toHaveBeenCalledWith({ pathname: "/asset-form", params: { own: "1" } });
+    state.get.mockResolvedValue([asset({}), asset({ id: "a9", bank_name: "Harbor", amount: 40 })]);
+    await act(async () => (state.focus as () => void)());
+    expect([...state.fields.keys()]).toEqual([LIRA, "Harbor, Turkish Lira"]);
+    expect(field(LIRA).value).toBe("9");
+  });
+
+  it.each([
+    ["list", (answer: Answer) => answer.resolve([asset({ bank_name: "Deleted" })])],
+    ["failure", (answer: Answer) => answer.reject(new Error("offline"))],
+  ])("ignores a late %s from before a newer load", async (_name, end) => {
+    await mount();
+    let slow!: Answer;
+    state.get.mockReturnValueOnce(new Promise<Asset[]>((resolve, reject) => (slow = { resolve, reject })));
+    await act(async () => (state.focus as () => void)());
+    await act(async () => (state.focus as () => void)());
+    await act(async () => end(slow));
+    expect([...state.fields.keys()]).toEqual([LIRA, GOLD]);
+    expect(messages()).toEqual([]);
+  });
+
+  it("does not open the add form while the amounts are being saved", async () => {
+    await mount();
+    expect(state.add).toMatchObject({ disabled: false });
+    let finish: () => void = () => undefined;
+    state.patch.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    let saved: Promise<void> | undefined;
+    await act(async () => void (saved = form().onSubmit()));
+    expect(state.add).toMatchObject({ disabled: true });
+    await act(async () => (finish(), saved));
   });
 
   it("offers another try when the list does not load", async () => {

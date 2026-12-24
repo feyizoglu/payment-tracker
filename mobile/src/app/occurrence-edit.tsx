@@ -1,6 +1,6 @@
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
-import { ALLOWED_CURRENCIES, getCurrencySymbol, getOccurrencesForMonth } from "@ptracker/shared/payments";
+import { ALLOWED_CURRENCIES, getCurrencySymbol, getOccurrencesForMonth, recurringOccurrenceForMonth } from "@ptracker/shared/payments";
 import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -37,7 +37,7 @@ export default function OccurrenceEditScreen() {
     sourceId?: string;
     installmentIndex?: string;
     period?: string;
-    dueDate?: string; // 'yyyy-MM-dd' — identifies which month to rebuild
+    dueDate?: string; // 'yyyy-MM-dd' — the month to look for an instalment in; a reminder goes by `period`
     date?: string; // typed in the short form, as are the next two
     amount?: string;
     scope?: string;
@@ -73,13 +73,14 @@ export default function OccurrenceEditScreen() {
     ])
       .then(([payments, recurrings]) => {
         if (cancelled) return;
-        const monthly = getOccurrencesForMonth(
-          payments ?? [],
-          recurrings ?? [],
-          anchor.getFullYear(),
-          anchor.getMonth()
-        );
-        const found = findOccurrence(monthly, ref);
+        // A reminder is found by its own month: its date may have moved to another one since a
+        // notification named it.
+        const [year, month] = (ref.period ?? "").split("-").map(Number);
+        const candidates =
+          ref.kind === "recurring"
+            ? (recurrings ?? []).flatMap((r) => recurringOccurrenceForMonth(r, year, month - 1) ?? [])
+            : getOccurrencesForMonth(payments ?? [], [], anchor.getFullYear(), anchor.getMonth());
+        const found = findOccurrence(candidates, ref);
         if (!found) {
           setError(t.loadFailed);
           return;

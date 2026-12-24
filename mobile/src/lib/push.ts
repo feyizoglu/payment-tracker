@@ -58,6 +58,14 @@ export function monthFromNotificationData(data: unknown): string | null {
   return typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null;
 }
 
+// The five-days-ahead reminder (src/lib/amount-reminder.ts) names the one payment to fill in.
+export function editFromNotificationData(data: unknown): { sourceId: string; period: string; dueDate: string } | null {
+  const { sourceId, period, dueDate } = ((data as { edit?: unknown } | null | undefined)?.edit ?? {}) as Record<string, unknown>;
+  return typeof sourceId === "string" && typeof period === "string" && typeof dueDate === "string"
+    ? { sourceId, period, dueDate }
+    : null;
+}
+
 const screenOf = (data: unknown): unknown => (data as { screen?: unknown } | null | undefined)?.screen;
 
 // The daily My Words nudge (src/lib/words-reminder.ts) asks to open the review screen.

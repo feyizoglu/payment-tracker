@@ -57,13 +57,26 @@ export default function Payments() {
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   // Set by a tapped reminder notification ("yyyy-MM").
-  const { month: monthParam, tap } = useLocalSearchParams<{ month?: string; tap?: string }>();
+  const { month: monthParam, tap, sourceId, period, dueDate } = useLocalSearchParams<{
+    month?: string;
+    tap?: string;
+    sourceId?: string; // the one payment it asks to fill in, as are the next two
+    period?: string;
+    dueDate?: string;
+  }>();
   useEffect(() => {
     const match = monthParam?.match(/^(\d{4})-(\d{2})$/);
     if (!match) return;
     setSelectedDay(null);
     setCursor({ year: Number(match[1]), month: Number(match[2]) - 1 });
   }, [monthParam, tap]);
+  const [next, setNext] = useState<{ go: () => void } | null>(null);
+  useEffect(() => {
+    if (!sourceId || !period || !dueDate) return;
+    // Cleared, or coming back to this tab would open the form again.
+    router.setParams({ sourceId: undefined, period: undefined, dueDate: undefined });
+    setNext({ go: () => router.push(occurrenceEditRoute({ kind: "recurring", sourceId, period }, dueDate)) });
+  }, [sourceId, period, dueDate, tap]);
 
   const load = useCallback(async () => {
     const id = ++loadId.current;
@@ -303,6 +316,7 @@ export default function Payments() {
         subtitle={sheetSubtitle}
         toggling={busyKeys.length > 0}
         canManage={sheet !== null && canManage(sheet.occurrence, user?.id, teams)}
+        next={next}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}
         onChanged={reload}

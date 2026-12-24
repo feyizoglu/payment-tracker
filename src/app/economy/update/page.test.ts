@@ -13,7 +13,7 @@ vi.mock("@/components/SiteHeader", () => ({ default: () => null }));
 
 import UpdateAmounts from "./page";
 import { LanguageProvider } from "@/lib/i18n";
-import { button, click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { button, click, field, mount, nodes, Refused, run, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 import type { Asset } from "@/types";
 
 const asset = (over: Partial<Asset>): Asset => ({
@@ -24,6 +24,11 @@ const gold = asset({ id: "a-2", bank_name: "Safe", currency: "GRAM_ALTIN", amoun
 const hers = asset({ id: "a-3", user_id: "u-2", bank_name: "Hers" });
 const LIRA = { "aria-label": "Vault, Turkish Lira" };
 const GOLD = { "aria-label": "Safe, Gram Gold" };
+
+const home = {
+  id: "t-1", name: "Home", created_by: "u-1", created_at: "",
+  members: [{ team_id: "t-1", user_id: "u-1", role: "owner", joined_at: "" }, { team_id: "t-1", user_id: "u-2", role: "member", joined_at: "", user: { name: "Hers" } }],
+};
 
 let list: Asset[] = [];
 const serve = (change: () => unknown = () => null) => stubFetch((_url, init) => (init?.method ? change() : list));
@@ -125,6 +130,85 @@ describe("Update amounts", () => {
     expect(shows("Updated today")).toBe(true);
   });
 
+  it("adds a new bank from here, and keeps the amounts typed so far", async () => {
+    const silver = asset({ id: "a-9", bank_name: "Harbor", currency: "USD", amount: 40 });
+    const fetch = stubFetch((url, init) => {
+      if (init?.method) list = [...list, silver];
+      return url === "/api/teams" ? [] : list;
+    });
+    await render();
+    await type(LIRA, "9");
+    await click("Add a new bank or asset");
+    await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, "Harbor");
+    await type({ placeholder: "0,00" }, "40");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/assets", method: "POST", body: { bank_name: "Harbor", amount: 40 } });
+    expect(nodes("form")).toHaveLength(1);
+    expect(field(LIRA).props.value).toBe("9");
+    expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["are refused", () => new Refused({ error: "Unauthorized" })],
+    ["cannot be reached", () => Promise.reject(new Error("offline"))],
+  ])("still adds a personal asset when my teams %s", async (_why, teams: () => unknown) => {
+    const fetch = stubFetch((url, init) => {
+      if (init?.method) list = [...list, asset({ id: "a-9", bank_name: "Harbor", currency: "USD", amount: 40 })];
+      return url === "/api/teams" ? teams() : list;
+    });
+    await render();
+    await click("Add a new bank or asset");
+    expect(fetch).toHaveBeenCalledWith("/api/teams");
+    await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, "Harbor");
+    await type({ placeholder: "0,00" }, "40");
+    await submit();
+    expect(sent(fetch)).toEqual({
+      url: "/api/assets", method: "POST", body: { bank_name: "Harbor", currency: "USD", amount: 40, team_id: null },
+    });
+    expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
+  });
+
+  it("ignores a late list from before a newer load", async () => {
+    const late: ((v: unknown) => void)[] = [];
+    let slow = false;
+    stubFetch((url, init) => {
+      if (init?.method) return null;
+      if (url === "/api/teams") return [];
+      return slow ? new Promise((resolve) => late.push(resolve)) : list;
+    });
+    await render();
+    slow = true;
+    for (const bank of ["One", "Two"]) {
+      await click("Add a new bank or asset");
+      await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, bank);
+      await type({ placeholder: "0,00" }, "40");
+      await submit();
+    }
+    expect(late).toHaveLength(2);
+    await run(() => late[1]([lira, gold]));
+    await run(() => late[0]([asset({ bank_name: "Deleted" })]));
+    expect(nodes("input").map((n) => n.props["aria-label"])).toEqual([LIRA["aria-label"], GOLD["aria-label"]]);
+  });
+
+  it("offers my teams when adding, but not their members, whose assets are not on this page", async () => {
+    stubFetch((url) => (url === "/api/teams" ? [home] : list));
+    await render();
+    await click("Add a new bank or asset");
+    await click("Home");
+    expect(shows("Hers")).toBe(false);
+  });
+
+  it("does not let an asset be added while the amounts are being saved", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    serve(() => new Promise((resolve) => (finish = resolve)));
+    await render();
+    const save = nodes("form").at(-1)!.props.onSubmit as (e: unknown) => unknown;
+    await run(() => void save({ preventDefault: () => undefined }));
+    expect(button("Add a new bank or asset").props.disabled).toBe(true);
+    await run(() => finish(null));
+  });
+
   it("shows a loading sign, not an empty page, until the list is there", async () => {
     stubFetch(() => new Promise(() => undefined));
     await render();
@@ -147,6 +231,7 @@ describe("Update amounts", () => {
     await render();
     expect(shows("No assets yet")).toBe(true);
     expect(nodes("form")).toHaveLength(0);
+    expect(button("Add a new bank or asset").props.disabled).toBe(false);
   });
 
   it("sends a signed-out visitor to the sign-in page", async () => {

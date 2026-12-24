@@ -56,19 +56,21 @@ export function AddAssetDialog({
   teams,
   meId,
   bankName,
+  ownOnly = false,
   onClose,
   onSaved,
 }: {
   teams: Team[];
   meId?: string;
   bankName: string;
+  ownOnly?: boolean; // for a page that lists only own assets: one added for a member would seem lost
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t, busy, error, send, messages } = useSend({ onClose, onSaved });
   const [form, setForm] = useState(() => emptyAssetForm({ bankName }));
   const set = (patch: Partial<AssetFormState>) => setForm((prev) => ({ ...prev, ...patch }));
-  const members = assignableMembers(teams, form.teamId, meId);
+  const members = ownOnly ? [] : assignableMembers(teams, form.teamId, meId);
   const gold = isGoldType(form.currency);
 
   function submit(e: FormEvent) {

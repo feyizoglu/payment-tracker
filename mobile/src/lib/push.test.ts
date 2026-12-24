@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   DEVICES_PATH,
+  editFromNotificationData,
   monthFromNotificationData,
   opensWordsReview,
   registerForPush,
@@ -91,6 +92,16 @@ describe("monthFromNotificationData", () => {
     expect(monthFromNotificationData(undefined)).toBeNull();
     expect(monthFromNotificationData({ month: "2026-13" })).toBeNull();
     expect(monthFromNotificationData({ month: 202610 })).toBeNull();
+  });
+});
+
+describe("editFromNotificationData", () => {
+  const edit = { sourceId: "r1", period: "2027-01-01", dueDate: "2027-01-10" };
+  it("reads the payment to fill in", () => {
+    expect(editFromNotificationData({ month: "2027-01", edit })).toEqual(edit);
+  });
+  it.each([undefined, null, {}, { edit: null }, { edit: { ...edit, period: 1 } }, { edit: { sourceId: "r1" } }])("ignores %j", (data) => {
+    expect(editFromNotificationData(data)).toBeNull();
   });
 });
 

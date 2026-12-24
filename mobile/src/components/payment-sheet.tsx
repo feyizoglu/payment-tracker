@@ -6,7 +6,7 @@ import { installmentOccurrences } from "@ptracker/shared/payments";
 import { sumByCurrency } from "@ptracker/shared/reports";
 import type { Occurrence, Payment } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -251,12 +251,14 @@ export function PaymentSheet({
   subtitle,
   toggling,
   canManage,
+  next,
   ...actions
 }: SheetActions & {
   target: SheetTarget | null;
   subtitle: string;
   toggling: boolean; // a paid tick is still being saved
   canManage: boolean; // someone else's payment is only shown
+  next: { go: () => void } | null; // a tapped reminder opens another screen, which this sheet would cover
 }) {
   const { t } = useLang();
   const [shown, setShown] = useState<{ target: SheetTarget; subtitle: string; canManage: boolean; opened: number; open: boolean } | null>(null);
@@ -270,12 +272,27 @@ export function PaymentSheet({
   // iOS cannot present the next screen while this one is still leaving, so there the action waits.
   const [busy, setBusy] = useState(false);
   const pending = useRef<(() => void) | null>(null);
+  const onScreen = useRef(false);
   function leave(action: () => void) {
     if (busy) return;
-    if (Platform.OS === "ios") pending.current = action;
+    const wait = Platform.OS === "ios" && onScreen.current;
+    if (wait) pending.current = action;
     actions.onClose();
-    if (Platform.OS !== "ios") action();
+    if (!wait) action();
   }
+
+  const taken = useRef<typeof next>(null);
+  const held = useRef<typeof next>(null);
+  useEffect(() => {
+    if (target) onScreen.current = true;
+    if (!next || next === taken.current) return;
+    // The result of a running save has to be seen first: a good one closes the sheet, a failed one
+    // stays until the person closes it.
+    if (busy) held.current = next;
+    if (busy || (target && held.current === next)) return;
+    taken.current = next;
+    leave(next.go);
+  });
 
   return (
     <BottomSheet
@@ -284,6 +301,7 @@ export function PaymentSheet({
       closeLabel={t.close}
       onClose={actions.onClose}
       onDismissed={() => {
+        onScreen.current = false;
         const action = pending.current;
         pending.current = null;
         action?.();

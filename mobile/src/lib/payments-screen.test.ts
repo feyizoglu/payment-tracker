@@ -6,7 +6,7 @@ import type { EditDraft } from "@ptracker/shared/amount-lines";
 
 const state = vi.hoisted(() => ({
   texts: [] as unknown[],
-  params: {} as { month?: string; tap?: string },
+  params: {} as Record<string, string | undefined>,
   header: null as null | { year: number; month: number; onNext: () => void; onAdd: () => void },
   toggleView: (_v: string) => undefined as void,
   pills: null as null | { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void },
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
     subtitle: string;
     toggling: boolean;
     canManage: boolean;
+    next: null | { go: () => void };
     onClose: () => void;
     onChanged: () => void;
     onMoreOptions: (o: Occurrence, draft?: EditDraft) => void;
@@ -56,7 +57,7 @@ vi.mock("react-native", async () => {
 vi.mock("expo-router", async () => {
   const { useEffect } = await import("react");
   return {
-    router: { push: vi.fn() },
+    router: { push: vi.fn(), setParams: (next: Record<string, undefined>) => (state.params = { ...state.params, ...next }) },
     useFocusEffect: (cb: () => void) => useEffect(() => cb(), [cb]),
     useLocalSearchParams: () => state.params,
   };
@@ -219,6 +220,40 @@ describe("Payments month/tap effect", () => {
     state.params = { month: "2026-03", tap: "n1" };
     await render();
     expect(header().month).toBe(3);
+  });
+});
+
+describe("Payments reminder that asks for one payment's date and amount", () => {
+  const edit = { sourceId: "r-1", period: "2026-03-01", dueDate: "2026-03-20" };
+
+  it("hands the edit form to the sheet, which may still cover this screen, and does so once", async () => {
+    const { router } = await import("expo-router");
+    vi.mocked(router.push).mockClear();
+    state.params = { month: "2026-03", tap: "n1", ...edit };
+    await render();
+    expect(header().month).toBe(2);
+    expect(router.push).not.toHaveBeenCalled();
+    const { next } = state.sheet!;
+    next!.go();
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/occurrence-edit", params: { kind: "recurring", installmentIndex: "", ...edit } });
+    // The params are gone, so opening the tab again does not open the form again.
+    expect(state.params).toEqual({ month: "2026-03", tap: "n1" });
+    await render();
+    expect(state.sheet!.next).toBe(next);
+  });
+
+  it("asks again for the same payment on a second tap", async () => {
+    state.params = { month: "2026-03", tap: "n1", ...edit };
+    await render();
+    const first = state.sheet!.next;
+    state.params = { month: "2026-03", tap: "n2", ...edit };
+    await render();
+    expect(state.sheet!.next).not.toBe(first);
+  });
+
+  it("asks for nothing when the reminder is about a month", async () => {
+    await render();
+    expect(state.sheet!.next).toBeNull();
   });
 });
 
