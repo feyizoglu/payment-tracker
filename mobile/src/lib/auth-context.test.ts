@@ -320,6 +320,14 @@ describe("a restored session's profile", () => {
     expect(clearToken).toHaveBeenCalledTimes(1);
   });
 
+  it("logs a sign-out that fails instead of throwing it away", async () => {
+    const err = new Error("keychain");
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found", "account_gone"));
+    vi.mocked(clearToken).mockRejectedValueOnce(err);
+    await mount();
+    expect(warn).toHaveBeenCalledWith("sign-out of a deleted account failed", err);
+  });
+
   it("leaves the next person signed in when the previous person's answer comes late", async () => {
     let fail: (e: unknown) => void = () => undefined;
     vi.mocked(fetchProfile).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
@@ -337,6 +345,24 @@ describe("a restored session's profile", () => {
   ])("stays signed in after %s", async (_, error) => {
     vi.mocked(fetchProfile).mockRejectedValue(error);
     await mount();
+    expect(ctx.isAuthenticated).toBe(true);
+    expect(clearToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteAccount", () => {
+  it("asks the server with the session's token and the language", async () => {
+    await mount();
+    await act(async () => ctx.deleteAccount("tr"));
+    expect(deletes()).toEqual([{ url: "https://api.test/api/users/me", body: { lang: "tr" }, auth: "Bearer jwt-A" }]);
+  });
+
+  it("does not sign out by itself on a 401, so the dialog can say what happened", async () => {
+    await mount();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }));
+    await act(async () => {
+      await expect(ctx.deleteAccount("en")).rejects.toMatchObject({ status: 401 });
+    });
     expect(ctx.isAuthenticated).toBe(true);
     expect(clearToken).not.toHaveBeenCalled();
   });

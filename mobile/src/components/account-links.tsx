@@ -9,12 +9,13 @@ import { DangerLink } from "@/components/ui/danger-link";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
+import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { getApiUrl } from "@/lib/config";
 
 export function AccountLinks() {
   const { lang, t } = useLang();
-  const { api, signOut } = useAuth();
+  const { deleteAccount, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,9 +37,9 @@ export function AccountLinks() {
     setBusy(true);
     setError(null);
     try {
-      await api.del("/api/users/me", { lang });
-    } catch {
-      setError(t.deleteAccountFailed);
+      await deleteAccount(lang);
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? t.deleteAccountSessionEnded : t.deleteAccountFailed);
       setBusy(false);
       return;
     }

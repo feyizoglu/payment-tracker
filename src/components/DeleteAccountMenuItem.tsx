@@ -8,6 +8,7 @@ import { button, dialogSize, input, label } from "@/components/ui/styles";
 import { confirmsDelete } from "@/lib/delete-account";
 import { useLang } from "@/lib/i18n";
 import { signOutWithPushCleanup } from "@/lib/web-push-client";
+import { clearRaceList } from "@/lib/word-race-list";
 
 export default function DeleteAccountMenuItem() {
   const { t } = useLang();
@@ -32,33 +33,41 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const { lang, t } = useLang();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = confirmsDelete(typed, t.deleteAccountWord) && !busy && !deleted;
+  // Why signing out is all that is left to do; the button then does only that.
+  const [over, setOver] = useState<string | null>(null);
+  const ready = !busy && (over !== null || confirmsDelete(typed, t.deleteAccountWord));
+
+  async function leave(ifItFails: string) {
+    setOver(ifItFails);
+    try {
+      await signOutWithPushCleanup();
+    } catch {
+      setError(ifItFails);
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready) return;
     setBusy(true);
     setError(null);
+    if (over) return leave(over);
     const res = await fetch("/api/users/me", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lang }),
     }).catch(() => null);
-    // 401: no account behind this session any more, for example when the first answer got lost.
-    if (!res?.ok && res?.status !== 401) {
-      setError(t.deleteAccountFailed);
-      setBusy(false);
-      return;
+    if (res?.ok) {
+      clearRaceList();
+      return leave(t.deleteAccountSignOutFailed);
     }
-    setDeleted(res.ok);
-    try {
-      await signOutWithPushCleanup();
-    } catch {
-      setError(res.ok ? t.deleteAccountSignOutFailed : t.deleteAccountFailed);
-      setBusy(false);
-    }
+    // 401: the session expired, or an earlier attempt worked and its answer got lost.
+    const ended = res?.status === 401 ? t.deleteAccountSessionEnded : null;
+    setOver(ended);
+    setError(ended ?? t.deleteAccountFailed);
+    setBusy(false);
   }
 
   return (
@@ -80,7 +89,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         </label>
         {error ? <ErrorBanner message={error} /> : null}
         <button type="submit" disabled={!ready} className={`${button.danger} ${dialogSize}`}>
-          {busy ? t.deleteAccountBusy : t.deleteAccount}
+          {over ? t.signOut : busy ? t.deleteAccountBusy : t.deleteAccount}
         </button>
         <button type="button" disabled={busy} onClick={onClose} className={`${button.outline} ${dialogSize}`}>
           {t.cancel}

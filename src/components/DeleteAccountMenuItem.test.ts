@@ -10,20 +10,25 @@ vi.mock("@/lib/web-push-client", () => ({ signOutWithPushCleanup: signOut }));
 
 import DeleteAccountMenuItem from "@/components/DeleteAccountMenuItem";
 import { LanguageProvider, type Lang } from "@/lib/i18n";
+import { RACE_LIST_KEY } from "@/lib/word-race";
 import { button, click, mount, nodes, Refused, run, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 
 const FAILED = "Your account could not be deleted. Try again.";
+const ENDED = "Your session has ended, so your account may not be deleted. Sign out, then sign in again to check.";
+const removeItem = vi.fn();
 const typeWord = (word: string) => type({ name: "confirm" }, word);
 // Like submit(), without waiting for the request to end.
 const press = () => run(() => void (nodes("form")[0].props.onSubmit as (e: unknown) => unknown)({ preventDefault: () => undefined }));
 const submitButton = () => nodes("button").find((n) => n.props.type === "submit")!;
 
 async function openDialog(lang: Lang = "en") {
+  vi.stubGlobal("localStorage", { removeItem });
   await mount(createElement(LanguageProvider, { initialLang: lang }, createElement(DeleteAccountMenuItem)));
   await click(lang === "en" ? "Delete my account" : "Hesabımı sil");
 }
 
 beforeEach(() => {
+  removeItem.mockReset();
   signOut.mockReset().mockResolvedValue(undefined);
 });
 afterEach(unmount);
@@ -49,6 +54,7 @@ describe("DeleteAccountMenuItem", () => {
     await submit();
     expect(sent(fetch)).toEqual({ url: "/api/users/me", method: "DELETE", body: { lang: "tr" } });
     expect(signOut).toHaveBeenCalledTimes(1);
+    expect(removeItem.mock.calls).toEqual([[RACE_LIST_KEY]]);
   });
 
   it("keeps the dialog open and the session alive when it fails, and can try again", async () => {
@@ -61,22 +67,17 @@ describe("DeleteAccountMenuItem", () => {
     expect(submitButton().props.disabled).toBe(false);
   });
 
-  it("signs out when there is no session left: the account went before, but its answer was lost", async () => {
-    await openDialog();
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ error: "Unauthorized" }) })));
-    await typeWord("DELETE");
-    await submit();
-    expect(signOut).toHaveBeenCalledTimes(1);
-    expect(shows(FAILED)).toBe(false);
-  });
-
-  it("does not say the account is deleted when it only knows the session is gone", async () => {
-    signOut.mockRejectedValue(new Error("Sign-out failed"));
+  it("does not claim anything when the session has ended, and offers to sign out", async () => {
     await openDialog();
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401 })));
     await typeWord("DELETE");
     await submit();
-    expect(shows(FAILED)).toBe(true);
+    expect(shows(ENDED)).toBe(true);
+    expect(signOut).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    await submit();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it("shows the error when the network is down", async () => {
@@ -115,11 +116,14 @@ describe("DeleteAccountMenuItem", () => {
   it("says the account is gone when only the sign-out fails", async () => {
     signOut.mockRejectedValue(new Error("Sign-out failed"));
     await openDialog();
-    stubFetch(() => null);
+    const fetch = stubFetch(() => null);
     await typeWord("DELETE");
     await submit();
     expect(shows(FAILED)).toBe(false);
     expect(shows("Your account is deleted, but signing out failed. Press Sign out.")).toBe(true);
-    expect(submitButton().props.disabled).toBe(true);
+    signOut.mockResolvedValue(undefined);
+    await submit();
+    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -64,13 +64,17 @@ describe("NextAuth callbacks", () => {
     expect(await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } })).toBeNull();
   });
 
-  it("keeps the session, without an id, when the lookup fails", async () => {
+  it("ends an old session when the same Google account has signed up again", async () => {
+    expect(await callbacks().jwt({ token: { email: "ann@example.com", userId: "u0" } })).toBeNull();
+  });
+
+  it("keeps the session and its id when the lookup fails, so an outage does not look like a sign-out", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     captured.lookup = { data: null, error: { message: "timeout" } };
     const token = await callbacks().jwt({ token: { email: "ann@example.com", userId: "u1" } });
     expect(token).toMatchObject({ email: "ann@example.com" });
     const session = await callbacks().session({ session: { user: { email: "ann@example.com" } }, token: token! });
-    expect(session.user?.id).toBeUndefined();
+    expect(session.user?.id).toBe("u1");
     log.mockRestore();
   });
 });

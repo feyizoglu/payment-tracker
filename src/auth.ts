@@ -43,9 +43,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         .select("id")
         .eq("email", normalizeEmail(token.email))
         .maybeSingle();
-      if (error) console.error("session user lookup error:", error);
-      else if (!data) return null;
-      return { ...token, userId: data?.id };
+      // An outage is not a deletion: keep the id, and let the request itself fail.
+      if (error) {
+        console.error("session user lookup error:", error);
+        return token;
+      }
+      // Another id: the account was deleted and the same Google account signed up again.
+      if (!data || (token.userId && token.userId !== data.id)) return null;
+      return { ...token, userId: data.id };
     },
     async session({ session, token }) {
       if (session.user && typeof token.userId === "string") {

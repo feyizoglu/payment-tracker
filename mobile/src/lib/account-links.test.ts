@@ -38,7 +38,7 @@ vi.mock("@ptracker/shared/i18n", async (load) => {
   const actual = await load<typeof import("@ptracker/shared/i18n")>();
   return { ...actual, useLang: () => ({ lang: ui.lang, t: actual.translationsFor(ui.lang) }) };
 });
-vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ api: { del: ui.del }, signOut: ui.signOut }) }));
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ deleteAccount: ui.del, signOut: ui.signOut }) }));
 vi.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.test" }));
 vi.mock("@/components/ui/bottom-sheet", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -61,6 +61,7 @@ vi.mock("@/components/ui/text-field", () => ({
   },
 }));
 
+import { ApiError } from "@/lib/api";
 import { AccountLinks } from "@/components/account-links";
 
 interface Root {
@@ -119,7 +120,7 @@ describe("AccountLinks", () => {
     await render();
     await open("sil");
     await run(() => confirm().onPress());
-    expect(ui.del.mock.calls).toEqual([["/api/users/me", { lang: "tr" }]]);
+    expect(ui.del.mock.calls).toEqual([["tr"]]);
     expect(ui.sheet.visible).toBe(false);
     expect(ui.signOut).toHaveBeenCalledTimes(1);
   });
@@ -183,6 +184,26 @@ describe("AccountLinks", () => {
     await run(() => confirm().onPress());
     expect(ui.texts).toContain("Your account could not be deleted. Try again.");
     expect(ui.sheet).toEqual({ visible: true, locked: false });
+    expect(ui.signOut).not.toHaveBeenCalled();
+  });
+
+  it("forgets a failure once the sheet is closed", async () => {
+    ui.del.mockRejectedValue(new Error("boom"));
+    await render();
+    await open("DELETE");
+    await run(() => confirm().onPress());
+    ui.texts = [];
+    await run(() => last("Cancel").onPress());
+    expect(ui.texts).not.toContain("Your account could not be deleted. Try again.");
+  });
+
+  it("says the deletion is not certain when the session has ended", async () => {
+    ui.del.mockRejectedValue(new ApiError(401, "unauthorized"));
+    await render();
+    await open("DELETE");
+    await run(() => confirm().onPress());
+    expect(ui.texts).toContain("Your session has ended, so your account may not be deleted. Sign out, then sign in again to check.");
+    expect(ui.sheet.visible).toBe(true);
     expect(ui.signOut).not.toHaveBeenCalled();
   });
 });
