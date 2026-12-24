@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const inputs = vi.hoisted(() => ({ labels: [] as unknown[] }));
+type InputProps = { accessibilityLabel?: string; accessibilityHint?: string; className?: string };
+const inputs = vi.hoisted(() => ({ labels: [] as unknown[], last: null as unknown }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -11,7 +12,8 @@ vi.mock("react-native", async () => {
   return {
     Pressable: pass,
     Text: () => null,
-    TextInput: (props: { accessibilityLabel?: string }) => {
+    TextInput: (props: InputProps) => {
+      inputs.last = props;
       inputs.labels.push(props.accessibilityLabel);
       return null;
     },
@@ -49,5 +51,20 @@ describe("what a screen reader calls an amount box", () => {
     const node = createElement(AmountLines, { label: "Amounts", lines, currencyOptions: [], onChange: ignore, addLabel: "Add" });
     expect(labels(node)).toEqual(["Amounts 1, TRY", "Amounts 2, TRY"]);
     expect(labels(createElement(AmountLines, { ...node.props, lines: [lines[0]] }))).toEqual(["Amounts, TRY"]);
+  });
+});
+
+describe("a refused text field", () => {
+  const shown = (error?: string) => {
+    renderToStaticMarkup(createElement(TextField, { label: "Amount", value: "", onChangeText: ignore, error }));
+    return inputs.last as InputProps;
+  };
+
+  it("gets a red border and tells a screen reader why", () => {
+    expect(shown("Enter an amount").className).toContain("border-red-700");
+    expect(shown("Enter an amount").className).not.toContain("border-gray-400");
+    expect(shown("Enter an amount").accessibilityHint).toBe("Enter an amount");
+    expect(shown().className).toContain("border-gray-400");
+    expect(shown().accessibilityHint).toBeUndefined();
   });
 });

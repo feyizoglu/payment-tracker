@@ -3,9 +3,9 @@ import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import type { Asset } from "@ptracker/shared/types";
 
-type Form = { onSubmit: () => Promise<void>; error?: string | null; disabled?: boolean; busy?: boolean; loading?: boolean };
-type FieldProps = { accessibilityLabel: string; value: string; invalid?: boolean; onChangeText: (v: string) => void };
-type Banner = { onRetry?: () => void };
+type Form = { onSubmit: () => Promise<void>; disabled?: boolean; busy?: boolean; loading?: boolean };
+type FieldProps = { accessibilityLabel: string; value: string; error?: string; hint?: string; onChangeText: (v: string) => void };
+type Banner = { message: string; onRetry?: () => void };
 
 const state = vi.hoisted(() => ({
   form: null as unknown,
@@ -14,30 +14,37 @@ const state = vi.hoisted(() => ({
   back: vi.fn(),
   get: vi.fn(),
   patch: vi.fn(),
+  user: { id: "u1" } as { id: string } | null,
+  focused: true,
+  gates: 0,
 }));
 
 vi.mock("react-native", async () => {
   const { Fragment, createElement: h } = await import("react");
   return { Text: () => null, View: ({ children }: { children?: unknown }) => h(Fragment, null, children as never) };
 });
-vi.mock("expo-router", () => ({ router: { back: state.back } }));
+vi.mock("expo-router", () => ({ router: { back: state.back }, useNavigation: () => ({ isFocused: () => state.focused }) }));
 vi.mock("@ptracker/shared/i18n", async (load) => {
   const actual = await load<typeof import("@ptracker/shared/i18n")>();
   const t = actual.translationsFor("en");
   return { ...actual, useLang: () => ({ t }) };
 });
 vi.mock("@/lib/auth-context", () => {
-  const auth = { api: { get: state.get, patch: state.patch }, user: { id: "u1" } };
-  return { useAuth: () => auth };
+  const api = { get: state.get, patch: state.patch };
+  return { useAuth: () => ({ api, user: state.user }) };
+});
+vi.mock("@/components/lock/economy-gate", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  return { EconomyGate: ({ children }: { children?: unknown }) => (state.gates++, h(Fragment, null, children as never)) };
 });
 vi.mock("@/components/ui/form-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
   return {
-    FormScreen: (props: Form & { children?: unknown }) => {
+    FormScreen: (props: Form & { children?: unknown; footer?: unknown }) => {
       state.form = props;
       state.fields.clear();
       state.banners = [];
-      return h(Fragment, null, props.children as never);
+      return h(Fragment, null, props.children as never, props.footer as never);
     },
   };
 });
@@ -62,6 +69,7 @@ const GOLD = "Safe, Gram Gold";
 let root: ReturnType<typeof createRoot>;
 
 const form = () => state.form as Form;
+const messages = () => (state.banners as Banner[]).map((b) => b.message);
 const field = (name: string) => state.fields.get(name) as FieldProps;
 const type = (name: string, text: string) => act(async () => field(name).onChangeText(text));
 const submit = () => act(async () => form().onSubmit());
@@ -77,6 +85,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.get.mockResolvedValue([asset({}), asset({ id: "a2", bank_name: "Safe", currency: "GRAM_ALTIN", amount: 12.345 }), asset({ id: "a3", user_id: "u2", bank_name: "Hers" })]);
   state.patch.mockResolvedValue(undefined);
+  state.user = { id: "u1" };
+  state.focused = true;
+  state.gates = 0;
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -84,6 +95,33 @@ afterEach(async () => {
 });
 
 describe("AssetCheckScreen", () => {
+  it("is behind the Economy PIN", async () => {
+    await mount();
+    expect(state.gates).toBeGreaterThan(0);
+  });
+
+  it("asks who the person is when the profile did not load at launch, instead of claiming there are no assets", async () => {
+    state.user = null;
+    const list = await state.get();
+    state.get.mockImplementation(async (path: string) => (path === "/api/users/me" ? { id: "u1" } : list));
+    await mount();
+    expect([...state.fields.keys()]).toEqual([LIRA, GOLD]);
+  });
+
+  it("does not close the screen the person moved to while the save was running", async () => {
+    await mount();
+    state.focused = false;
+    await submit();
+    expect(state.patch).toHaveBeenCalledTimes(1);
+    expect(state.back).not.toHaveBeenCalled();
+  });
+
+  it("shows when an amount was last updated", async () => {
+    state.get.mockResolvedValue([asset({ checked_at: new Date().toISOString() })]);
+    await mount();
+    expect(field(LIRA).hint).toBe("Updated today");
+  });
+
   it("lists only my own assets", async () => {
     await mount();
     expect([...state.fields.keys()]).toEqual([LIRA, GOLD]);
@@ -103,19 +141,19 @@ describe("AssetCheckScreen", () => {
     await type(GOLD, "");
     await submit();
     expect(state.patch).not.toHaveBeenCalled();
-    expect(form().error).toBe("Enter an amount, 0 or more");
-    expect([field(LIRA).invalid, field(GOLD).invalid]).toEqual([false, true]);
+    expect(messages()).toEqual(["Enter an amount, 0 or more"]);
+    expect([field(LIRA).error, field(GOLD).error]).toEqual([undefined, "Enter an amount, 0 or more"]);
     await type(GOLD, "3");
-    expect(field(GOLD).invalid).toBe(false);
+    expect(field(GOLD).error).toBeUndefined();
   });
 
   it("loads the list again when it changed, and keeps what was typed", async () => {
     await mount();
     await type(LIRA, "9");
-    state.patch.mockRejectedValue(new ApiError(409, "The asset list has changed"));
+    state.patch.mockRejectedValue(new ApiError(409, "reworded"));
     state.get.mockResolvedValue([asset({})]);
     await submit();
-    expect(form().error).toBe("The list has changed, so nothing was saved. Check it and save again.");
+    expect(messages()).toEqual(["The list has changed, so nothing was saved. Check it and save again."]);
     expect([...state.fields.keys()]).toEqual([LIRA]);
     expect(field(LIRA).value).toBe("9");
     expect(state.back).not.toHaveBeenCalled();
@@ -126,7 +164,8 @@ describe("AssetCheckScreen", () => {
     await type(LIRA, "9");
     state.patch.mockRejectedValue(new Error("Network request failed"));
     await submit();
-    expect(form()).toMatchObject({ error: "Network request failed", busy: false });
+    expect(messages()).toEqual(["Network request failed"]);
+    expect(form().busy).toBe(false);
     expect(field(LIRA).value).toBe("9");
   });
 

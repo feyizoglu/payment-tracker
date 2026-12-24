@@ -49,7 +49,7 @@ function useSend({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
     onClose();
     onSaved();
   }
-  return { t, busy, error, send, messages: { fillRequired: t.fillRequired, amountPositive: t.amountPositive } };
+  return { t, busy, error, send, messages: { fillRequired: t.fillRequired, amountPositive: t.amountPositive, amountZeroOrMore: t.amountZeroOrMore } };
 }
 
 export function AddAssetDialog({

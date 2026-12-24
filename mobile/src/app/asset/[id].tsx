@@ -51,7 +51,7 @@ export default function EditAssetScreen() {
 
   async function submit() {
     if (!form || !asset) return;
-    const problem = validateAssetEdit(form, { fillRequired: t.fillRequired, amountPositive: t.amountPositive });
+    const problem = validateAssetEdit(form, { fillRequired: t.fillRequired, amountZeroOrMore: t.amountZeroOrMore });
     if (problem) {
       setError(problem);
       return;

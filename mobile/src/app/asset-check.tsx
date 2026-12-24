@@ -1,22 +1,27 @@
-import { ASSETS_CHANGED_ERROR, checkedText, checkItems, ownAssets } from "@ptracker/shared/asset-check";
+import { checkedText, checkItems, ownAssets } from "@ptracker/shared/asset-check";
 import { goldUnit, groupByBank, isGoldType } from "@ptracker/shared/economy";
 import { useLang } from "@ptracker/shared/i18n";
 import { amountInput } from "@ptracker/shared/money";
 import type { Asset } from "@ptracker/shared/types";
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
 import { currencyName } from "@/components/asset-row";
+import { EconomyGate } from "@/components/lock/economy-gate";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { FormScreen } from "@/components/ui/form-screen";
 import { TextField } from "@/components/ui/text-field";
+import { ApiError } from "@/lib/api";
+import { fetchProfile } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 
-export default function AssetCheckScreen() {
+function AssetCheck() {
   const { t } = useLang();
   const { api, user } = useAuth();
-  const [assets, setAssets] = useState<Asset[] | null>(null);
+  const navigation = useNavigation();
+  const userId = user?.id;
+  const [mine, setMine] = useState<Asset[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   // The typed text by asset id, so a reload of the list keeps it.
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -27,21 +32,25 @@ export default function AssetCheckScreen() {
 
   const load = useCallback(async () => {
     try {
-      setAssets((await api.get<Asset[]>("/api/assets")) ?? []);
+      // After an offline launch the profile is still missing, and without it no asset looks like mine.
+      const [list, me] = await Promise.all([
+        api.get<Asset[]>("/api/assets"),
+        userId ?? fetchProfile((path) => api.get(path)).then((profile) => profile.id),
+      ]);
+      setMine(ownAssets(list ?? [], me));
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
     }
-  }, [api]);
+  }, [api, userId]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  const mine = ownAssets(assets ?? [], user?.id);
   const now = new Date();
 
   async function submit() {
-    if (saving.current) return;
+    if (saving.current || !mine) return;
     const checked = checkItems(mine, edits);
     setInvalid(checked.invalid);
     setError(checked.invalid.length > 0 ? t.amountZeroOrMore : null);
@@ -50,14 +59,15 @@ export default function AssetCheckScreen() {
     setBusy(true);
     try {
       await api.patch("/api/assets", { items: checked.items });
-      router.back();
+      // The person may have left while this was running; do not close the screen they moved to.
+      if (navigation.isFocused()) return router.back();
     } catch (e) {
-      const changed = e instanceof Error && e.message === ASSETS_CHANGED_ERROR;
+      const changed = e instanceof ApiError && e.status === 409;
       if (changed) await load();
       setError(changed ? t.assetsChanged : e instanceof Error ? e.message : t.updateFailed);
-      saving.current = false;
-      setBusy(false);
     }
+    saving.current = false;
+    setBusy(false);
   }
 
   return (
@@ -67,12 +77,13 @@ export default function AssetCheckScreen() {
       cancelLabel={t.cancel}
       onSubmit={submit}
       busy={busy}
-      disabled={mine.length === 0}
-      loading={assets === null && !loadFailed}
-      error={error}>
+      disabled={!mine?.length}
+      loading={mine === null && !loadFailed}
+      // Beside the button: at the top of a long list nobody would see it.
+      footer={error ? <ErrorBanner message={error} /> : null}>
       {loadFailed ? <ErrorBanner message={t.loadFailed} retryLabel={t.tryAgain} onRetry={load} /> : null}
-      <Text className="text-[15px] text-gray-600">{assets && mine.length === 0 ? t.noAssets : t.updateAmountsHint}</Text>
-      {groupByBank(mine).map((bank) => (
+      <Text className="text-[15px] text-gray-600">{mine?.length === 0 ? t.noAssets : t.updateAmountsHint}</Text>
+      {groupByBank(mine ?? []).map((bank) => (
         <View key={bank.bankName} className="gap-3">
           <Text className="text-base font-semibold text-gray-900">{bank.bankName}</Text>
           {bank.assets.map((asset) => {
@@ -88,7 +99,7 @@ export default function AssetCheckScreen() {
                   setInvalid((prev) => prev.filter((id) => id !== asset.id));
                 }}
                 hint={checkedText(asset.checked_at, now, t) ?? undefined}
-                invalid={invalid.includes(asset.id)}
+                error={invalid.includes(asset.id) ? t.amountZeroOrMore : undefined}
                 editable={!busy}
                 numeric
               />
@@ -97,5 +108,13 @@ export default function AssetCheckScreen() {
         </View>
       ))}
     </FormScreen>
+  );
+}
+
+export default function AssetCheckScreen() {
+  return (
+    <EconomyGate>
+      <AssetCheck />
+    </EconomyGate>
   );
 }

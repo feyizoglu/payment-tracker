@@ -40,6 +40,13 @@ describe("GET /api/cron/send-assets-reminders", () => {
     expect((await get("Bearer s3cret")).status).toBe(500);
   });
 
+  it("shows red when there were people to remind but nothing went out", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const push = { sent: 0, invalidTokens: [], errors: ["devices query failed: down"] };
+    vi.mocked(sendAssetsReminders).mockResolvedValue({ ...summary, push });
+    expect((await get("Bearer s3cret")).status).toBe(500);
+  });
+
   // Vercel reads the schedule as UTC; Turkey is UTC+3 all year.
   it("runs on the 1st and the 15th at 21:00 in Turkey", () => {
     const { crons } = JSON.parse(readFileSync("vercel.json", "utf8"));

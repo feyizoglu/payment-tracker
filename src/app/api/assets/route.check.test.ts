@@ -7,7 +7,7 @@ import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PATCH } from "./route";
 
-const [A, B] = [1, 2].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+const [A, B] = [1, 2].map((n) => `0000000a-0000-4000-8000-00000000000${n}`);
 const rpc = vi.fn();
 const patch = (body: unknown) =>
   PATCH(new Request("http://localhost/api/assets", { method: "PATCH", body: typeof body === "string" ? body : JSON.stringify(body) }) as never);
@@ -40,6 +40,7 @@ describe("PATCH /api/assets", () => {
     ["a null item", { items: [null] }],
     ["a bad id", { items: [{ id: "x" }] }],
     ["the same asset twice", { items: [{ id: A }, { id: A }] }],
+    ["the same asset in capitals", { items: [{ id: A }, { id: A.toUpperCase() }] }],
     ["a negative amount", { items: [{ id: A, amount: -1 }] }],
     ["an amount as text", { items: [{ id: A, amount: "5" }] }],
     ["a null amount", { items: [{ id: A, amount: null }] }],

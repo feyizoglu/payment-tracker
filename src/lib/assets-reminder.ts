@@ -30,10 +30,6 @@ export async function sendAssetsReminders(db: Db, now: Date): Promise<AssetsRemi
       if (!checked_at || now.getTime() - Date.parse(checked_at) > FRESH_MS) due.add(user_id);
     if (data.length < PAGE) break;
   }
-  const none: NudgeResult = {
-    push: { sent: 0, invalidTokens: [], errors: [] },
-    webPush: { sent: 0, expiredEndpoints: [], errors: [] },
-  };
-  const sent = due.size > 0 ? await sendNudge(db, [...due], () => MESSAGE, TARGET) : none;
+  const sent = await sendNudge(db, [...due], () => MESSAGE, TARGET);
   return { users: due.size, ...sent, errors };
 }

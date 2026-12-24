@@ -39,22 +39,14 @@ async function unlearnedByUser(db: Db, errors: string[]): Promise<Map<string, nu
 
 /** The daily nudge to review My Words, sent to every user with an unlearned word. */
 export async function sendWordsReminders(db: Db): Promise<WordsReminderSummary> {
-  const summary: WordsReminderSummary = {
-    users: 0,
-    push: { sent: 0, invalidTokens: [], errors: [] },
-    webPush: { sent: 0, expiredEndpoints: [], errors: [] },
-    errors: [],
-  };
-  const counts = await unlearnedByUser(db, summary.errors);
+  const errors: string[] = [];
+  const counts = await unlearnedByUser(db, errors);
   const userIds = [...counts.keys()];
-  summary.users = userIds.length;
-  if (userIds.length === 0) return summary;
-
-  const { push, webPush } = await sendNudge(
+  const sent = await sendNudge(
     db,
     userIds,
     (userId) => ({ title: WORDS_REMINDER_TITLE, body: wordsReminderBody(counts.get(userId) ?? 0) }),
     { screen: WORDS_REMINDER_SCREEN, url: WORDS_REMINDER_URL }
   );
-  return { ...summary, push, webPush };
+  return { users: userIds.length, ...sent, errors };
 }

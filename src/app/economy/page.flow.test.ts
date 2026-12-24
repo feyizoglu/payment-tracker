@@ -141,6 +141,15 @@ describe("Economy", () => {
     expect(nodes("button").some((n) => textOf(n.props.children) === "Delete")).toBe(true);
   });
 
+  it("renames an asset whose amount is 0", async () => {
+    const fetch = stubFetch((url, init) => (!init?.method && url === "/api/assets" ? [{ ...mine, amount: 0 }] : []));
+    await render();
+    await click("Edit Gram Gold, 0 gr");
+    await type({ type: "text" }, "Safe");
+    await submit();
+    expect(sent(fetch)).toMatchObject({ method: "PATCH", body: { bank_name: "Safe", amount: 0 } });
+  });
+
   it("deletes an asset only after it is confirmed", async () => {
     const fetch = serve();
     await render();

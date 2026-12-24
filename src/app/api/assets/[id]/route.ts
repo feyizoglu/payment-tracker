@@ -4,16 +4,20 @@ import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-// Returns true if userId owns the asset OR is the team owner of the asset's team
-async function canManageAsset(db: ReturnType<typeof supabaseAdmin>, assetId: string, userId: string) {
+// "own" for the person's own asset, "team" for a member's asset in a team they own, else null.
+async function assetAccess(
+  db: ReturnType<typeof supabaseAdmin>,
+  assetId: string,
+  userId: string
+): Promise<"own" | "team" | null> {
   const { data: asset } = await db
     .from("assets")
     .select("user_id, team_id")
     .eq("id", assetId)
     .single();
 
-  if (!asset) return false;
-  if (asset.user_id === userId) return true;
+  if (!asset) return null;
+  if (asset.user_id === userId) return "own";
 
   if (asset.team_id) {
     const { data: membership } = await db
@@ -22,10 +26,10 @@ async function canManageAsset(db: ReturnType<typeof supabaseAdmin>, assetId: str
       .eq("team_id", asset.team_id)
       .eq("user_id", userId)
       .single();
-    return membership?.role === "owner";
+    if (membership?.role === "owner") return "team";
   }
 
-  return false;
+  return null;
 }
 
 export async function PATCH(
@@ -41,7 +45,8 @@ export async function PATCH(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManageAsset(db, id, userId))) {
+  const access = await assetAccess(db, id, userId);
+  if (!access) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -50,7 +55,8 @@ export async function PATCH(
 
   const { data, error } = await db
     .from("assets")
-    .update({ bank_name, amount, checked_at: new Date().toISOString() })
+    // Only the owner's own look counts, or a team owner's edit would hold back their reminder.
+    .update({ bank_name, amount, ...(access === "own" ? { checked_at: new Date().toISOString() } : {}) })
     .eq("id", id)
     .select("*")
     .single();
@@ -72,7 +78,7 @@ export async function DELETE(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManageAsset(db, id, userId))) {
+  if (!(await assetAccess(db, id, userId))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

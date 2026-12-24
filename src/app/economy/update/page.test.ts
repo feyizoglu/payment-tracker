@@ -88,6 +88,7 @@ describe("Update amounts", () => {
     await type(LIRA, "9");
     await submit();
     expect(field(LIRA).props.value).toBe("9");
+    expect(shows("Could not update")).toBe(true);
     expect(button("Save").props.disabled).toBe(false);
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -102,6 +103,33 @@ describe("Update amounts", () => {
     await vi.waitFor(() => expect(sent(fetch)).toBeDefined());
     expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
     finish(null);
+  });
+
+  it("stays on the page the person moved to while the save was running", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    const fetch = serve(() => new Promise((resolve) => (finish = resolve)));
+    await render();
+    const save = nodes("form").at(-1)!.props.onSubmit as (e: unknown) => Promise<void>;
+    const saved = save({ preventDefault: () => undefined });
+    await vi.waitFor(() => expect(sent(fetch)).toBeDefined());
+    await unmount();
+    finish(null);
+    await saved;
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("shows when an amount was last updated", async () => {
+    list = [asset({ checked_at: new Date().toISOString() })];
+    serve();
+    await render();
+    expect(shows("Updated today")).toBe(true);
+  });
+
+  it("shows a loading sign, not an empty page, until the list is there", async () => {
+    stubFetch(() => new Promise(() => undefined));
+    await render();
+    expect(nodes("div").some((n) => n.props.role === "status")).toBe(true);
+    expect(shows("No assets yet")).toBe(false);
   });
 
   it("offers another try when the list does not load", async () => {

@@ -12,9 +12,9 @@ export function TextField({
   onChangeText,
   placeholder,
   hint,
+  error,
   numeric = false,
   large = false,
-  invalid = false,
   autoFocus = false,
   editable = true,
   maxLength,
@@ -29,7 +29,7 @@ export function TextField({
   hint?: string;
   numeric?: boolean;
   large?: boolean; // the one amount a form is about
-  invalid?: boolean; // marks the field a form refused
+  error?: string; // why the form refused this field
   autoFocus?: boolean;
   editable?: boolean;
   maxLength?: number;
@@ -37,11 +37,11 @@ export function TextField({
   autoCorrect?: boolean;
 }) {
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={error ?? hint}>
       <TextInput
-        className={`${inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
-        style={invalid ? { borderColor: "#dc2626" } : undefined}
+        className={`${error ? inputBoxClass.replace("border-gray-400", "border-red-700") : inputBoxClass} ${large ? "h-[60px] text-[26px] font-bold" : "text-base"} ${editable ? "" : "bg-gray-50 text-gray-400"}`}
         accessibilityLabel={accessibilityLabel}
+        accessibilityHint={error}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

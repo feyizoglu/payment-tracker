@@ -29,6 +29,13 @@ export default function UpdateAmounts() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/");
@@ -58,6 +65,8 @@ export default function UpdateAmounts() {
     saving.current = true;
     setBusy(true);
     const refused = await sendJson("/api/assets", "PATCH", { items: checked.items }, t.updateFailed);
+    // The person may have left while this was running; do not pull them back.
+    if (!open.current) return;
     if (!refused) return router.push("/economy");
     if (refused === ASSETS_CHANGED_ERROR) await load();
     setError(refused === ASSETS_CHANGED_ERROR ? t.assetsChanged : t.updateFailed);
@@ -78,6 +87,11 @@ export default function UpdateAmounts() {
           <p className="mt-1 text-[15px] text-gray-600">{t.updateAmountsHint}</p>
         </div>
         {loadFailed ? <ErrorBanner message={t.loadFailed} retryLabel={t.tryAgain} onRetry={() => void load()} /> : null}
+        {!assets && !loadFailed ? (
+          <div role="status" className="flex justify-center py-8">
+            <div className="h-6 w-6 animate-spin rounded-full border-4 border-green-600 border-t-transparent" />
+          </div>
+        ) : null}
         {assets && mine.length === 0 ? <p className="py-6 text-center text-base text-gray-600">{t.noAssets}</p> : null}
         {mine.length > 0 ? (
           <form onSubmit={save} className="flex flex-col gap-4">

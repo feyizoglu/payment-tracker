@@ -1,11 +1,11 @@
 import type { supabaseAdmin } from "@/lib/supabase";
-import { sendExpoPush, type PushMessage } from "@/lib/push";
+import { sendExpoPush, type PushMessage, type PushResult } from "@/lib/push";
 import { sendWebPush, type WebPushResult } from "@/lib/web-push";
 
 type Db = ReturnType<typeof supabaseAdmin>;
 
 export interface NudgeResult {
-  push: { sent: number; invalidTokens: string[]; errors: string[] };
+  push: PushResult;
   webPush: WebPushResult;
 }
 
@@ -21,6 +21,8 @@ export async function sendNudge(
     push: { sent: 0, invalidTokens: [], errors: [] },
     webPush: { sent: 0, expiredEndpoints: [], errors: [] },
   };
+  if (userIds.length === 0) return result;
+
   const { data: devices, error: devicesError } = await db
     .from("devices")
     .select("user_id, expo_push_token")

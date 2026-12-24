@@ -7,7 +7,7 @@ import { sendAssetsReminders } from "@/lib/assets-reminder";
 
 const NOW = new Date("2027-01-15T18:00:00Z");
 const old = "2027-01-01T18:00:00Z";
-const fresh = "2027-01-10T18:00:00Z";
+const fresh = "2027-01-08T18:00:00Z"; // exactly 7 days before NOW
 type Row = { user_id: string; checked_at: string | null };
 const sentNothing = { push: { sent: 0, invalidTokens: [], errors: [] }, webPush: { sent: 0, expiredEndpoints: [], errors: [] } };
 
@@ -42,10 +42,11 @@ describe("sendAssetsReminders", () => {
         { user_id: "mixed", checked_at: fresh },
         { user_id: "mixed", checked_at: old },
         { user_id: "never", checked_at: null },
+        { user_id: "just over", checked_at: "2027-01-08T17:59:59Z" },
       ])
     );
-    expect(reminded()).toEqual(["old", "mixed", "never"]);
-    expect(summary.users).toBe(3);
+    expect(reminded()).toEqual(["old", "mixed", "never", "just over"]);
+    expect(summary.users).toBe(4);
   });
 
   it("opens the update screen and names no bank or amount", async () => {
@@ -58,7 +59,7 @@ describe("sendAssetsReminders", () => {
   it("sends nothing when nobody is due", async () => {
     await remind(makeDb([{ user_id: "fresh", checked_at: fresh }]));
     await remind(makeDb([]));
-    expect(sendNudge).not.toHaveBeenCalled();
+    expect(vi.mocked(sendNudge).mock.calls.map((call) => call[1])).toEqual([[], []]);
   });
 
   it("reads every page", async () => {
