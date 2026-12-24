@@ -25,7 +25,7 @@ describe("shareText", () => {
     expect(await shareText("hi")).toBe("copied");
     vi.stubGlobal("navigator", { share: async () => Promise.reject(new Error("refused")), clipboard: { writeText } });
     expect(await shareText("hi")).toBe("copied");
-    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(writeText.mock.calls).toEqual([["hi"], ["hi"]]);
   });
 
   it("says when neither works", async () => {

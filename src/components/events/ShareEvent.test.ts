@@ -51,6 +51,21 @@ describe("ShareEvent", () => {
     expect(shows("Could not share")).toBe(true);
   });
 
+  it("keeps the copied note with the text that was shared when the checkbox changes meanwhile", async () => {
+    const copied = "Copied, you can paste it into a message";
+    const tick = (checked: boolean) =>
+      run(() => (field({ type: "checkbox" }).props.onChange as (e: unknown) => void)({ target: { checked } }));
+    let finish!: (result: string) => void;
+    shareText.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await render();
+    await click("Share");
+    await tick(true);
+    await run(() => finish("copied"));
+    expect(shows(copied)).toBe(false);
+    await tick(false);
+    expect(shows(copied)).toBe(true);
+  });
+
   it("is hidden while nothing was spent or paid", async () => {
     await render({ ...event, expenses: [] });
     expect(nodes("button")).toEqual([]);
