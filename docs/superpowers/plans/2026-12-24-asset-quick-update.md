@@ -8,12 +8,12 @@
 
 ## Tasks (test first in each)
 
-- [ ] **1. Database:** `checked_at`, `assets_check(p_user uuid, p_items jsonb) returns void`; `src/lib/assets-check.sql.test.ts` runs the schema in PGlite.
-- [ ] **2. Shared logic:** `shared/asset-check.ts`: `ownAssets(assets, userId)`, `checkItems(assets, edits) => { items, invalid }`, `checkedText(checkedAt, now, t)`, `ASSETS_CHANGED_ERROR`; texts in `shared/i18n.ts`.
-- [ ] **3. API:** `PATCH /api/assets`; the single `PATCH` sets `checked_at`.
-- [ ] **4. Web:** `/economy/update`, button and dates on `/economy`, one PIN for all `/economy` pages.
-- [ ] **5. Reminder:** `src/lib/nudge.ts` (sending shared with the words nudge), `src/lib/assets-reminder.ts`, cron route, `vercel.json`.
-- [ ] **6. Mobile:** `asset-check.tsx`, button and dates, notification tap goes through the Economy tab so its PIN applies.
+- [x] **1. Database:** `checked_at`, `assets_check(p_user uuid, p_items jsonb) returns void`; `src/lib/assets-check.sql.test.ts` runs the schema in PGlite.
+- [x] **2. Shared logic:** `shared/asset-check.ts`: `ownAssets(assets, userId)`, `checkItems(assets, edits) => { items, invalid }`, `checkedText(checkedAt, now, t)`, `ASSETS_CHANGED_ERROR`; texts in `shared/i18n.ts`.
+- [x] **3. API:** `PATCH /api/assets`; the single `PATCH` sets `checked_at`.
+- [x] **4. Web:** `/economy/update`, button and dates on `/economy`, one PIN for all `/economy` pages.
+- [x] **5. Reminder:** `src/lib/nudge.ts` (sending shared with the words nudge), `src/lib/assets-reminder.ts`, cron route, `vercel.json`.
+- [x] **6. Mobile:** `asset-check.tsx`, button and dates, notification tap goes through the Economy tab so its PIN applies.
 
 ## Review Focus
 
