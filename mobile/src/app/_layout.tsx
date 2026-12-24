@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { APP_FONTS } from '@/lib/fonts';
 import { getStoredLanguage, setStoredLanguage } from '@/lib/language-storage';
 import { applyTheme, getStoredTheme } from '@/lib/theme-storage';
+import { occurrenceEditRoute } from '@/lib/occurrence-edit';
 import { editFromNotificationData, monthFromNotificationData, opensAssetCheck, opensWordsReview } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
@@ -52,7 +53,7 @@ function RootNavigator() {
     // `tap` makes a second tap for the same month re-apply it after the user browsed away.
     router.navigate(month ? { pathname: '/', params: { month, tap: request.identifier } } : '/');
     const edit = editFromNotificationData(request.content.data);
-    if (edit && !lock.gameMode) router.push({ pathname: '/occurrence-edit', params: { kind: 'recurring', ...edit } });
+    if (edit && !lock.gameMode) router.push(occurrenceEditRoute({ kind: 'recurring', ...edit }, edit.dueDate));
   }, [ready, lockReady, isAuthenticated, lastNotification, lock.gameMode]);
 
   // Runs after the guards let the tabs back in; navigating from the PIN screen itself could

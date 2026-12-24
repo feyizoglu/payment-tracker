@@ -15,7 +15,7 @@ import { assignableMembers } from "@/lib/payment-form";
 export default function AssetFormScreen() {
   const { t } = useLang();
   const { api, user } = useAuth();
-  const params = useLocalSearchParams<{ bankName?: string }>();
+  const params = useLocalSearchParams<{ bankName?: string; own?: string }>();
 
   const [form, setForm] = useState<AssetFormState>(() => emptyAssetForm({ bankName: params.bankName ?? "" }));
   const [teams, setTeams] = useState<Team[]>([]);
@@ -40,7 +40,11 @@ export default function AssetFormScreen() {
     setForm((prev) => ({ ...prev, [field]: value, ...(field === "teamId" ? { targetUserId: "" } : {}) }));
   }
 
-  const members = useMemo(() => assignableMembers(teams, form.teamId, user?.id), [teams, form.teamId, user?.id]);
+  // The amounts screen lists only own assets, so one added there for a member would seem lost.
+  const members = useMemo(
+    () => (params.own ? [] : assignableMembers(teams, form.teamId, user?.id)),
+    [params.own, teams, form.teamId, user?.id]
+  );
 
   // Gold labels come from the dictionary; fiat is shown as "symbol CODE".
   const goldOptions: SelectOption[] = GOLD_TYPES.map((gold) => ({

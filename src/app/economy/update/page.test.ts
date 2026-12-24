@@ -25,6 +25,11 @@ const hers = asset({ id: "a-3", user_id: "u-2", bank_name: "Hers" });
 const LIRA = { "aria-label": "Vault, Turkish Lira" };
 const GOLD = { "aria-label": "Safe, Gram Gold" };
 
+const home = {
+  id: "t-1", name: "Home", created_by: "u-1", created_at: "",
+  members: [{ team_id: "t-1", user_id: "u-1", role: "owner", joined_at: "" }, { team_id: "t-1", user_id: "u-2", role: "member", joined_at: "", user: { name: "Hers" } }],
+};
+
 let list: Asset[] = [];
 const serve = (change: () => unknown = () => null) => stubFetch((_url, init) => (init?.method ? change() : list));
 const render = () => mount(createElement(LanguageProvider, { initialLang: "en" }, createElement(UpdateAmounts)));
@@ -164,11 +169,12 @@ describe("Update amounts", () => {
     expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
   });
 
-  it("offers my teams when adding", async () => {
-    stubFetch((url) => (url === "/api/teams" ? [{ id: "t-1", name: "Home", owner_id: "u-1", members: [] }] : list));
+  it("offers my teams when adding, but not their members, whose assets are not on this page", async () => {
+    stubFetch((url) => (url === "/api/teams" ? [home] : list));
     await render();
     await click("Add a new bank or asset");
-    expect(button("Home")).toBeDefined();
+    await click("Home");
+    expect(shows("Hers")).toBe(false);
   });
 
   it("does not let an asset be added while the amounts are being saved", async () => {

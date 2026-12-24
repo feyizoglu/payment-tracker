@@ -19,8 +19,8 @@ function messageFor(due: Occurrence[]) {
   const names = due.map((o) => o.name).join(", ");
   const day = format(due[0].dueDate, "d MMMM", { locale: tr });
   return due.length === 1
-    ? { title: "💳 Ekstreni kontrol et", body: `${names}: son ödeme ${day} görünüyor, tutar boş. Tarihi ve tutarı güncelle.` }
-    : { title: "💳 Ekstrelerini kontrol et", body: `${names}: son ödeme ${day} görünüyor, tutarlar boş. Tarihleri ve tutarları güncelle.` };
+    ? { title: "💳 Yaklaşan ödemeni güncelle", body: `${names}: son ödeme ${day} görünüyor, tutar boş. Tarihi ve tutarı güncelle.` }
+    : { title: "💳 Yaklaşan ödemelerini güncelle", body: `${names}: son ödeme ${day} görünüyor, tutarlar boş. Tarihleri ve tutarları güncelle.` };
 }
 
 function targetFor(due: Occurrence[]): NudgeTarget {

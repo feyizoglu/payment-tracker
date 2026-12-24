@@ -67,7 +67,11 @@ export function shouldShowScope(
 
 // Route targets for the two edit entry points on an occurrence row. Built here rather
 // than inline in the screens so the param names stay in sync with parseOccurrenceRef.
-export function occurrenceEditRoute(occurrence: Occurrence, dueDate: string, draft?: EditDraft) {
+export function occurrenceEditRoute(
+  occurrence: Pick<Occurrence, "kind" | "sourceId" | "installmentIndex" | "period">,
+  dueDate: string,
+  draft?: EditDraft
+) {
   return {
     pathname: "/occurrence-edit" as const,
     params: {

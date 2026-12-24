@@ -4,12 +4,13 @@ import { act, createElement } from "react";
 import type { Payment } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
-  draft: {} as { date?: string; amount?: string; scope?: string },
+  draft: {} as Record<string, string>,
   form: null as null | { onSubmit: () => void },
   date: null as null | { value: string; onChange: (v: string) => void },
   lines: null as null | { lines: { currency: string; amount: string }[]; onChange: (v: { currency: string; amount: string }[]) => void },
   put: vi.fn(async (_url: string, _body: unknown) => undefined),
   payments: [] as unknown[],
+  recurrings: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -29,7 +30,7 @@ vi.mock("@ptracker/shared/i18n", async (importOriginal) => {
 vi.mock("@/lib/auth-context", () => {
   const auth = {
     api: {
-      get: async (url: string) => (url.startsWith("/api/payments") ? state.payments : []),
+      get: async (url: string) => (url.startsWith("/api/payments") ? state.payments : state.recurrings),
       put: state.put,
     },
     user: { id: "u1" },
@@ -100,6 +101,7 @@ beforeEach(() => {
   state.lines = null;
   state.put.mockClear();
   state.payments = [plan];
+  state.recurrings = [];
   state.draft = {};
 });
 
@@ -144,6 +146,18 @@ describe("OccurrenceEditScreen submit", () => {
     await act(async () => root?.render(createElement(OccurrenceEditScreen)));
     await act(async () => state.form!.onSubmit());
     expect(state.put).toHaveBeenCalledWith("/api/payments/p1/day-forward", { from_installment_index: 2, day: 20, amounts: [] });
+  });
+
+  it("opens a reminder whose date moved to another month after the notification was sent", async () => {
+    const entry = { id: "e1", recurring_id: "r1", period: "2027-01-01", amount: 900, is_paid: false, paid_at: null, due_date: "2027-02-02", created_at: "" };
+    state.recurrings = [
+      { id: "r1", team_id: null, user_id: "u1", name: "Axess", currency: "TRY", day_of_month: 30, start_month: "2026-01-01", end_month: null, created_at: "", entries: [entry] },
+    ];
+    state.draft = { kind: "recurring", sourceId: "r1", installmentIndex: "", period: "2027-01-01", dueDate: "2027-01-30" };
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    expect(state.date?.value).toBe("2027-02-02");
+    expect(state.lines?.lines).toEqual([{ currency: "TRY", amount: "900" }]);
   });
 
   it("does not store the date when only the amount changes", async () => {

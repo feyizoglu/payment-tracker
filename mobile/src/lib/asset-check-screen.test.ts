@@ -151,6 +151,7 @@ describe("AssetCheckScreen", () => {
     state.get.mockResolvedValue([asset({ user_id: "u2" })]);
     await mount();
     expect(state.texts).toContain("No assets yet");
+    expect(state.add).toMatchObject({ disabled: false });
     expect(form().disabled).toBe(true);
   });
 
@@ -225,7 +226,7 @@ describe("AssetCheckScreen", () => {
     await mount();
     await type(LIRA, "9");
     (state.add as { onPress: () => void }).onPress();
-    expect(state.push).toHaveBeenCalledWith("/asset-form");
+    expect(state.push).toHaveBeenCalledWith({ pathname: "/asset-form", params: { own: "1" } });
     state.get.mockResolvedValue([asset({}), asset({ id: "a9", bank_name: "Harbor", amount: 40 })]);
     await act(async () => (state.focus as () => void)());
     expect([...state.fields.keys()]).toEqual([LIRA, "Harbor, Turkish Lira"]);

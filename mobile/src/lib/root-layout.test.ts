@@ -150,7 +150,7 @@ describe("RootNavigator notification deep link", () => {
     await render();
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1" } });
     expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith({ pathname: "/occurrence-edit", params: { kind: "recurring", ...card.edit } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/occurrence-edit", params: { kind: "recurring", installmentIndex: "", ...card.edit } });
   });
 
   it("does not open the edit form in game mode, or for a reminder that names no payment", async () => {

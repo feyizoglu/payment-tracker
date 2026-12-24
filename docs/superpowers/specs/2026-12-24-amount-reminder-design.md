@@ -15,6 +15,8 @@ fill in the real date and amount.
 - Only monthly payments, only when that month has no amount and is not paid. Filling in the amount stops it.
 - One message per person, naming the payments and the shown date. No email.
 - A tap opens the edit form on the phone when there is one payment, otherwise the month. The web opens the month.
+- Any monthly payment without an amount counts, not only cards, so the text names no statement.
+- A run that fails is not repeated the next day; the reminder on the evening before still comes.
 - The existing reminder on the evening before stays.
 
 ## Design

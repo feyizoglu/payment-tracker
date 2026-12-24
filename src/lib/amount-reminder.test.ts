@@ -48,7 +48,7 @@ describe("sendAmountReminders", () => {
   it("asks the owner for the date and amount of a payment due in five days, and opens it", async () => {
     const summary = await remind([card()]);
     const message = {
-      title: "💳 Ekstreni kontrol et",
+      title: "💳 Yaklaşan ödemeni güncelle",
       body: "Axess: son ödeme 10 Ocak görünüyor, tutar boş. Tarihi ve tutarı güncelle.",
     };
     expect(phones()).toEqual([
@@ -61,7 +61,7 @@ describe("sendAmountReminders", () => {
   it("puts one person's payments in one message that opens the month, and keeps people apart", async () => {
     await remind([card(), card({ id: "r2", name: "Bonus" }), card({ id: "r3", name: "World", user_id: "u2" })]);
     const grouped = {
-      title: "💳 Ekstrelerini kontrol et",
+      title: "💳 Yaklaşan ödemelerini güncelle",
       body: "Axess, Bonus: son ödeme 10 Ocak görünüyor, tutarlar boş. Tarihleri ve tutarları güncelle.",
     };
     expect(phones()).toMatchObject([

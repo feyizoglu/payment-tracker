@@ -161,7 +161,7 @@ export default function UpdateAmounts() {
         ) : null}
       </main>
       {adding ? (
-        <AddAssetDialog teams={teams} meId={meId} bankName="" onClose={() => setAdding(false)} onSaved={() => void load()} />
+        <AddAssetDialog teams={teams} meId={meId} bankName="" ownOnly onClose={() => setAdding(false)} onSaved={() => void load()} />
       ) : null}
     </div>
   );

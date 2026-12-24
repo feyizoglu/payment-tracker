@@ -117,7 +117,7 @@ function AssetCheck() {
           accessibilityRole="button"
           disabled={busy}
           className="min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-surface active:opacity-60 disabled:opacity-60"
-          onPress={() => router.push("/asset-form")}>
+          onPress={() => router.push({ pathname: "/asset-form", params: { own: "1" } })}>
           <Text className="text-[15px] font-semibold text-gray-900">{t.addBankOrAsset}</Text>
         </Pressable>
       ) : null}
