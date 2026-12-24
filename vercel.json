@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/send-words-reminders",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/send-assets-reminders",
+      "schedule": "0 18 1,15 * *"
     }
   ]
 }
