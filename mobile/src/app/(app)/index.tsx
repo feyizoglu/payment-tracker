@@ -138,10 +138,11 @@ export default function Payments() {
 
   // A team the user has left cannot stay the filter, or the month would look empty.
   const activeFilter = filter === "personal" || teams.some((team) => team.id === filter) ? filter : "all";
-  const occurrences = useMemo(
-    () => filterByTeam(getOccurrencesForMonth(payments, recurrings, year, month), activeFilter),
-    [payments, recurrings, year, month, activeFilter]
+  const occurrencesOf = useCallback(
+    (y: number, m: number) => filterByTeam(getOccurrencesForMonth(payments, recurrings, y, m), activeFilter),
+    [payments, recurrings, activeFilter]
   );
+  const occurrences = useMemo(() => occurrencesOf(year, month), [occurrencesOf, year, month]);
 
   const shiftMonth = useCallback((delta: number) => {
     setSelectedDay(null);
@@ -303,7 +304,7 @@ export default function Payments() {
           <PaymentsCalendar
             year={year}
             month={month}
-            occurrences={occurrences}
+            occurrencesOf={occurrencesOf}
             people={people}
             meId={user?.id}
             selectedDay={selectedDay}

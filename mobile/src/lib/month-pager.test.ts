@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { act, createElement } from "react";
+
+type Handler = (e: { translationX: number; velocityX: number }) => void;
+type Style = Record<string, unknown>;
+interface Shared {
+  get: () => number;
+  set: (v: number | { to: number }) => void;
+}
+
+const state = vi.hoisted(() => ({
+  shared: [] as Shared[],
+  slides: [] as number[],
+  views: [] as Record<string, unknown>[],
+  handlers: {} as Record<string, Handler>,
+  styles: [] as (() => Style)[],
+}));
+
+vi.mock("react-native", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  return {
+    View: (props: Record<string, unknown>) => {
+      state.views.push(props);
+      return h(Fragment, null, props.children as never);
+    },
+  };
+});
+vi.mock("react-native-gesture-handler", async () => {
+  const { Fragment, createElement: h } = await import("react");
+  const pass = ({ children }: { children?: unknown }) => h(Fragment, null, children as never);
+  const pan: unknown = new Proxy({}, {
+    get: (_t, name: string) => (value: Handler) => {
+      state.handlers[name] = value;
+      return pan;
+    },
+  });
+  return { Gesture: { Pan: () => pan }, GestureDetector: pass, GestureHandlerRootView: pass };
+});
+vi.mock("react-native-reanimated", async () => {
+  const { Fragment, createElement: h, useState } = await import("react");
+  return {
+    default: {
+      View: (props: { children?: unknown; onLayout?: (e: unknown) => void }) => {
+        props.onLayout?.({ nativeEvent: { layout: { width: 300 } } });
+        return h(Fragment, null, props.children as never);
+      },
+    },
+    Extrapolation: { CLAMP: "clamp" },
+    interpolate: (x: number, input: number[], output: number[]) => {
+      const at = Math.max(input[0], Math.min(input[2], x));
+      const i = at < input[1] ? 0 : 1;
+      return output[i] + (at - input[i]) * (output[i + 1] - output[i]);
+    },
+    useAnimatedStyle: (style: () => Style) => void state.styles.push(style),
+    useSharedValue: (first: number) =>
+      useState(() => {
+        let value = first;
+        const shared: Shared = {
+          get: () => value,
+          set: (next) => {
+            if (typeof next === "number") value = next;
+            else state.slides.push((value = next.to));
+          },
+        };
+        state.shared.push(shared);
+        return shared;
+      })[0],
+    withTiming: (to: number) => ({ to }),
+  };
+});
+vi.mock("react-native-worklets", () => ({ scheduleOnRN: (fn: (n: number) => void, n: number) => fn(n) }));
+
+import { MonthPager } from "@/components/month-pager";
+
+const { createRoot } = createRequire(import.meta.url)("react-dom/client") as {
+  createRoot: (c: unknown) => { render(node: unknown): void; unmount(): void };
+};
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: ReturnType<typeof createRoot>;
+const onShiftMonth = vi.fn<(delta: number) => void>();
+const drawn = vi.fn((_y: number, _m: number) => null);
+
+async function render(year: number, month: number) {
+  state.views = [];
+  state.styles = [];
+  drawn.mockClear();
+  await act(async () =>
+    root.render(createElement(MonthPager, { year, month, heightOf: (_y, m) => (m === 0 ? 300 : 250), renderMonth: drawn, onShiftMonth }))
+  );
+}
+
+const frame = () => state.styles[0]();
+const offset = () => (state.styles[1]().transform as { translateX: number }[])[0].translateX;
+function drag(dx: number, speed = 0) {
+  const e = { translationX: dx, velocityX: speed };
+  state.handlers.onStart({ translationX: 0, velocityX: 0 });
+  state.handlers.onUpdate(e);
+  return () => {
+    state.handlers.onEnd(e);
+    state.handlers.onFinalize(e);
+  };
+}
+
+beforeEach(async () => {
+  vi.stubGlobal("window", { HTMLIFrameElement: class {} });
+  Object.assign(state, { shared: [], slides: [], handlers: {} });
+  onShiftMonth.mockClear();
+  const listeners = { addEventListener: () => undefined, removeEventListener: () => undefined };
+  root = createRoot({ nodeType: 1, nodeName: "DIV", tagName: "DIV", ownerDocument: { nodeType: 9, ...listeners }, ...listeners });
+  await render(2026, 11);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});
+
+describe("MonthPager", () => {
+  it("draws the month between its neighbours, which cannot be tapped or read out", () => {
+    expect(drawn.mock.calls).toEqual([[2026, 10], [2026, 11], [2027, 0]]);
+    expect(state.views.map((v) => [v.pointerEvents, v.accessibilityElementsHidden])).toEqual([["none", true], ["auto", false], ["none", true]]);
+    expect(state.views.map((v) => (v.style as Style).left)).toEqual(["-100%", "0%", "100%"]);
+  });
+
+  it("keeps the month under the finger and grows towards a taller neighbour", () => {
+    drag(-150);
+    expect(offset()).toBe(-150);
+    expect(frame().height).toBe(275);
+  });
+
+  it("slides on to the next month and stays there once it is shown", async () => {
+    drag(-150)();
+    expect(onShiftMonth.mock.calls).toEqual([[1]]);
+    await render(2027, 0);
+    expect(offset()).toBe(-300);
+    expect(state.slides).toHaveLength(1);
+    expect(state.views.map((v) => (v.style as Style).left)).toEqual(["0%", "100%", "200%"]);
+  });
+
+  it("springs back after a short drag", () => {
+    drag(-40)();
+    expect(onShiftMonth).not.toHaveBeenCalled();
+    expect(offset()).toBe(0);
+  });
+
+  it("springs back when the system takes the gesture away", () => {
+    drag(-150);
+    state.handlers.onFinalize({ translationX: -150, velocityX: 0 });
+    expect(onShiftMonth).not.toHaveBeenCalled();
+    expect(offset()).toBe(0);
+  });
+
+  it("slides when an arrow changes the month and jumps to a far one", async () => {
+    await render(2027, 0);
+    expect(state.slides).toHaveLength(1);
+    await render(2027, 6);
+    expect(state.slides).toHaveLength(1);
+    expect(offset()).toBe(-7 * 300);
+  });
+});
