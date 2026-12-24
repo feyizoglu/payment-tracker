@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { GET, PATCH } from "./route";
+import { DELETE, GET, PATCH } from "./route";
 
 // Minimal stub of the fluent chain GET uses:
 // .from("users").select(...).eq("id", ...).maybeSingle() → { data, error }
@@ -128,5 +128,55 @@ describe("PATCH /api/users/me", () => {
 
     expect(res.status).toBe(200);
     expect(ops).toEqual([["update", { color: "#f00" }], ["eq", "id", "u-1"]]);
+  });
+});
+
+describe("DELETE /api/users/me", () => {
+  const send = (body?: unknown) =>
+    DELETE(
+      new Request("http://localhost/api/users/me", {
+        method: "DELETE",
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }) as never
+    );
+  const rpc = vi.fn();
+
+  beforeEach(() => {
+    rpc.mockReset().mockResolvedValue({ data: true, error: null });
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@x.com" } as never);
+    vi.mocked(supabaseAdmin).mockReturnValue({ rpc } as never);
+  });
+
+  it("401s without a session, without touching the database", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue(null as never);
+    expect((await send({ lang: "tr" })).status).toBe(401);
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it("deletes the session's own account, whatever id the body carries", async () => {
+    const res = await send({ lang: "tr", id: "u-2", p_user: "u-2" });
+    expect(res.status).toBe(204);
+    expect(rpc.mock.calls).toEqual([["account_delete", { p_user: "u-1", p_label: "Silinen kullanıcı" }]]);
+  });
+
+  it.each([[{ lang: "en" }], [{ lang: "__proto__" }], [{ lang: 5 }], [null], [undefined]])("uses the English label for %j", async (body) => {
+    await send(body);
+    expect(rpc.mock.calls[0][1].p_label).toBe("Deleted user");
+  });
+
+  it("counts an account that is already gone as deleted", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: false, error: null });
+    expect((await send({ lang: "en" })).status).toBe(204);
+    warn.mockRestore();
+  });
+
+  it("500s without the database's own message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: null, error: { message: "deadlock detected" } });
+    const res = await send({ lang: "en" });
+    expect(res.status).toBe(500);
+    await expect(res.json()).resolves.toEqual({ error: "Could not delete the account" });
+    log.mockRestore();
   });
 });
