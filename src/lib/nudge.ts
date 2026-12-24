@@ -9,30 +9,41 @@ export interface NudgeResult {
   webPush: WebPushResult;
 }
 
-/** Sends one message to every phone and browser of these people, and forgets the dead addresses.
- * A tap opens `screen` in the phone app and `url` on the web. */
+/** What a tap opens: `url` on the web, the rest is the data the phone app reads. */
+export interface NudgeTarget {
+  url: string;
+  screen?: string;
+  month?: string;
+  edit?: { sourceId: string; period: string; dueDate: string };
+}
+
+/** Sends one message to every phone and browser of these people, and forgets the dead addresses. */
 export async function sendNudge(
   db: Db,
   userIds: string[],
   message: (userId: string) => { title: string; body: string },
-  target: { screen: string; url: string }
+  target: NudgeTarget | ((userId: string) => NudgeTarget)
 ): Promise<NudgeResult> {
   const result: NudgeResult = {
     push: { sent: 0, invalidTokens: [], errors: [] },
     webPush: { sent: 0, expiredEndpoints: [], errors: [] },
   };
   if (userIds.length === 0) return result;
+  const targetOf = typeof target === "function" ? target : () => target;
 
   const { data: devices, error: devicesError } = await db
     .from("devices")
     .select("user_id, expo_push_token")
     .in("user_id", userIds);
   if (devicesError) result.push.errors.push(`devices query failed: ${devicesError.message}`);
-  const messages: PushMessage[] = (devices ?? []).map((d) => ({
-    to: d.expo_push_token,
-    ...message(d.user_id),
-    data: { screen: target.screen },
-  }));
+  const messages: PushMessage[] = (devices ?? []).map((d) => {
+    const { screen, month, edit } = targetOf(d.user_id);
+    return {
+      to: d.expo_push_token,
+      ...message(d.user_id),
+      data: { ...(screen && { screen }), ...(month && { month }), ...(edit && { edit }) },
+    };
+  });
   const expo = await sendExpoPush(messages);
   result.push = { sent: expo.sent, invalidTokens: expo.invalidTokens, errors: [...result.push.errors, ...expo.errors] };
   if (expo.invalidTokens.length > 0) {
@@ -50,7 +61,7 @@ export async function sendNudge(
     byUser.set(sub.user_id, [...(byUser.get(sub.user_id) ?? []), { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth }]);
   }
   for (const [userId, subs] of byUser) {
-    const web = await sendWebPush(subs, { ...message(userId), url: target.url });
+    const web = await sendWebPush(subs, { ...message(userId), url: targetOf(userId).url });
     result.webPush.sent += web.sent;
     result.webPush.expiredEndpoints.push(...web.expiredEndpoints);
     for (const e of web.errors) if (!result.webPush.errors.includes(e)) result.webPush.errors.push(e);

@@ -19,6 +19,7 @@ vi.mock("expo-router", async () => {
   return {
     router: {
       navigate: vi.fn(),
+      push: vi.fn(),
       replace: vi.fn(),
       dismissAll: vi.fn(),
       canDismiss: () => state.canDismiss,
@@ -140,6 +141,26 @@ describe("RootNavigator notification deep link", () => {
     await render();
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2026-03", tap: "n1" } });
+  });
+
+  const card = { month: "2027-01", edit: { sourceId: "r1", period: "2027-01-01", dueDate: "2027-01-10" } };
+
+  it("opens the edit form of the one payment a reminder asks to fill in, over its month", async () => {
+    state.response = tap("e1", card);
+    await render();
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/", params: { month: "2027-01", tap: "e1" } });
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/occurrence-edit", params: { kind: "recurring", ...card.edit } });
+  });
+
+  it("does not open the edit form in game mode, or for a reminder that names no payment", async () => {
+    state.gameMode = true;
+    state.response = tap("e1", card);
+    await render();
+    state.gameMode = false;
+    state.response = tap("n2", { month: "2027-01" });
+    await render();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("opens the My Words review for the daily words nudge", async () => {

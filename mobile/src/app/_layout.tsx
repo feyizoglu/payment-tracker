@@ -15,7 +15,7 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { APP_FONTS } from '@/lib/fonts';
 import { getStoredLanguage, setStoredLanguage } from '@/lib/language-storage';
 import { applyTheme, getStoredTheme } from '@/lib/theme-storage';
-import { monthFromNotificationData, opensAssetCheck, opensWordsReview } from '@/lib/push';
+import { editFromNotificationData, monthFromNotificationData, opensAssetCheck, opensWordsReview } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,7 +30,8 @@ function RootNavigator() {
   // sign-out and sign-in would replay it.
   const handledTapRef = useRef<string | null>(null);
 
-  // A tapped payment reminder opens the Payments tab on the month it is about; the My Words
+  // A tapped payment reminder opens the Payments tab on the month it is about, and over it the
+  // edit form when it asks for the date and amount of one payment; the My Words
   // nudge opens the review and the assets reminder the amounts, which game mode keeps closed.
   useEffect(() => {
     // Wait for the saved lock too: until it loads only the spinner is mounted and game mode is unknown.
@@ -50,6 +51,8 @@ function RootNavigator() {
     const month = monthFromNotificationData(request.content.data);
     // `tap` makes a second tap for the same month re-apply it after the user browsed away.
     router.navigate(month ? { pathname: '/', params: { month, tap: request.identifier } } : '/');
+    const edit = editFromNotificationData(request.content.data);
+    if (edit && !lock.gameMode) router.push({ pathname: '/occurrence-edit', params: { kind: 'recurring', ...edit } });
   }, [ready, lockReady, isAuthenticated, lastNotification, lock.gameMode]);
 
   // Runs after the guards let the tabs back in; navigating from the PIN screen itself could
