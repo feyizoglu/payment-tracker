@@ -1,6 +1,7 @@
 "use client";
 
 import { signIn, useSession } from "next-auth/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { CreditCard, Users, Calendar, TrendingDown } from "lucide-react";
@@ -19,8 +20,11 @@ export default function LandingPage() {
 
   if (status === "loading" || status === "authenticated") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+        <PrivacyFooter />
       </div>
     );
   }
@@ -82,7 +86,19 @@ export default function LandingPage() {
           </div>
         ))}
       </section>
+
+      <PrivacyFooter />
     </div>
+  );
+}
+
+// Shown while the session loads too, so the link is in the server-rendered HTML.
+function PrivacyFooter() {
+  const { lang, t } = useLang();
+  return (
+    <footer className="pb-8 text-center text-sm text-gray-500">
+      <Link href={`/privacy#${lang}`} className="hover:underline">{t.privacyPolicy}</Link>
+    </footer>
   );
 }
 

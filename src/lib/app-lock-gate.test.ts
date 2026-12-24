@@ -9,9 +9,10 @@ describe("lockScreenFor", () => {
     expect(lockScreenFor("/economy", EMPTY_LOCK, false)).toBe("none");
   });
 
-  it("keeps sign-in and the games open in game mode, locks everything else", () => {
+  it("keeps sign-in, the privacy policy and the games open in game mode, locks everything else", () => {
     const game = { ...withPin, gameMode: true };
     expect(lockScreenFor("/", game, false)).toBe("none");
+    expect(lockScreenFor("/privacy", game, false)).toBe("none");
     expect(lockScreenFor("/games", game, false)).toBe("none");
     expect(lockScreenFor("/games/imposter", game, false)).toBe("none");
     expect(lockScreenFor("/dashboard", game, false)).toBe("game");
@@ -33,8 +34,9 @@ describe("lockScreenFor", () => {
 });
 
 describe("rendersBeforeLockRead", () => {
-  it("only lets sign-in and the games render before the lock is read", () => {
+  it("only lets sign-in, the privacy policy and the games render before the lock is read", () => {
     expect(rendersBeforeLockRead("/")).toBe(true);
+    expect(rendersBeforeLockRead("/privacy")).toBe(true);
     expect(rendersBeforeLockRead("/games")).toBe(true);
     expect(rendersBeforeLockRead("/games/imposter")).toBe(true);
     expect(rendersBeforeLockRead("/gamesx")).toBe(false);

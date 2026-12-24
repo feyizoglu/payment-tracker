@@ -1,0 +1,152 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy – Payment Tracker",
+  description: "What Payment Tracker stores, why, and how to have it deleted",
+};
+
+const CONTACT_EMAIL = "feyizoglutolgahan@gmail.com";
+
+interface Policy {
+  lang: "en" | "tr";
+  title: string;
+  updated: string;
+  intro: string;
+  sections: { heading: string; items: string[] }[];
+  contactHeading: string;
+  contact: string;
+}
+
+// Both languages are on the page: it is read by people who have not signed in or picked a language.
+const POLICIES: Policy[] = [
+  {
+    lang: "en",
+    title: "Privacy Policy",
+    updated: "Last updated: 24 December 2026",
+    intro:
+      "Payment Tracker (PayTrack) is a personal, non-commercial app for tracking payments, shared expenses and savings. This policy covers the website and the mobile app.",
+    sections: [
+      {
+        heading: "What we store",
+        items: [
+          "From your Google account, when you sign in: your name, email address and profile picture. We do not ask for access to your Gmail, contacts, calendar or files.",
+          "What you enter: payments, recurring entries, savings and assets, teams, events, shared expenses and vocabulary words.",
+          "If you turn on notifications: a push token for your phone or browser.",
+          "On your own device: your session, language, currency, theme, app lock and game settings, a copy of your word list for Word Race and, for the Android home-screen widget, a copy of your upcoming payments and the names of the people in your teams.",
+        ],
+      },
+      {
+        heading: "How we use it",
+        items: [
+          "To sign you in, show your records and send the payment and word reminders.",
+          "We do not sell your data, show ads, use analytics trackers or use your data to train AI models.",
+          "Data from your Google account is used only for signing you in, emailing you payment reminders, letting people find you by email when they invite you, and showing who you are to the people you share with.",
+        ],
+      },
+      {
+        heading: "Who can see it",
+        items: [
+          "People in your teams see your name, email address, profile picture and the records shared there. People in your events see your name, email address and the expenses there.",
+          "The developer runs the database and can access it to maintain the app.",
+          "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Resend (reminder emails), Expo (notifications and app updates), and Apple and your browser's push service (notifications).",
+          "Your device, or our server if that fails, looks up the words you add in a public dictionary service (dictionaryapi.dev). That service sees the word and the IP address the request comes from, not your name or email address.",
+        ],
+      },
+      {
+        heading: "Keeping and deleting data",
+        items: [
+          "Your data is kept until you delete it or ask us to delete your account.",
+          "To get a copy of your data, correct it or delete your account, write to the address below. We delete accounts by hand after we receive your request.",
+          "Deleting an account deletes its payments, recurring entries, assets and words, and the teams and events it created, including the records other people added there. In events created by someone else, your expenses stay so that the balances of the others do not change, but your name and email address are removed from them.",
+          "You can remove the app's access to your Google account at any time at myaccount.google.com/connections.",
+        ],
+      },
+    ],
+    contactHeading: "Contact",
+    contact: "Questions and deletion requests:",
+  },
+  {
+    lang: "tr",
+    title: "Gizlilik Politikası",
+    updated: "Son güncelleme: 24 Aralık 2026",
+    intro:
+      "Payment Tracker (PayTrack); ödemeleri, ortak harcamaları ve birikimleri takip etmek için yapılmış, ticari olmayan kişisel bir uygulamadır. Bu politika web sitesini ve mobil uygulamayı kapsar.",
+    sections: [
+      {
+        heading: "Sakladığımız veriler",
+        items: [
+          "Giriş yaptığında Google hesabından: adın, e-posta adresin ve profil fotoğrafın. Gmail, kişiler, takvim veya dosyalarına erişim istemeyiz.",
+          "Senin girdiklerin: ödemeler, düzenli kayıtlar, birikim ve varlıklar, takımlar, etkinlikler, ortak harcamalar ve kelimeler.",
+          "Bildirimleri açarsan: telefonunun veya tarayıcının bildirim anahtarı.",
+          "Kendi cihazında: oturumun, dil, para birimi, tema, uygulama kilidi ve oyun ayarların, Kelime Yarışı için kelime listenin bir kopyası ve Android ana ekran widget'ı için yaklaşan ödemelerinin ve takımlarındaki kişilerin adlarının bir kopyası.",
+        ],
+      },
+      {
+        heading: "Verileri nasıl kullanıyoruz",
+        items: [
+          "Giriş yapman, kayıtlarını görmen ve ödeme ile kelime hatırlatmalarını alman için.",
+          "Verilerini satmayız, reklam göstermeyiz, analiz takipçisi kullanmayız ve verilerinle yapay zekâ modeli eğitmeyiz.",
+          "Google hesabından gelen veriler yalnızca giriş yapman, sana ödeme hatırlatma e-postası göndermek, seni davet edenlerin e-posta adresinle bulabilmesi ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
+        ],
+      },
+      {
+        heading: "Verileri kimler görebilir",
+        items: [
+          "Takımlarındaki kişiler adını, e-posta adresini, profil fotoğrafını ve orada paylaşılan kayıtları görür. Etkinliklerindeki kişiler adını, e-posta adresini ve oradaki harcamaları görür.",
+          "Veritabanını geliştirici yönetir ve uygulamanın bakımı için erişebilir.",
+          "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Resend (hatırlatma e-postaları), Expo (bildirimler ve uygulama güncellemeleri), Apple ve tarayıcının bildirim hizmeti (bildirimler).",
+          "Eklediğin kelimeleri cihazın, bu olmazsa sunucumuz, herkese açık bir sözlük hizmetinde (dictionaryapi.dev) arar. Bu hizmet kelimeyi ve isteğin geldiği IP adresini görür; adını ve e-posta adresini görmez.",
+        ],
+      },
+      {
+        heading: "Saklama ve silme",
+        items: [
+          "Verilerin, sen silene veya hesabının silinmesini isteyene kadar saklanır.",
+          "Verilerinin kopyasını almak, düzeltmek veya hesabını sildirmek için aşağıdaki adrese yaz. Hesapları, talebini aldıktan sonra elle sileriz.",
+          "Hesap silinince ödemeleri, düzenli kayıtları, varlıkları ve kelimeleri ile oluşturduğu takımlar ve etkinlikler, başkalarının oraya eklediği kayıtlarla birlikte silinir. Başkasının oluşturduğu etkinliklerde, diğerlerinin bakiyesi değişmesin diye harcamaların kalır, ama adın ve e-posta adresin kaldırılır.",
+          "Uygulamanın Google hesabına erişimini istediğin zaman myaccount.google.com/connections adresinden kaldırabilirsin.",
+        ],
+      },
+    ],
+    contactHeading: "İletişim",
+    contact: "Sorular ve silme talepleri:",
+  },
+];
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-10">
+      <nav className="mb-8 flex items-center justify-between text-sm font-medium text-blue-600 dark:text-blue-400">
+        <Link href="/">PayTrack</Link>
+        <a href="#tr">Türkçe</a>
+      </nav>
+      {POLICIES.map((p) => (
+        <article key={p.lang} id={p.lang} lang={p.lang} className="mb-16">
+          <h1 className="text-3xl font-bold text-gray-900">{p.title}</h1>
+          <p className="mt-1 text-sm text-gray-500">{p.updated}</p>
+          <p className="mt-4 text-gray-700">{p.intro}</p>
+          {p.sections.map((s) => (
+            <section key={s.heading} className="mt-8">
+              <h2 className="text-lg font-semibold text-gray-900">{s.heading}</h2>
+              <ul className="mt-2 list-disc space-y-2 pl-5 text-gray-700">
+                {s.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold text-gray-900">{p.contactHeading}</h2>
+            <p className="mt-2 text-gray-700">
+              {p.contact}{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-blue-600 underline dark:text-blue-400">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
+          </section>
+        </article>
+      ))}
+    </main>
+  );
+}
