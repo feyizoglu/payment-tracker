@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as Device from "expo-device";
-import { createApiClient, type ApiClient } from "./api";
+import { ApiError, createApiClient, type ApiClient } from "./api";
 import { exchangeGoogleIdToken, fetchProfile, type MobileAuthResponse } from "./auth";
 import { getApiUrl } from "./config";
 import { registerForPush, unregisterFromPush } from "./push";
@@ -21,6 +21,7 @@ interface AuthState {
   api: ApiClient;
   signInWithGoogleIdToken: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (lang: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -83,6 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [token, signOut]
   );
 
+  // No onUnauthorized: the dialog has to say what a 401 means here before the app signs out.
+  const deleteAccount = useCallback(
+    async (lang: string) => {
+      const client = createApiClient({ baseUrl: getApiUrl(), getToken: async () => token });
+      await client.del("/api/users/me", { lang });
+    },
+    [token]
+  );
+
   const signInWithGoogleIdToken = useCallback(async (idToken: string) => {
     // A token-less client just for the public sign-in call. It has no
     // onUnauthorized handler on purpose: a bad Google token legitimately 401s
@@ -123,7 +133,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const profile = await fetchProfile((path) => api.get<AuthUser>(path));
         // Sign-out can land while this is in flight; don't resurrect the profile.
         if (!cancelled) setUser(profile);
-      } catch {
+      } catch (e) {
+        // The account was deleted, on another device for example, and this token outlived it.
+        if (!cancelled && e instanceof ApiError && e.code === "account_gone") {
+          await signOut().catch((err) => console.warn("sign-out of a deleted account failed", err));
+        }
         // A 401 already ran the client's onUnauthorized (sign-out). Anything
         // else is transient: leave the profile null, exactly as before.
       }
@@ -131,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [api, token, user]);
+  }, [api, token, user, signOut]);
 
   useEffect(() => {
     jwtRef.current = token;
@@ -167,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     api,
     signInWithGoogleIdToken,
     signOut,
+    deleteAccount,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

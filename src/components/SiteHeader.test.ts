@@ -7,7 +7,8 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { id: "u-1", name: "Test", email: "t@example.com" } }, status: "authenticated" }),
 }));
-vi.mock("next/link", () => ({ default: () => null }));
+const links = vi.hoisted(() => [] as string[]);
+vi.mock("next/link", () => ({ default: ({ href }: { href: string }) => (links.push(href), null) }));
 vi.mock("@/components/PushToggle", () => ({ default: () => null }));
 vi.mock("@/components/ThemePicker", () => ({ default: () => null }));
 
@@ -30,6 +31,20 @@ describe("SiteHeader", () => {
     expect(menu().props.hidden).toBe(false);
     expect(shows("Sign out")).toBe(true);
     expect(shows("t@example.com")).toBe(true);
+  });
+
+  it("offers the privacy policy and deleting the account in the account menu", async () => {
+    await render();
+    expect(shows("Delete my account")).toBe(false);
+    await click("Account menu");
+    expect(links).toContain("/privacy#en");
+    expect(shows("Delete my account")).toBe(true);
+  });
+
+  it("scrolls the account menu when the screen is too low for it, such as a phone held sideways", async () => {
+    await render();
+    expect(menu().props.className).toMatch(/max-h-\[calc\(100dvh-\d+px\)\] .*overflow-y-auto/);
+    expect(menu().props.className).not.toContain("overflow-hidden");
   });
 
   it("keeps one menu open at a time", async () => {

@@ -182,7 +182,7 @@ export interface EventExpense {
   currency: string;
   paid_by: string;
   spent_on: string;
-  created_by: string;
+  created_by: string | null; // null: that person deleted their account
   created_at: string;
   shares: EventExpenseShare[];
 }
@@ -194,7 +194,7 @@ export interface EventSettlement {
   to_participant: string;
   amount_minor: number;
   currency: string;
-  created_by: string;
+  created_by: string | null; // null: that person deleted their account
   created_at: string;
 }
 

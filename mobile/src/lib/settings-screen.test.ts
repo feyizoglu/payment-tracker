@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 
 const state = vi.hoisted(() => ({
   toggles: [] as Array<{ value: string; options: Array<{ value: string }>; onChange: (v: string) => void }>,
+  accountLinks: 0,
   auth: {
     api: { get: async () => [] as unknown[], patch: async () => undefined, post: async () => undefined },
     user: { id: "u1", email: "a@b.c", name: "A" },
@@ -35,6 +36,7 @@ vi.mock("expo-router", async () => {
 vi.mock("@ptracker/shared/i18n", () => ({ useLang: () => ({ t: {}, lang: "en", setLang: vi.fn() }) }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => state.auth }));
 vi.mock("@/lib/theme-storage", () => theme);
+vi.mock("@/components/account-links", () => ({ AccountLinks: () => (state.accountLinks++, null) }));
 vi.mock("@/components/lock/pin-settings", () => ({ PinSettings: () => null }));
 vi.mock("@/components/tab-screen", async () => {
   const { Fragment, createElement: h } = await import("react");
@@ -118,5 +120,13 @@ describe("Settings theme", () => {
     expect(theme.applyTheme).toHaveBeenCalledWith("dark");
     expect(theme.setStoredTheme).toHaveBeenCalledWith("dark");
     expect(themeToggle().value).toBe("dark");
+  });
+});
+
+describe("Settings account links", () => {
+  it("has them on the screen", async () => {
+    state.accountLinks = 0;
+    await render();
+    expect(state.accountLinks).toBeGreaterThan(0);
   });
 });

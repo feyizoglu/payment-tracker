@@ -17,3 +17,11 @@ export function writeRaceList(words: readonly VocabWord[]) {
     // Private mode or full storage: the race just needs a connection next time.
   }
 }
+
+export function clearRaceList() {
+  try {
+    localStorage.removeItem(RACE_LIST_KEY);
+  } catch {
+    // Storage is blocked, so there is no list in it either.
+  }
+}

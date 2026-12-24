@@ -45,6 +45,7 @@ import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as SecureStore from "expo-secure-store";
 import { APP_LOCK_KEY } from "@ptracker/shared/app-lock";
 import { AuthProvider, useAuth } from "./auth-context";
+import { ApiError } from "./api";
 import { exchangeGoogleIdToken, fetchProfile } from "./auth";
 import { registerForPush, type PushOutcome } from "./push";
 import { getNativePushToken } from "./push-native";
@@ -308,5 +309,61 @@ describe("signOut push unregister", () => {
     expect(warn).toHaveBeenCalledWith("push unregister failed", expect.objectContaining({ status: 401 }));
     expect(GoogleSignin.signOut).toHaveBeenCalledTimes(1);
     expect(clearToken).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a restored session's profile", () => {
+  it("signs out when the account no longer exists", async () => {
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found", "account_gone"));
+    await mount();
+    expect(ctx.isAuthenticated).toBe(false);
+    expect(clearToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs a sign-out that fails instead of throwing it away", async () => {
+    const err = new Error("keychain");
+    vi.mocked(fetchProfile).mockRejectedValue(new ApiError(404, "User not found", "account_gone"));
+    vi.mocked(clearToken).mockRejectedValueOnce(err);
+    await mount();
+    expect(warn).toHaveBeenCalledWith("sign-out of a deleted account failed", err);
+  });
+
+  it("leaves the next person signed in when the previous person's answer comes late", async () => {
+    let fail: (e: unknown) => void = () => undefined;
+    vi.mocked(fetchProfile).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await mount();
+    await signOut();
+    await signIn("jwt-B");
+    fail(new ApiError(404, "User not found", "account_gone"));
+    await flush();
+    expect(ctx.isAuthenticated).toBe(true);
+  });
+
+  it.each([
+    ["a server error", new ApiError(500, "boom")],
+    ["a 404 that is not from the route", new ApiError(404, "HTTP 404")],
+  ])("stays signed in after %s", async (_, error) => {
+    vi.mocked(fetchProfile).mockRejectedValue(error);
+    await mount();
+    expect(ctx.isAuthenticated).toBe(true);
+    expect(clearToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteAccount", () => {
+  it("asks the server with the session's token and the language", async () => {
+    await mount();
+    await act(async () => ctx.deleteAccount("tr"));
+    expect(deletes()).toEqual([{ url: "https://api.test/api/users/me", body: { lang: "tr" }, auth: "Bearer jwt-A" }]);
+  });
+
+  it("does not sign out by itself on a 401, so the dialog can say what happened", async () => {
+    await mount();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }));
+    await act(async () => {
+      await expect(ctx.deleteAccount("en")).rejects.toMatchObject({ status: 401 });
+    });
+    expect(ctx.isAuthenticated).toBe(true);
+    expect(clearToken).not.toHaveBeenCalled();
   });
 });
