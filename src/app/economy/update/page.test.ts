@@ -144,6 +144,26 @@ describe("Update amounts", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["are refused", () => new Refused({ error: "Unauthorized" })],
+    ["cannot be reached", () => Promise.reject(new Error("offline"))],
+  ])("still adds a personal asset when my teams %s", async (_why, teams: () => unknown) => {
+    const fetch = stubFetch((url, init) => {
+      if (init?.method) list = [...list, asset({ id: "a-9", bank_name: "Harbor", currency: "USD", amount: 40 })];
+      return url === "/api/teams" ? teams() : list;
+    });
+    await render();
+    await click("Add a new bank or asset");
+    expect(fetch).toHaveBeenCalledWith("/api/teams");
+    await type({ placeholder: "e.g. Chase, HSBC, Gold Safe" }, "Harbor");
+    await type({ placeholder: "0,00" }, "40");
+    await submit();
+    expect(sent(fetch)).toEqual({
+      url: "/api/assets", method: "POST", body: { bank_name: "Harbor", currency: "USD", amount: 40, team_id: null },
+    });
+    expect(field({ "aria-label": "Harbor, US Dollar" }).props.value).toBe("40");
+  });
+
   it("offers my teams when adding", async () => {
     stubFetch((url) => (url === "/api/teams" ? [{ id: "t-1", name: "Home", owner_id: "u-1", members: [] }] : list));
     await render();

@@ -60,11 +60,16 @@ describe("sendAmountReminders", () => {
 
   it("puts one person's payments in one message that opens the month, and keeps people apart", async () => {
     await remind([card(), card({ id: "r2", name: "Bonus" }), card({ id: "r3", name: "World", user_id: "u2" })]);
+    const grouped = {
+      title: "💳 Ekstrelerini kontrol et",
+      body: "Axess, Bonus: son ödeme 10 Ocak görünüyor, tutarlar boş. Tarihleri ve tutarları güncelle.",
+    };
     expect(phones()).toMatchObject([
-      { to: "u1", body: "Axess, Bonus: son ödeme 10 Ocak görünüyor, tutarlar boş. Tarihleri ve tutarları güncelle." },
+      { to: "u1", ...grouped },
       { to: "u2", body: expect.stringContaining("World:") },
     ]);
     expect(phones()[0].data).toEqual({ month: "2027-01" });
+    expect(sendWebPush).toHaveBeenCalledWith([expect.objectContaining({ endpoint: "u1" })], { ...grouped, url: "/dashboard?month=2027-01" });
   });
 
   it.each([
