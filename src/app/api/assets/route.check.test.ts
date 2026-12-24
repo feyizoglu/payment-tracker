@@ -36,7 +36,7 @@ describe("PATCH /api/assets", () => {
     ["not JSON", "{"],
     ["no items", {}],
     ["an empty list", { items: [] }],
-    ["too many items", { items: Array.from({ length: 501 }, () => ({ id: A })) }],
+    ["too many items", { items: Array.from({ length: 501 }, (_, n) => ({ id: A.slice(0, -4) + String(n).padStart(4, "0") })) }],
     ["a null item", { items: [null] }],
     ["a bad id", { items: [{ id: "x" }] }],
     ["the same asset twice", { items: [{ id: A }, { id: A }] }],

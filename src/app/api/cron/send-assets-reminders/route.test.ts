@@ -47,10 +47,12 @@ describe("GET /api/cron/send-assets-reminders", () => {
     expect((await get("Bearer s3cret")).status).toBe(500);
   });
 
-  it("stays green when the only address was a dead one, which is cleaned up", async () => {
+  it.each([
+    ["phone", { push: { sent: 0, invalidTokens: ["tok"], errors: ["DeviceNotRegistered"] } }],
+    ["browser", { push: { ...summary.push, sent: 0 }, webPush: { sent: 0, expiredEndpoints: ["e"], errors: ["gone"] } }],
+  ])("stays green when the only address was a dead %s, which is cleaned up", async (_name, sent) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const push = { sent: 0, invalidTokens: ["tok"], errors: ["DeviceNotRegistered"] };
-    vi.mocked(sendAssetsReminders).mockResolvedValue({ ...summary, push });
+    vi.mocked(sendAssetsReminders).mockResolvedValue({ ...summary, ...sent });
     expect((await get("Bearer s3cret")).status).toBe(200);
   });
 

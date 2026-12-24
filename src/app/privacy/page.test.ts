@@ -18,6 +18,7 @@ describe("PrivacyPage", () => {
     ["home-screen widget", "ana ekran widget"],
     ["“Delete my account”", "“Hesabımı sil”"],
     ["passes to someone who is still in it", "orada kalan bir kişiye geçer"],
+    ["the payment, word and asset reminders", "ödeme, kelime ve varlık hatırlatmalarını"],
   ])("says the same in both languages: %s", (en, tr) => {
     expect(html).toContain(en);
     expect(html).toContain(tr);

@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { PATCH } from "./route";
+import { DELETE, PATCH } from "./route";
 
 const NOW = "2026-12-24T18:00:00.000Z";
 const params = { params: Promise.resolve({ id: "a-1" }) };
@@ -62,5 +62,47 @@ describe("PATCH /api/assets/[id]", () => {
 
     expect((await patch({ bank_name: "Vault", amount: 1500 })).status).toBe(403);
     expect(from).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("DELETE /api/assets/[id]", () => {
+  const remove = () => DELETE(new Request("http://localhost/api/assets/a-1", { method: "DELETE" }) as never, params);
+
+  // Answers the access lookups in order, then records the delete.
+  function serve(...lookups: unknown[]) {
+    const eq = vi.fn(async () => ({ error: null }));
+    const deleteRow = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ delete: deleteRow }));
+    for (const data of lookups) from.mockReturnValueOnce(query({ data, error: null }) as never);
+    vi.mocked(supabaseAdmin).mockReturnValue({ from } as never);
+    return { deleteRow, eq };
+  }
+
+  it.each([
+    ["the person's own asset", [{ user_id: "u-1", team_id: null }]],
+    ["a member's asset in a team the person owns", [{ user_id: "u-2", team_id: "t-1" }, { role: "owner" }]],
+  ])("deletes %s", async (_name, lookups) => {
+    const { deleteRow, eq } = serve(...lookups);
+    expect((await remove()).status).toBe(200);
+    expect(deleteRow).toHaveBeenCalledTimes(1);
+    expect(eq.mock.calls).toEqual([["id", "a-1"]]);
+  });
+
+  it.each([
+    ["another member of the team", [{ user_id: "u-2", team_id: "t-1" }, { role: "member" }]],
+    ["somebody outside the team", [{ user_id: "u-2", team_id: "t-1" }, null]],
+    ["anybody else, for a personal asset", [{ user_id: "u-2", team_id: null }]],
+    ["an asset that does not exist", [null]],
+  ])("403s for %s and deletes nothing", async (_name, lookups) => {
+    const { deleteRow } = serve(...lookups);
+    expect((await remove()).status).toBe(403);
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it("401s without a session", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue(null);
+    const { deleteRow } = serve();
+    expect((await remove()).status).toBe(401);
+    expect(deleteRow).not.toHaveBeenCalled();
   });
 });
