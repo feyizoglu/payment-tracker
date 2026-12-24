@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
-import { Languages } from "lucide-react";
+import Link from "next/link";
+import { Languages, ShieldCheck } from "lucide-react";
 import AppNav, { type AppSection } from "@/components/AppNav";
+import DeleteAccountMenuItem from "@/components/DeleteAccountMenuItem";
 import PushToggle from "@/components/PushToggle";
 import SignOutMenuItem from "@/components/SignOutMenuItem";
 import ThemePicker from "@/components/ThemePicker";
@@ -80,7 +82,15 @@ export default function SiteHeader({ active, onTeams }: { active: AppSection; on
               {open ? (
                 <>
                   <PinMenuItem />
+                  <Link
+                    href={`/privacy#${lang}`}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    {t.privacyPolicy}
+                  </Link>
                   <SignOutMenuItem />
+                  <DeleteAccountMenuItem />
                 </>
               ) : null}
             </div>

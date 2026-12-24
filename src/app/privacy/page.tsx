@@ -56,9 +56,9 @@ const POLICIES: Policy[] = [
       {
         heading: "Keeping and deleting data",
         items: [
-          "Your data is kept until you delete it or ask us to delete your account.",
-          "To get a copy of your data, correct it or delete your account, write to the address below. We delete accounts by hand after we receive your request.",
-          "Deleting an account deletes its payments, recurring entries, assets and words, and the teams and events it created, including the records other people added there. In events created by someone else, your expenses stay so that the balances of the others do not change, but your name and email address are removed from them.",
+          "Your data is kept until you delete it or delete your account.",
+          "You can delete your account at any time with “Delete my account”: in the account menu on the website, in Settings in the mobile app. You can also write to the address below for that, or to get a copy of your data or correct it.",
+          "Deleting an account deletes your payments, recurring entries, assets and words, also the ones in teams. A team or event you created passes to someone who is still in it, and is deleted when no other account is in it. In events that stay, your expenses stay so that the balances of the others do not change, but your name and email address are removed from them.",
           "You can remove the app's access to your Google account at any time at myaccount.google.com/connections.",
         ],
       },
@@ -102,9 +102,9 @@ const POLICIES: Policy[] = [
       {
         heading: "Saklama ve silme",
         items: [
-          "Verilerin, sen silene veya hesabının silinmesini isteyene kadar saklanır.",
-          "Verilerinin kopyasını almak, düzeltmek veya hesabını sildirmek için aşağıdaki adrese yaz. Hesapları, talebini aldıktan sonra elle sileriz.",
-          "Hesap silinince ödemeleri, düzenli kayıtları, varlıkları ve kelimeleri ile oluşturduğu takımlar ve etkinlikler, başkalarının oraya eklediği kayıtlarla birlikte silinir. Başkasının oluşturduğu etkinliklerde, diğerlerinin bakiyesi değişmesin diye harcamaların kalır, ama adın ve e-posta adresin kaldırılır.",
+          "Verilerin, sen onları veya hesabını silene kadar saklanır.",
+          "Hesabını istediğin zaman “Hesabımı sil” ile silebilirsin: web sitesinde hesap menüsünde, mobil uygulamada Ayarlar'da. Bunun için veya verilerinin kopyasını almak ya da düzeltmek için aşağıdaki adrese de yazabilirsin.",
+          "Hesabın silinince ödemelerin, düzenli kayıtların, varlıkların ve kelimelerin, takımlardakiler dahil silinir. Oluşturduğun takım veya etkinlik orada kalan bir kişiye geçer; başka hesap yoksa silinir. Kalan etkinliklerde, diğerlerinin bakiyesi değişmesin diye harcamaların kalır, ama adın ve e-posta adresin kaldırılır.",
           "Uygulamanın Google hesabına erişimini istediğin zaman myaccount.google.com/connections adresinden kaldırabilirsin.",
         ],
       },

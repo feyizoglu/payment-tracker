@@ -16,7 +16,8 @@ describe("PrivacyPage", () => {
   it.each([
     ["emailing you payment reminders", "ödeme hatırlatma e-postası"],
     ["home-screen widget", "ana ekran widget"],
-    ["In events created by someone else", "Başkasının oluşturduğu etkinliklerde"],
+    ["“Delete my account”", "“Hesabımı sil”"],
+    ["passes to someone who is still in it", "orada kalan bir kişiye geçer"],
   ])("says the same in both languages: %s", (en, tr) => {
     expect(html).toContain(en);
     expect(html).toContain(tr);
