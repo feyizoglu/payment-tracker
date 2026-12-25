@@ -8,12 +8,12 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 vi.mock("@/lib/payments", () => ({
   cleanCurrencyAmounts: vi.fn(),
   upsertDayChange: vi.fn(),
-  setAmountFrom: (_: unknown, from: string, amount: number) => [{ from, amount }],
+  setAmountFrom: vi.fn((_: unknown, from: string, amount: number) => [{ from, amount }]),
 }));
 
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { cleanCurrencyAmounts, upsertDayChange } from "@/lib/payments";
+import { cleanCurrencyAmounts, setAmountFrom, upsertDayChange } from "@/lib/payments";
 import { PUT } from "./route";
 
 // Minimal stub of the Supabase fluent chain this route uses:
@@ -31,16 +31,21 @@ function makeDb(opts: {
   const writes = opts.writes ?? {};
   const upserts: Array<{ table: string; payload: unknown; opts: unknown }> = [];
   const updates: Array<{ table: string; payload: unknown }> = [];
+  const selects: Array<{ table: string; columns: string }> = [];
   const db = {
     _upserts: upserts,
     _updates: updates,
+    _selects: selects,
     from(table: string) {
       const read = () =>
         Promise.resolve((reads[table] ?? []).shift() ?? { data: null, error: null });
       const write = () =>
         Promise.resolve((writes[table] ?? []).shift() ?? { error: null });
       const builder = {
-        select: () => builder,
+        select: (columns: string) => {
+          selects.push({ table, columns });
+          return builder;
+        },
         eq: () => builder,
         single: read,
         maybeSingle: read,
@@ -231,6 +236,26 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     expect(await res.json()).toEqual({ amount_changes: [{ from: "2025-05-01", amount: 1200 }] });
     expect(db._updates).toEqual([{ table: "recurring_payments", payload: { amount_changes: [{ from: "2025-05-01", amount: 1200 }] } }]);
     // The date it was moved to stays: only the amount was changed.
+    expect(db._upserts.map((u) => u.payload)).toEqual([{ recurring_id: "r-1", period: "2025-05-01", amounts: null, amount: null }]);
+  });
+
+  it("keeps the earlier months' amounts by building on the stored list", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const stored = [{ from: "2025-01-01", amount: 1000 }];
+    const db = makeDb({ reads: { recurring_payments: [owner, { data: { day_changes: [], amount_changes: stored }, error: null }] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", amount: 1200 }) as never, params);
+    const read = db._selects.filter((s) => s.table === "recurring_payments").at(-1);
+    expect(read?.columns.split(/,\s*/)).toContain("amount_changes");
+    expect(setAmountFrom).toHaveBeenCalledWith(stored, "2025-05-01", 1200);
+  });
+
+  it("drops an amounts list this month had of its own", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const own = { id: "e-1", due_date: null, amount: null, amounts: [{ currency: "TRY", amount: 900 }] };
+    const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow], recurring_entries: [{ data: own, error: null }] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", amount: 1200 }) as never, params);
     expect(db._upserts.map((u) => u.payload)).toEqual([{ recurring_id: "r-1", period: "2025-05-01", amounts: null, amount: null }]);
   });
 

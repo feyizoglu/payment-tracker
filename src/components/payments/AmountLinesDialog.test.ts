@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import AmountLinesDialog from "@/components/payments/AmountLinesDialog";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, field, mount, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { click, field, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 import type { Occurrence, Payment, RecurringPayment } from "@/types";
 
 const rent: RecurringPayment = {
@@ -99,6 +99,21 @@ describe("AmountLinesDialog", () => {
     await type(AMOUNT, "90");
     await submit();
     expect(sent(fetch)?.body).toEqual({ installment_index: 2, due_date: null, amounts: [{ currency: "TRY", amount: 90 }] });
+  });
+
+  it("asks about the later months once the monthly amount is changed, and sends it from this month on", async () => {
+    const dues: RecurringPayment = { ...rent, entries: [], amount_changes: [{ from: "2026-01-01", amount: 1000 }] };
+    const month: Occurrence = { ...occurrence, amount: 1000, seriesAmount: { currency: "TRY", amount: 1000 }, amountFromSeries: true };
+    const fetch = stubFetch(() => ({}));
+    await mount(
+      createElement(LanguageProvider, { initialLang: "en" }, createElement(AmountLinesDialog, { key: "dues", occurrence: month, payments: [], recurrings: [dues], ...calls }))
+    );
+    expect(nodes("fieldset")).toHaveLength(0);
+    await type(AMOUNT, "1200");
+    expect(nodes("fieldset")).toHaveLength(1);
+    await type({ type: "radio" }, "on", 1);
+    await submit();
+    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/day-forward", method: "PUT", body: { period: "2026-03-01", amount: 1200 } });
   });
 
   it("goes back to the usual day without looking at the amounts", async () => {

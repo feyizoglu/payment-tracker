@@ -9,9 +9,9 @@ import { PATCH } from "./route";
 
 const update = vi.fn();
 
-function save(body: unknown) {
+function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = []) {
   const row = { id: "r-1", user_id: "u-1", team_id: null, start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000 }] };
-  const chain = { select: () => chain, eq: () => chain, single: async () => ({ data: row, error: null }), update };
+  const chain = { select: () => chain, eq: () => chain, single: async () => reads.shift() ?? { data: row, error: null }, update };
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
   const req = new Request("http://localhost/api/recurring/r-1", { method: "PATCH", body: JSON.stringify(body) });
@@ -58,6 +58,14 @@ describe("PATCH /api/recurring/[id]", () => {
   it("refuses a monthly amount it cannot use, or without a month", async () => {
     expect((await save({ amount: 0, amount_from: "2027-01-01" })).status).toBe(400);
     expect((await save({ amount: 5 })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the earlier amounts cannot be read", async () => {
+    const owned = { data: { user_id: "u-1", team_id: null }, error: null };
+    const res = await save({ amount: 1200, amount_from: "2027-01-01" }, [owned, { data: null, error: { message: "read failed" } }]);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "read failed" });
     expect(update).not.toHaveBeenCalled();
   });
 

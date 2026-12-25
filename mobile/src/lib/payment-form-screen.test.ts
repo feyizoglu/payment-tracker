@@ -174,6 +174,19 @@ describe("PaymentForm plan summary", () => {
   });
 });
 
+describe("PaymentForm monthly amount", () => {
+  it("shows a recurring payment's monthly amount in the plan and saves it", async () => {
+    await render();
+    await change(() => state.toggle!.onChange("recurring"));
+    await change(() => state.fields["Payment Name"].onChangeText("Dues"));
+    expect(state.fields.amount.accessibilityLabel).toBe("Monthly amount (optional)");
+    await change(() => state.fields.amount.onChangeText("1.000"));
+    expect(plan()).toEqual(["Day 10 of every month, ₺1,000.00", "No end"]);
+    await change(() => state.form!.onSubmit());
+    expect(state.post).toHaveBeenCalledWith("/api/recurring", expect.objectContaining({ name: "Dues", amount: 1000 }));
+  });
+});
+
 describe("PaymentForm bank", () => {
   it("saves the chosen bank", async () => {
     await render();
