@@ -25,8 +25,8 @@ The banks are the ones the owner's family uses: Enpara, Garanti BBVA, İş Banka
 - Android: `openApplication` of `expo-intent-launcher`, with the packages named in the manifest (`mobile/app.config.js`).
   An app installed before this module opens the Play Store page instead. The runtime version stays the same, as
   the update runs on both.
-- iPhone: a link of the bank's site that its `apple-app-site-association` file gives to the app (Garanti, TEB, Ziraat),
-  else the App Store page, which has an Open button.
+- iPhone: a link of the bank's site that its `apple-app-site-association` file gives to the app (all but Yapı Kredi),
+  else the App Store page, which has an Open button. Without the app such a link opens a web page.
 
 ## Approaches
 

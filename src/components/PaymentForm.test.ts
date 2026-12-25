@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import PaymentForm from "@/components/PaymentForm";
 import { LanguageProvider } from "@/lib/i18n";
-import { button, click, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
+import { click, mount, nodes, Refused, sent, shows, stubFetch, submit, type, unmount } from "@/test-utils/host";
 import type { Team } from "@/types";
 
 const team = {
@@ -23,7 +23,7 @@ const render = (defaultTeamId?: string) =>
     createElement(
       LanguageProvider,
       { initialLang: "en" },
-      createElement(PaymentForm, { teams: [team], currentUserId: "u-1", defaultTeamId, defaultDate: "2026-12-22", ...calls })
+      createElement(PaymentForm, { teams: [team], defaultTeamId, defaultDate: "2026-12-22", ...calls })
     )
   );
 const AMOUNT = { inputMode: "decimal" };
@@ -59,15 +59,16 @@ describe("PaymentForm", () => {
     expect(calls.onCreated).toHaveBeenCalledTimes(1);
   });
 
-  it("sends a monthly reminder without an amount, for another member", async () => {
+  it("sends a monthly reminder without an amount, as one's own in the team", async () => {
     const fetch = stubFetch(() => ({}));
     await render("home");
     await click("Monthly recurring");
     await type({ inputMode: undefined, type: "text" }, "Power");
-    await click("Ece");
+    expect(shows("On whose behalf?")).toBe(false);
     expect(shows("Day 22 of every month")).toBe(true);
     await submit();
-    expect(sent(fetch)).toMatchObject({ url: "/api/recurring", body: { name: "Power", team_id: "home", target_user_id: "u-2" } });
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring", body: { name: "Power", team_id: "home" } });
+    expect(sent(fetch)!.body).not.toHaveProperty("target_user_id");
   });
 
   it("adds a monthly payment with a fixed amount, shown in the plan while typing", async () => {
@@ -79,14 +80,6 @@ describe("PaymentForm", () => {
     expect(shows("Day 22 of every month, ₺1,000.00")).toBe(true);
     await submit();
     expect(sent(fetch)).toMatchObject({ url: "/api/recurring", body: { name: "Dues", amount: 1000 } });
-  });
-
-  it("forgets the member when the team changes", async () => {
-    await render("home");
-    await click("Ece");
-    await click("Personal");
-    await click("Home");
-    expect(button("Ece").props["aria-pressed"]).toBe(false);
   });
 
   it("stays open with the reason when it is refused", async () => {

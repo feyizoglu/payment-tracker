@@ -47,14 +47,3 @@ export function myColorFromTeams(teams: Team[], userId: string | undefined): str
 export function canManagePayment(payment: { user_id: string }, userId: string | undefined): boolean {
   return !!userId && payment.user_id === userId;
 }
-
-// Whether the API lets this user change the asset: its owner may, and so may an owner of its team.
-export function canManage(
-  item: { user_id: string; team_id: string | null },
-  userId: string | undefined,
-  teams: Team[]
-): boolean {
-  if (!userId) return false;
-  if (item.user_id === userId) return true;
-  return teams.some((team) => team.id === item.team_id && isTeamOwner(team, userId));
-}

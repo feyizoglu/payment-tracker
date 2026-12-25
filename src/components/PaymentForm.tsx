@@ -13,7 +13,6 @@ import { dayOfIsoDate, parseIsoMonth } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import {
-  assignableMembers,
   computedInstallment,
   emptyPaymentForm,
   installmentCount,
@@ -33,14 +32,12 @@ const QUICK_COUNTS = ["1", "3", "6", "9", "12"];
 
 export default function PaymentForm({
   teams,
-  currentUserId,
   defaultTeamId = "",
   defaultDate,
   onClose,
   onCreated,
 }: {
   teams: Team[];
-  currentUserId?: string;
   defaultTeamId?: string;
   defaultDate: string; // 'yyyy-MM-dd'
   onClose: () => void;
@@ -52,14 +49,12 @@ export default function PaymentForm({
   const [error, setError] = useState<string | null>(null);
 
   function set<K extends keyof PaymentFormState>(field: K, value: PaymentFormState[K]) {
-    // Changing the team invalidates the member selection made under the old team.
-    setForm((prev) => ({ ...prev, [field]: value, ...(field === "teamId" ? { targetUserId: "" } : {}) }));
+    setForm((prev) => ({ ...prev, [field]: value }));
   }
 
   const isRecurring = form.entryKind === "recurring";
   const byTotal = form.inputMode === "total";
   const amountField = byTotal ? "totalAmount" : "installmentAmount";
-  const members = assignableMembers(teams, form.teamId, currentUserId);
   const missing = missingStep(form, { needName: t.needName, needAmount: t.needAmount, installmentsRange: t.installmentsRange });
 
   // The plan in words, updated while typing, so a wrong count or amount shows before saving.
@@ -234,16 +229,6 @@ export default function PaymentForm({
               value={form.teamId}
               options={[{ value: "", label: t.personalOption }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
               onChange={(next) => set("teamId", next)}
-            />
-          </div>
-        ) : null}
-        {members.length > 0 ? (
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium text-gray-700">{t.addForWhom}</p>
-            <Pills
-              value={form.targetUserId}
-              options={[{ value: "", label: t.myself }, ...members.map((m) => ({ value: m.userId, label: m.name }))]}
-              onChange={(next) => set("targetUserId", next)}
             />
           </div>
         ) : null}

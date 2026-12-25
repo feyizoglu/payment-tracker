@@ -24,7 +24,7 @@ const render = (day: Date, occurrences = [loan, bill]) =>
     createElement(
       LanguageProvider,
       { initialLang: "en" },
-      createElement(MonthCalendar, { year: 2026, month: 2, occurrences, day, ...calls })
+      createElement(MonthCalendar, { year: 2026, month: 2, meId: "u-1", occurrences, day, ...calls })
     )
   );
 
@@ -55,6 +55,11 @@ describe("MonthCalendar", () => {
     await render(new Date(2026, 2, 24));
     expect(shows("Enter amount")).toBe(true);
     expect(shows("No payments on this day")).toBe(false);
+  });
+
+  it("does not ask for the amount of someone else's payment", async () => {
+    await render(new Date(2026, 2, 24), [{ ...bill, user_id: "u-2" }]);
+    expect([shows("No amount"), shows("Enter amount")]).toEqual([true, false]);
   });
 
   it("counts a payment made in two currencies once", async () => {

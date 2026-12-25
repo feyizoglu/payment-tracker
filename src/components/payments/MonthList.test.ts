@@ -46,6 +46,24 @@ describe("MonthList", () => {
     expect([disabled("Loan"), disabled("Car")]).toEqual([false, true]);
   });
 
+  it("asks for a missing amount only on the reader's own payment", async () => {
+    const shown = async (user_id: string) => {
+      await mount(
+        createElement(
+          LanguageProvider,
+          { initialLang: "en" },
+          createElement(MonthList, {
+            year: 2026, month: 2, occurrences: [{ ...loan, amount: null, user_id }], people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          })
+        )
+      );
+      return [shows("Enter amount"), shows("No amount")];
+    };
+    expect(await shown("u-1")).toEqual([true, false]);
+    await unmount();
+    expect(await shown("u-2")).toEqual([false, true]);
+  });
+
   it("holds every row of the plan being saved and leaves the other plans free", async () => {
     await render([savingKey(loan)]);
     expect([disabled("Loan"), disabled("Loan USD"), disabled("Car")]).toEqual([true, true, false]);

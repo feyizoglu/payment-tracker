@@ -80,7 +80,9 @@ export function OccurrenceRow({
             ) : null}
           </View>
         </View>
-        {o.amount == null ? (
+        {o.amount == null && !canManage ? (
+          <Text className="text-sm text-gray-600">{t.noAmountYet}</Text>
+        ) : o.amount == null ? (
           <View className="rounded-lg bg-blue-50 px-2.5 py-1.5">
             <Text className="text-sm font-semibold text-blue-700">{t.enterAmount}</Text>
           </View>

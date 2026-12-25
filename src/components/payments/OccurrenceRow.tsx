@@ -65,7 +65,9 @@ export default function OccurrenceRow({
             <PersonTag people={people} userId={o.user_id} meId={meId} you={t.you} />
           </span>
         </span>
-        {o.amount == null ? (
+        {o.amount == null && !canManage ? (
+          <span className="shrink-0 text-sm text-gray-600">{t.noAmountYet}</span>
+        ) : o.amount == null ? (
           <span className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1.5 text-sm font-semibold text-link">{t.enterAmount}</span>
         ) : (
           <span className={`shrink-0 text-base font-semibold tabular-nums ${tone}`}>

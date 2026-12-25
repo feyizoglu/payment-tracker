@@ -122,7 +122,6 @@ describe("paymentFormToRequest", () => {
         start_date: "2026-08-13",
         total_installments: 12,
         team_id: null,
-        target_user_id: undefined,
       },
     });
   });
@@ -163,7 +162,6 @@ describe("paymentFormToRequest", () => {
       start_date: "2026-08-05",
       end_month: "2027-01",
       team_id: null,
-      target_user_id: undefined,
     });
   });
 
@@ -182,16 +180,8 @@ describe("paymentFormToRequest", () => {
     expect(body.end_month).toBeUndefined();
   });
 
-  it("drops target_user_id when no team is selected", () => {
-    const { body } = paymentFormToRequest({ ...valid, teamId: "", targetUserId: "u2" });
-    expect(body.team_id).toBeNull();
-    expect(body.target_user_id).toBeUndefined();
-  });
-
-  it("keeps target_user_id alongside a team", () => {
-    const { body } = paymentFormToRequest({ ...valid, teamId: "t1", targetUserId: "u2" });
-    expect(body.team_id).toBe("t1");
-    expect(body.target_user_id).toBe("u2");
+  it("names the team it is added to", () => {
+    expect(paymentFormToRequest({ ...valid, teamId: "t1" }).body.team_id).toBe("t1");
   });
 });
 

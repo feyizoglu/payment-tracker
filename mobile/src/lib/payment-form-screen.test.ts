@@ -216,6 +216,18 @@ describe("PaymentForm team", () => {
   });
 });
 
+describe("PaymentForm in a team the user owns", () => {
+  it("does not offer to add the payment for another member", async () => {
+    state.params = { date: "2026-12-10", team: "t-1", teamName: "Home" };
+    state.teams = async () => [
+      { id: "t-1", name: "Home", members: [{ user_id: "u1", role: "owner" }, { user_id: "u2", role: "member", user: { name: "Ece" } }] },
+    ];
+    await render();
+    expect(state.pills.flatMap((p) => p.options.map((o) => o.label))).not.toContain("Ece");
+    expect(state.pills.at(-1)!.value).toBe("t-1");
+  });
+});
+
 describe("PaymentForm team without a team list", () => {
   it("still shows the team it was opened for, so it can be changed to personal", async () => {
     state.params = { date: "2026-12-10", team: "t-1", teamName: "Home" };
