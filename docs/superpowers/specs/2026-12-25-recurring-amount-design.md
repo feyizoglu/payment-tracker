@@ -30,7 +30,9 @@ A monthly payment can have a monthly amount. It is used for every month until it
   before a month wins; null goes back to typing. A request names the column only when an amount is set, so
   everything else works before the column exists.
 - `recurringOccurrenceForMonth` falls back to it, so the calendar, reports, widget and reminders follow.
-- `PUT /api/recurring/[id]/day-forward` also takes `amount`; `PATCH /api/recurring/[id]` takes `amount`, `amount_currency` and `amount_from`.
+- `PUT /api/recurring/[id]/day-forward` also takes `amount` and `amount_currency`; `PATCH /api/recurring/[id]` takes `amount`, `amount_currency` and `amount_from`.
+- A change of `amount_changes` is refused with 409 when someone else changed the list meanwhile.
+- When the series moves to another currency, an older single `amount` of a month becomes a line in the old one.
 
 ## Approaches
 

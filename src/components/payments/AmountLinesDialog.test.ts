@@ -113,7 +113,7 @@ describe("AmountLinesDialog", () => {
     expect(shows("Apply the change to")).toBe(true);
     await type({ type: "radio" }, "on", 1);
     await submit();
-    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/day-forward", method: "PUT", body: { period: "2026-03-01", amount: 1200 } });
+    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/day-forward", method: "PUT", body: { period: "2026-03-01", amount: 1200, amount_currency: "TRY" } });
   });
 
   it("goes back to the usual day without looking at the amounts", async () => {

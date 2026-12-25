@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { keepPaidAmounts } from "@/lib/paid-months";
+import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import type { RecurringPayment } from "@/types";
 
 const dues: RecurringPayment = {
@@ -48,5 +48,39 @@ describe("keepPaidAmounts", () => {
     // An error without a text is still an error.
     expect((await keep([], { read: "" })).problem).toBeTruthy();
     expect((await keep([{ period: "2026-11-01", amount: null, amounts: null }], { write: "" })).problem).toBeTruthy();
+  });
+
+  it("can look only at the months marked paid up to a moment", async () => {
+    const lte = vi.fn().mockResolvedValue({ data: [], error: null });
+    const chain = { select: () => chain, eq: () => chain, gte: () => ({ lte }) };
+    const db = { from: () => chain } as unknown as Parameters<typeof keepPaidAmounts>[0];
+    expect(await keepPaidAmounts(db, "r1", dues, "2026-10-01", "2026-12-25T10:00:00Z")).toBeNull();
+    expect(lte).toHaveBeenCalledWith("paid_at", "2026-12-25T10:00:00Z");
+  });
+});
+
+describe("keepTypedCurrency", () => {
+  function run(read: unknown, writeError: { message: string } | null = null) {
+    const write = vi.fn();
+    const filters: unknown[][] = [];
+    const writing = { eq: (...a: unknown[]) => (filters.push(a), writing), is: (...a: unknown[]) => (filters.push(a), writing), error: writeError };
+    const reading = { select: () => reading, eq: () => reading, not: () => reading, is: async () => read, update: (row: unknown) => (write(row), writing) };
+    const db = { from: () => reading } as unknown as Parameters<typeof keepTypedCurrency>[0];
+    return keepTypedCurrency(db, "r1", "TRY").then((problem) => ({ problem, write, filters }));
+  }
+  const found = { data: [{ period: "2026-10-01", amount: 500 }], error: null };
+
+  it("turns a typed amount into a line in the old currency, unless it changed meanwhile", async () => {
+    const { problem, write, filters } = await run(found);
+    expect(problem).toBeNull();
+    expect(write.mock.calls).toEqual([[{ amounts: [{ currency: "TRY", amount: 500 }], amount: null }]]);
+    expect(filters).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["amount", 500], ["amounts", null]]);
+  });
+
+  it("says what failed", async () => {
+    expect((await run({ data: null, error: { message: "no read" } })).problem).toBe("no read");
+    expect((await run({ data: null, error: { message: "" } })).problem).toBeTruthy();
+    expect((await run(found, { message: "no write" })).problem).toBe("no write");
+    expect((await run(found, { message: "" })).problem).toBeTruthy();
   });
 });

@@ -109,7 +109,7 @@ export function formAmounts(params: {
   const untouched =
     after.length === before.length && after.every((line, i) => parseAmount(line.amount) === parseAmount(before[i].amount) && line.currency === before[i].currency);
   // A blank month would silently show the series' amount again.
-  if (occurrence.amountFromSeries && after.length === 0) return null;
+  if ((occurrence.amountFromSeries || (occurrence.amountKept && occurrence.amount != null)) && after.length === 0) return null;
   const amounts = parseAmountLines(lines);
   return (untouched && !hasOwnAmount(occurrence, payment)) || followsSeries(occurrence, amounts) ? [] : amounts;
 }

@@ -189,6 +189,9 @@ describe("editing a month of a series with a monthly amount", () => {
     const kept = { ...dues, entries: [entry({ is_paid: true, amounts: [{ currency: "TRY", amount: 800, kept: true }] })] };
     expect(save("800", "one", "2026-12-05", kept).body).toEqual({ period: DAY, due_date: "2026-12-05" });
     expect(save("800", "forward", "2026-12-05", kept).body).toEqual({ period: DAY, day: 5 });
+    const initialLines = initialAmountLines(month(kept), [], [kept]);
+    // Cleared, the paid month would show the new amount without a word.
+    expect(formAmounts({ occurrence: month(kept), lines: [{ currency: "TRY", amount: "" }], initialLines })).toBeNull();
     expect(save("850", "one", DAY, kept).body).toEqual({ period: DAY, amounts: [{ currency: "TRY", amount: 850 }] });
   });
 
@@ -205,8 +208,8 @@ describe("editing a month of a series with a monthly amount", () => {
 
   it("sends a raise for this month only or from this month on, with the day when that moved too", () => {
     expect(save("1200", "one")).toEqual({ url: "/api/recurring/r1/entry", body: { period: DAY, amounts: [{ currency: "TRY", amount: 1200 }] } });
-    expect(save("1200", "forward")).toEqual({ url: "/api/recurring/r1/day-forward", body: { period: DAY, amount: 1200 } });
-    expect(save("1200", "forward", "2026-12-05").body).toEqual({ period: DAY, day: 5, amount: 1200 });
+    expect(save("1200", "forward")).toEqual({ url: "/api/recurring/r1/day-forward", body: { period: DAY, amount: 1200, amount_currency: "TRY" } });
+    expect(save("1200", "forward", "2026-12-05").body).toEqual({ period: DAY, day: 5, amount: 1200, amount_currency: "TRY" });
   });
 
   it("keeps a month's own amount to that month when only its day moves forward", () => {
@@ -223,7 +226,7 @@ describe("editing a month of a series with a monthly amount", () => {
   });
 
   it("does not pin the monthly amount to a month whose date alone is changed", () => {
-    expect(save("1000", "one", "2026-12-05").body).toEqual({ period: DAY, due_date: "2026-12-05", amounts: [] });
+    expect(save("1000", "one", "2026-12-05").body).toEqual({ period: DAY, due_date: "2026-12-05" });
     const lines = initialAmountLines(month(dues), [], [dues]);
     expect(lines).toEqual([{ currency: "TRY", amount: "1000" }]);
     expect(formAmounts({ occurrence: month(dues), lines, initialLines: lines })).toEqual([]);

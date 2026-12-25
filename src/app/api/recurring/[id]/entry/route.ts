@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts, isKept } from "@/lib/payments";
+import { sameJson } from "@/lib/same-json";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,29 @@ export async function PUT(
     payload.due_date = body.due_date ? String(body.due_date) : null;
   }
 
+  // A kept amount ends with the payment, so it goes in the same write that marks the month unpaid. One
+  // left on an unpaid month does not count as what it is paid at now either.
+  if (body.is_paid !== undefined && !("amounts" in payload)) {
+    const { data: entry, error: readErr } = await db
+      .from("recurring_entries")
+      .select("is_paid, amounts")
+      .eq("recurring_id", id)
+      .eq("period", payload.period)
+      .maybeSingle();
+    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+    if (entry && isKept(entry.amounts) && !(body.is_paid && entry.is_paid)) {
+      const update = db
+        .from("recurring_entries")
+        .update({ ...payload, amounts: null })
+        .eq("recurring_id", id)
+        .eq("period", payload.period);
+      const { data: cleared, error: clearErr } = await sameJson(update, "amounts", entry.amounts).select("*").maybeSingle();
+      if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
+      if (cleared) return NextResponse.json(cleared);
+      // Another amount was typed since the read: it stays.
+    }
+  }
+
   const { data, error } = await db
     .from("recurring_entries")
     .upsert(payload, { onConflict: "recurring_id,period" })
@@ -90,12 +114,5 @@ export async function PUT(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  // A kept amount ends with the payment, also for the next time the month is paid.
-  if (body.is_paid === false && isKept(data.amounts)) {
-    const { error: clearErr } = await db.from("recurring_entries").update({ amounts: null }).eq("id", data.id).eq("is_paid", false);
-    if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
-    return NextResponse.json({ ...data, amounts: null });
-  }
   return NextResponse.json(data);
 }

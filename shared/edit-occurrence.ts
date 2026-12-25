@@ -42,10 +42,11 @@ export function decideEditSubmit(params: {
 }): { url: string; body: Record<string, unknown> } {
   const { occurrence, payment, reset, scope, date, initialDate, amounts } = params;
   const isRecurring = occurrence.kind === "recurring";
-  // An amount left alone is not sent for a blank month or a kept amount: as a typed one it would
-  // no longer end with the payment.
+  // An amount left alone is not sent for a month without one of its own, nor for a kept amount: as a
+  // typed one it would no longer end with the payment. The month may also hold more by now than an open
+  // form knows, and an empty list would erase that.
   const [line] = amounts;
-  const blank = occurrence.amount == null && !line;
+  const blank = !line && (occurrence.amount == null || !!occurrence.amountFromSeries);
   const keptAlone = occurrence.amountKept && amounts.length === 1 && line.amount === occurrence.amount && line.currency === occurrence.currency;
   const amountPart = isRecurring && (blank || keptAlone) ? {} : { amounts };
   const forward = !reset && scope === "forward" && canApplyForward(occurrence, date, initialDate, amounts);
@@ -61,7 +62,7 @@ export function decideEditSubmit(params: {
     const day = Number(date.slice(8, 10)); // day-of-month from the picked date
     const amount = changedMonthlyAmount(occurrence, amounts);
     body = isRecurring
-      ? { period: occurrence.period, ...(date === initialDate ? {} : { day }), ...(amount === null ? amountPart : { amount }) }
+      ? { period: occurrence.period, ...(date === initialDate ? {} : { day }), ...(amount === null ? amountPart : { amount, amount_currency: line.currency }) }
       : { from_installment_index: occurrence.installmentIndex, day, amounts };
   } else {
     const moved = date !== initialDate;

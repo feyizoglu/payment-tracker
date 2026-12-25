@@ -180,7 +180,7 @@ describe("OccurrenceEditScreen submit", () => {
     expect(state.scope).toMatchObject({ value: "one" });
     await act(async () => state.scope!.onChange("forward"));
     await act(async () => state.form!.onSubmit());
-    expect(state.put).toHaveBeenCalledWith("/api/recurring/r1/day-forward", { period: "2027-01-01", amount: 1200 });
+    expect(state.put).toHaveBeenCalledWith("/api/recurring/r1/day-forward", { period: "2027-01-01", amount: 1200, amount_currency: "TRY" });
   });
 
   it("does not store the date when only the amount changes", async () => {

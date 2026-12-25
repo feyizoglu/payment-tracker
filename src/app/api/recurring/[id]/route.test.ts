@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("@/lib/paid-months", () => ({ keepPaidAmounts: vi.fn() }));
+vi.mock("@/lib/paid-months", () => ({ keepPaidAmounts: vi.fn(), keepTypedCurrency: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
-import { keepPaidAmounts } from "@/lib/paid-months";
+import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PATCH } from "./route";
@@ -13,8 +13,9 @@ const update = vi.fn();
 const eq = vi.fn();
 
 function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = [], entryError: { message: string } | null = null) {
-  const row = { id: "r-1", user_id: "u-1", team_id: null, start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }] };
-  const chain = { select: () => chain, eq, single: async () => reads.shift() ?? { data: row, error: null }, update, error: entryError };
+  const row = { id: "r-1", user_id: "u-1", team_id: null, currency: "TRY", start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }] };
+  const read = async () => reads.shift() ?? { data: row, error: null };
+  const chain = { select: () => chain, eq, single: read, maybeSingle: read, update, error: entryError };
   eq.mockReturnValue(chain);
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
@@ -25,6 +26,7 @@ function save(body: unknown, reads: { data: unknown; error: { message: string } 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(keepPaidAmounts).mockResolvedValue(null);
+  vi.mocked(keepTypedCurrency).mockResolvedValue(null);
   vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
 });
 
@@ -75,6 +77,36 @@ describe("PATCH /api/recurring/[id]", () => {
       currency: "USD",
       amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }, { from: "2027-01-01", amount: 30, currency: "USD" }],
     });
+  });
+
+  it("keeps the currency of amounts typed earlier when the series moves to another one", async () => {
+    const usd = { currency: "USD", amount: 30, amount_currency: "USD", amount_from: "2027-01-01" };
+    await save(usd);
+    expect(keepTypedCurrency).toHaveBeenCalledWith(expect.anything(), "r-1", "TRY");
+    vi.mocked(keepTypedCurrency).mockClear();
+    await save({ ...usd, currency: "TRY" });
+    await save({ currency: "USD" });
+    expect(keepTypedCurrency).not.toHaveBeenCalled();
+    update.mockClear();
+    vi.mocked(keepTypedCurrency).mockResolvedValue("not kept");
+    expect((await save(usd)).status).toBe(500);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to overwrite amounts that were changed meanwhile", async () => {
+    const stored = [{ from: "2026-09-01", amount: 1000, currency: "TRY" }];
+    const found = (data: unknown) => ({ data, error: null });
+    const reads = [found({ user_id: "u-1", team_id: null }), found({ start_month: "2026-09-01", amount_changes: stored, currency: "TRY" }), found(null)];
+    expect((await save({ amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" }, reads)).status).toBe(409);
+    expect(eq).toHaveBeenLastCalledWith("amount_changes", JSON.stringify(stored));
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks again for months paid while it was writing, and says when they could not be kept", async () => {
+    vi.mocked(keepPaidAmounts).mockResolvedValueOnce(null).mockResolvedValueOnce("not kept");
+    const res = await save({ amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" });
+    expect([res.status, await res.json()]).toEqual([500, { error: "not kept" }]);
+    expect(vi.mocked(keepPaidAmounts).mock.lastCall!.slice(3)).toEqual(["2027-01-01", expect.stringMatching(/^\d{4}-.*Z$/)]);
   });
 
   it("refuses a monthly amount it cannot use, or without a month", async () => {

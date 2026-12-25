@@ -11,12 +11,16 @@ const update = vi.fn();
 const upsert = vi.fn();
 const eq = vi.fn();
 
-function save(body: unknown, stored: object, clearError: { message: string } | null = null) {
+type Reply = { data: unknown; error: { message: string } | null };
+
+// `stored` is the month as it is; `cleared` what the write that drops a kept amount returns.
+function save(body: unknown, stored: object | null, cleared: Reply = { data: { id: "e-1", amounts: null }, error: null }, readError: Reply["error"] = null) {
   const single = vi
     .fn()
     .mockResolvedValueOnce({ data: { user_id: "u-1", team_id: null }, error: null })
     .mockResolvedValue({ data: { id: "e-1", ...stored }, error: null });
-  const chain = { select: () => chain, eq, single, upsert, update, error: clearError };
+  const maybeSingle = vi.fn().mockResolvedValueOnce({ data: stored, error: readError }).mockResolvedValue(cleared);
+  const chain = { select: () => chain, eq, single, maybeSingle, upsert, update };
   eq.mockReturnValue(chain);
   update.mockReturnValue(chain);
   upsert.mockReturnValue(chain);
@@ -33,13 +37,28 @@ beforeEach(() => {
 describe("PUT /api/recurring/[id]/entry", () => {
   const unpaid = { period: "2026-12-01", is_paid: false };
 
-  it("ends a kept amount, or the mark that there was none, when the month is marked unpaid", async () => {
-    const res = await save(unpaid, { is_paid: false, amounts: [] });
-    expect(await res.json()).toEqual({ id: "e-1", is_paid: false, amounts: null });
-    expect(update).toHaveBeenCalledWith({ amounts: null });
-    const kept = await save(unpaid, { is_paid: false, amounts: [{ currency: "TRY", amount: 900, kept: true }] });
-    expect(await kept.json()).toMatchObject({ amounts: null });
-    expect(eq.mock.calls.slice(-2)).toEqual([["id", "e-1"], ["is_paid", false]]);
+  const kept = [{ currency: "TRY", amount: 900, kept: true }];
+
+  it("ends a kept amount, or the mark that there was none, in the write that marks the month unpaid", async () => {
+    for (const amounts of [[], kept]) {
+      expect(await (await save(unpaid, { is_paid: true, amounts })).json()).toEqual({ id: "e-1", amounts: null });
+      expect(update).toHaveBeenLastCalledWith({ recurring_id: "r-1", period: "2026-12-01", is_paid: false, paid_at: null, amounts: null });
+      expect(eq).toHaveBeenLastCalledWith("amounts", JSON.stringify(amounts));
+    }
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("drops a kept amount left on an unpaid month when it is paid again", async () => {
+    await save({ period: "2026-12-01", is_paid: true }, { is_paid: false, amounts: kept });
+    expect(update.mock.lastCall![0]).toMatchObject({ is_paid: true, amounts: null });
+  });
+
+  it("leaves an amount typed since the read, and marks a month without a row", async () => {
+    await save(unpaid, { is_paid: true, amounts: kept }, { data: null, error: null });
+    expect(upsert.mock.lastCall![0]).toEqual({ recurring_id: "r-1", period: "2026-12-01", is_paid: false, paid_at: null });
+    upsert.mockClear();
+    await save({ period: "2026-12-01", is_paid: true }, null);
+    expect(upsert).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a typed amount, and the mark of a month that stays paid", async () => {
@@ -63,8 +82,12 @@ describe("PUT /api/recurring/[id]/entry", () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
-  it("says when the mark could not be ended", async () => {
-    const res = await save(unpaid, { is_paid: false, amounts: [] }, { message: "not cleared" });
+  it("changes nothing when the month cannot be read, and says when the write failed", async () => {
+    const unread = await save(unpaid, null, undefined, { message: "not read" });
+    expect([unread.status, await unread.json()]).toEqual([500, { error: "not read" }]);
+    expect(update).not.toHaveBeenCalled();
+    const res = await save(unpaid, { is_paid: true, amounts: [] }, { data: null, error: { message: "not cleared" } });
     expect([res.status, await res.json()]).toEqual([500, { error: "not cleared" }]);
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

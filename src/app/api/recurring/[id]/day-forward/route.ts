@@ -3,7 +3,8 @@ import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { keepPaidAmounts } from "@/lib/paid-months";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
-import { cleanCurrencyAmounts, effectiveAmountForMonth, setAmountFrom, upsertDayChange } from "@/lib/payments";
+import { sameJson } from "@/lib/same-json";
+import { ALLOWED_CURRENCIES, cleanCurrencyAmounts, setAmountFrom, upsertDayChange } from "@/lib/payments";
 import type { RecurringPayment } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,8 @@ async function canManage(db: ReturnType<typeof supabaseAdmin>, id: string, userI
 // Change the recurring series' day-of-month, its monthly amount, or both, for `period` and every
 // later month, without rewriting past months. Records the change in recurring_payments.day_changes
 // and amount_changes, and clears what this month had of its own so the new values show.
-// `amounts` is for this month only. Body: { period, day?, amount?, amounts? }, one of day and amount.
+// `amounts` is for this month only. Body: { period, day?, amount?, amount_currency?, amounts? }, one of
+// day and amount; an amount comes with its currency.
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -48,7 +50,7 @@ export async function PUT(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = await req.json(); // { period, day?, amount?, amounts? }
+  const body = await req.json(); // { period, day?, amount?, amount_currency?, amounts? }
   const period = readMonth(body.period);
   if (!period) {
     return NextResponse.json({ error: "period is required" }, { status: 400 });
@@ -56,6 +58,9 @@ export async function PUT(
   const amount = readMonthlyAmount(body.amount) ?? undefined;
   if (amount === false) {
     return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
+  }
+  if (amount !== undefined && !ALLOWED_CURRENCIES.includes(body.amount_currency)) {
+    return NextResponse.json({ error: "amount_currency is required" }, { status: 400 });
   }
   const day = body.day === undefined && amount !== undefined ? undefined : Number(body.day);
   if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) {
@@ -72,7 +77,7 @@ export async function PUT(
   // Append/replace the forward changes on the series. The amount column is only named when it is used.
   const { data: row, error: readErr } = await db
     .from("recurring_payments")
-    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes, currency")
+    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes")
     .eq("id", id)
     .single();
   if (readErr || !row) {
@@ -93,24 +98,29 @@ export async function PUT(
     ...(day === undefined ? {} : { day_changes: upsertDayChange(stored.day_changes ?? null, period, day) }),
     ...(amount === undefined
       ? {}
-      : {
-          amount_changes: setAmountFrom(stored.amount_changes, {
-            from: period,
-            amount,
-            currency: effectiveAmountForMonth(stored, year, month - 1)?.currency ?? stored.currency,
-          }),
-        }),
+      : { amount_changes: setAmountFrom(stored.amount_changes, { from: period, amount, currency: body.amount_currency }) }),
   };
+  // Not this month: its new amount is what the person has just typed.
+  const nextMonth = `${month === 12 ? year + 1 : year}-${String((month % 12) + 1).padStart(2, "0")}-01`;
   if (amount !== undefined) {
-    // Not this month: its new amount is what the person has just typed.
-    const kept = await keepPaidAmounts(db, id, stored, `${month === 12 ? year + 1 : year}-${String((month % 12) + 1).padStart(2, "0")}-01`);
+    const kept = await keepPaidAmounts(db, id, stored, nextMonth);
     if (kept) return NextResponse.json({ error: kept }, { status: 500 });
   }
-  const { error: updErr } = await db
-    .from("recurring_payments")
-    .update(changes)
-    .eq("id", id);
+  const startedAt = new Date().toISOString();
+  const update = db.from("recurring_payments").update(changes).eq("id", id);
+  const { data: updated, error: updErr } = await (amount === undefined
+    ? update
+    : sameJson(update, "amount_changes", stored.amount_changes)
+  ).select("id");
   if (updErr) return NextResponse.json({ error: updErr.message }, { status: 500 });
+  if (!updated?.length) {
+    return NextResponse.json({ error: "The payment was changed meanwhile. Reload and try again." }, { status: 409 });
+  }
+  if (amount !== undefined) {
+    // A month marked paid between the first look and the write was still paid at the old amount.
+    const kept = await keepPaidAmounts(db, id, stored, nextMonth, startedAt);
+    if (kept) return NextResponse.json({ error: kept }, { status: 500 });
+  }
 
   // This month must follow the new values, so drop the date or amount it had of its
   // own; persist edited amounts if provided. Only write an entry when

@@ -128,7 +128,7 @@ describe("PaymentDialog", () => {
     expect(shows("Apply the change to")).toBe(true);
     await type({ type: "radio" }, "on", 1);
     await submit();
-    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1/day-forward", body: { period: "2026-03-01", amount: 1200 } });
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1/day-forward", body: { period: "2026-03-01", amount: 1200, amount_currency: "TRY" } });
   });
 
   it("opens on the amount when the month has none, and refuses an empty one", async () => {
