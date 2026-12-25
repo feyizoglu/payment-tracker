@@ -10,6 +10,7 @@ import { PUT } from "./route";
 const update = vi.fn();
 const upsert = vi.fn();
 const eq = vi.fn();
+const is = vi.fn();
 
 type Reply = { data: unknown; error: { message: string } | null };
 
@@ -20,8 +21,9 @@ function save(body: unknown, stored: object | null, cleared: Reply = { data: { i
     .mockResolvedValueOnce({ data: { user_id: "u-1", team_id: null }, error: null })
     .mockResolvedValue({ data: { id: "e-1", ...stored }, error: null });
   const maybeSingle = vi.fn().mockResolvedValueOnce({ data: stored, error: readError }).mockResolvedValue(cleared);
-  const chain = { select: () => chain, eq, single, maybeSingle, upsert, update };
+  const chain = { select: () => chain, eq, is, single, maybeSingle, upsert, update };
   eq.mockReturnValue(chain);
+  is.mockReturnValue(chain);
   update.mockReturnValue(chain);
   upsert.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
@@ -69,17 +71,38 @@ describe("PUT /api/recurring/[id]/entry", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("puts a kept amount back with the payment, and refuses one it cannot use", async () => {
-    const back = (kept_amounts: unknown, is_paid = true) => save({ period: "2026-12-01", is_paid, kept_amounts }, { is_paid, amounts: null });
-    await back([{ currency: "TRY", amount: 900 }]);
-    expect(upsert.mock.lastCall![0]).toMatchObject({ is_paid: true, amount: null, amounts: [{ currency: "TRY", amount: 900, kept: true }] });
-    await back([]);
-    expect(upsert.mock.lastCall![0]).toMatchObject({ amounts: [] });
-    await back([{ currency: "TRY", amount: 900 }], false);
-    expect(upsert.mock.lastCall![0]).not.toHaveProperty("amounts");
-    upsert.mockClear();
-    expect((await back([{ currency: "??", amount: 900 }])).status).toBe(400);
-    expect(upsert).not.toHaveBeenCalled();
+  describe("undoing unpaid", () => {
+    const undo = { period: "2026-12-01", is_paid: true, kept_amounts: [{ currency: "TRY", amount: 900 }] };
+
+    it("puts a kept amount back with the payment, where the month has none", async () => {
+      for (const amounts of [null, kept]) {
+        expect((await save(undo, { is_paid: false, amount: null, amounts })).status).toBe(200);
+        expect(update.mock.lastCall![0]).toMatchObject({ is_paid: true, amounts: kept });
+      }
+      expect(is.mock.calls).toEqual([["amount", null], ["amounts", null], ["amount", null]]);
+      await save({ ...undo, kept_amounts: [] }, { is_paid: false, amount: null, amounts: null });
+      expect(update.mock.lastCall![0]).toMatchObject({ amounts: [] });
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it("leaves an amount typed meanwhile, before the read or after it", async () => {
+      const onlyPaid = { recurring_id: "r-1", period: "2026-12-01", is_paid: true, paid_at: expect.any(String) };
+      await save(undo, { is_paid: false, amount: null, amounts: [{ currency: "TRY", amount: 1300 }] });
+      await save(undo, { is_paid: false, amount: 1300, amounts: null });
+      expect(update).not.toHaveBeenCalled();
+      await save(undo, { is_paid: false, amount: null, amounts: null }, { data: null, error: null });
+      expect(upsert.mock.calls.map(([row]) => row)).toEqual([onlyPaid, onlyPaid, onlyPaid]);
+    });
+
+    it("stores it on a month without a row, and refuses one it cannot use or for an unpaid month", async () => {
+      await save(undo, null);
+      expect(upsert.mock.lastCall![0]).toMatchObject({ is_paid: true, amounts: kept });
+      await save({ ...undo, is_paid: false }, null);
+      expect(upsert.mock.lastCall![0]).not.toHaveProperty("amounts");
+      upsert.mockClear();
+      expect((await save({ ...undo, kept_amounts: [{ currency: "??", amount: 900 }] }, null)).status).toBe(400);
+      expect(upsert).not.toHaveBeenCalled();
+    });
   });
 
   it("changes nothing when the month cannot be read, and says when the write failed", async () => {

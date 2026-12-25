@@ -65,24 +65,29 @@ export async function PATCH(
   if (amount === false) return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
   let amountFrom = readMonth(body.amount_from);
   let before: RecurringPayment | undefined;
-  if (amount !== undefined) {
-    if (!amountFrom || !ALLOWED_CURRENCIES.includes(body.amount_currency)) {
-      return NextResponse.json({ error: "amount_from and amount_currency are required" }, { status: 400 });
-    }
+  if (amount !== undefined && (!amountFrom || !ALLOWED_CURRENCIES.includes(body.amount_currency))) {
+    return NextResponse.json({ error: "amount_from and amount_currency are required" }, { status: 400 });
+  }
+  if (amount !== undefined || body.currency !== undefined) {
     const { data: row, error: readErr } = await db
       .from("recurring_payments")
-      .select("start_month, amount_changes, currency")
+      .select(amount === undefined ? "currency" : "start_month, amount_changes, currency")
       .eq("id", id)
       .single();
     if (readErr || !row) return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 500 });
-    if (amountFrom < row.start_month) amountFrom = row.start_month as string;
-    before = row as RecurringPayment;
-    const oldCurrency = before.currency ?? "TRY";
-    const kept =
-      (await keepPaidAmounts(db, id, before, amountFrom)) ??
-      (body.currency !== undefined && body.currency !== oldCurrency ? await keepTypedCurrency(db, id, oldCurrency) : null);
-    if (kept) return NextResponse.json({ error: kept }, { status: 500 });
-    patch.amount_changes = setAmountFrom(row.amount_changes, { from: amountFrom, amount, currency: body.amount_currency });
+    const stored = row as unknown as RecurringPayment;
+    if (amount !== undefined && amountFrom) {
+      if (amountFrom < stored.start_month) amountFrom = stored.start_month;
+      const kept = await keepPaidAmounts(db, id, stored, amountFrom);
+      if (kept) return NextResponse.json({ error: kept }, { status: 500 });
+      patch.amount_changes = setAmountFrom(stored.amount_changes, { from: amountFrom, amount, currency: body.amount_currency });
+      before = stored;
+    }
+    const oldCurrency = stored.currency ?? "TRY";
+    if (body.currency !== undefined && (body.currency ?? "TRY") !== oldCurrency) {
+      const kept = await keepTypedCurrency(db, id, oldCurrency);
+      if (kept) return NextResponse.json({ error: kept }, { status: 500 });
+    }
   }
   if (body.end_month !== undefined) {
     patch.end_month = body.end_month ? normalizeMonth(String(body.end_month)) : null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import type { EntryAmount } from "@/types";
 import { cleanCurrencyAmounts, isKept } from "@/lib/payments";
 import { sameJson } from "@/lib/same-json";
 
@@ -72,37 +73,42 @@ export async function PUT(
     payload.paid_at = body.is_paid ? new Date().toISOString() : null;
   }
   // Undoing "unpaid" puts back the amount that ended with the payment.
+  let kept: EntryAmount[] | undefined;
   if (body.is_paid === true && Array.isArray(body.kept_amounts)) {
     const cleaned = cleanCurrencyAmounts(body.kept_amounts);
     if ("error" in cleaned) {
       return NextResponse.json({ error: cleaned.error }, { status: 400 });
     }
-    payload.amounts = (cleaned.amounts ?? []).map((line) => ({ ...line, kept: true }));
-    payload.amount = null;
+    kept = (cleaned.amounts ?? []).map((line) => ({ ...line, kept: true }));
   }
   if (body.due_date !== undefined) {
     payload.due_date = body.due_date ? String(body.due_date) : null;
   }
 
   // A kept amount ends with the payment, so it goes in the same write that marks the month unpaid. One
-  // left on an unpaid month does not count as what it is paid at now either.
+  // left on an unpaid month does not count as what it is paid at now either. One is only put back where
+  // no amount was typed meanwhile.
   if (body.is_paid !== undefined && !("amounts" in payload)) {
     const { data: entry, error: readErr } = await db
       .from("recurring_entries")
-      .select("is_paid, amounts")
+      .select("is_paid, amount, amounts")
       .eq("recurring_id", id)
       .eq("period", payload.period)
       .maybeSingle();
     if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
-    if (entry && isKept(entry.amounts) && !(body.is_paid && entry.is_paid)) {
+    const untyped = entry?.amount == null && (entry?.amounts == null || isKept(entry.amounts));
+    if (!entry) {
+      if (kept) payload.amounts = kept;
+    } else if (kept ? untyped : isKept(entry.amounts) && !(body.is_paid && entry.is_paid)) {
       const update = db
         .from("recurring_entries")
-        .update({ ...payload, amounts: null })
+        .update({ ...payload, amounts: kept ?? null })
         .eq("recurring_id", id)
         .eq("period", payload.period);
-      const { data: cleared, error: clearErr } = await sameJson(update, "amounts", entry.amounts).select("*").maybeSingle();
-      if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
-      if (cleared) return NextResponse.json(cleared);
+      const guarded = sameJson(kept ? update.is("amount", null) : update, "amounts", entry.amounts);
+      const { data: written, error: writeErr } = await guarded.select("*").maybeSingle();
+      if (writeErr) return NextResponse.json({ error: writeErr.message }, { status: 500 });
+      if (written) return NextResponse.json(written);
       // Another amount was typed since the read: it stays.
     }
   }

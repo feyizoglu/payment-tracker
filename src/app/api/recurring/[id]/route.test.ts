@@ -85,8 +85,12 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(keepTypedCurrency).toHaveBeenCalledWith(expect.anything(), "r-1", "TRY");
     vi.mocked(keepTypedCurrency).mockClear();
     await save({ ...usd, currency: "TRY" });
-    await save({ currency: "USD" });
+    await save({ name: "Rent", currency: "TRY" });
     expect(keepTypedCurrency).not.toHaveBeenCalled();
+    // Also without a new monthly amount: a card bill has none.
+    await save({ currency: "USD" });
+    expect(keepTypedCurrency).toHaveBeenCalledWith(expect.anything(), "r-1", "TRY");
+    expect(update).toHaveBeenLastCalledWith({ currency: "USD" });
     update.mockClear();
     vi.mocked(keepTypedCurrency).mockResolvedValue("not kept");
     expect((await save(usd)).status).toBe(500);
