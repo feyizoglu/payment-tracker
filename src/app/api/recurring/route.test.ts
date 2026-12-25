@@ -33,6 +33,12 @@ describe("POST /api/recurring", () => {
     expect(insert.mock.lastCall![0]).not.toHaveProperty("amount_changes");
   });
 
+  it("stores the amount in the chosen currency, and refuses one it does not know", async () => {
+    await add({ amount: 30, currency: "USD" });
+    expect(insert.mock.lastCall![0].amount_changes).toEqual([{ from: "2026-12-01", amount: 30, currency: "USD" }]);
+    expect((await add({ amount: 30, currency: "XXX" })).status).toBe(400);
+  });
+
   it("refuses an amount that is not a positive number", async () => {
     for (const amount of [0, -5, "1000"]) expect((await add({ amount })).status).toBe(400);
     expect(insert).not.toHaveBeenCalled();

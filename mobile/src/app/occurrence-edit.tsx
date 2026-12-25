@@ -161,6 +161,14 @@ export default function OccurrenceEditScreen() {
             formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
           />
 
+          <AmountLines
+            label={t.amounts}
+            lines={lines}
+            currencyOptions={currencyOptions}
+            onChange={setLines}
+            addLabel={t.addCurrency}
+          />
+
           {showScope ? (
             <RadioGroup
               label={amountGoesForward(occurrence, typed) ? t.editScopeLabelAmount : t.editScopeLabel}
@@ -172,14 +180,6 @@ export default function OccurrenceEditScreen() {
               onChange={(next) => setScope(next as "one" | "forward")}
             />
           ) : null}
-
-          <AmountLines
-            label={t.amounts}
-            lines={lines}
-            currencyOptions={currencyOptions}
-            onChange={setLines}
-            addLabel={t.addCurrency}
-          />
         </>
       ) : null}
     </FormScreen>

@@ -70,6 +70,7 @@ export default function EditPaymentScreen() {
       installmentsRange: t.installmentsRange,
       installmentsBelowPaid: t.installmentsBelowPaid,
       dayRange: t.dayRange,
+      amountAfterEnd: t.amountAfterEnd,
     });
     if (problem) {
       setError(problem);

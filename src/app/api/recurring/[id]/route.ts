@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { readBank } from "@/lib/banks";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
+import { keepPaidAmounts } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import type { RecurringPayment } from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +74,8 @@ export async function PATCH(
       .single();
     if (readErr || !row) return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 500 });
     if (amountFrom < row.start_month) amountFrom = row.start_month as string;
+    const kept = await keepPaidAmounts(db, id, row as RecurringPayment, amountFrom);
+    if (kept) return NextResponse.json({ error: kept }, { status: 500 });
     patch.amount_changes = setAmountFrom(row.amount_changes, { from: amountFrom, amount, currency: body.amount_currency });
   }
   if (body.end_month !== undefined) {

@@ -74,7 +74,6 @@ export default function AmountLinesDialog({
           {t.installmentDate}
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
-        {canApplyForward(o, date, initialDate, typed) ? <DayScope value={scope} recurring={recurring} withAmount={amountGoesForward(o, typed)} onChange={setScope} /> : null}
         <div className="space-y-2">
           <p className="text-sm font-medium text-gray-700">{t.amounts}</p>
           {lines.map((line, i) => (
@@ -111,6 +110,7 @@ export default function AmountLinesDialog({
             + {t.addCurrency}
           </button>
         </div>
+        {canApplyForward(o, date, initialDate, typed) ? <DayScope value={scope} recurring={recurring} withAmount={amountGoesForward(o, typed)} onChange={setScope} /> : null}
         <div className="flex gap-2.5">
           <button type="button" disabled={busy} onClick={() => void submit(true)} className={`${button.outline} ${dialogSize} flex-1`}>
             {recurring ? t.resetDay : t.resetToDefault}

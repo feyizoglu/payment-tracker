@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
+vi.mock("@/lib/paid-months", () => ({ keepPaidAmounts: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
+import { keepPaidAmounts } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PATCH } from "./route";
@@ -22,6 +24,7 @@ function save(body: unknown, reads: { data: unknown; error: { message: string } 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(keepPaidAmounts).mockResolvedValue(null);
   vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
 });
 
@@ -87,6 +90,14 @@ describe("PATCH /api/recurring/[id]", () => {
     const res = await save({ amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" }, [owned, { data: null, error: { message: "read failed" } }]);
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "read failed" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("first keeps what the paid months from there on were paid at, and stops when that fails", async () => {
+    vi.mocked(keepPaidAmounts).mockResolvedValue("not kept");
+    const res = await save({ amount: 1200, amount_currency: "TRY", amount_from: "2026-05-01" });
+    expect([res.status, await res.json()]).toEqual([500, { error: "not kept" }]);
+    expect(keepPaidAmounts).toHaveBeenCalledWith(expect.anything(), "r-1", expect.objectContaining({ start_month: "2026-09-01" }), "2026-09-01");
     expect(update).not.toHaveBeenCalled();
   });
 

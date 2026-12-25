@@ -171,6 +171,7 @@ const translations = {
     installmentsRange: "Number of installments must be between 1 and 120",
     installmentsBelowPaid: "Number of installments cannot be lower than the paid ones",
     dayRange: "Day of month must be between 1 and 31",
+    amountAfterEnd: "No unpaid month is left for a new amount. Move the end month first.",
     paymentDeleteConfirm: "This payment and all its installments will be deleted. Continue?",
     // Economy
     assetDeleteConfirm: "This asset will be deleted. Continue?",
@@ -1090,6 +1091,7 @@ const translations = {
     installmentsRange: "Taksit sayısı 1 ile 120 arasında olmalı",
     installmentsBelowPaid: "Taksit sayısı ödenmiş taksit sayısından az olamaz",
     dayRange: "Ayın günü 1 ile 31 arasında olmalı",
+    amountAfterEnd: "Yeni tutar için ödenmemiş ay kalmadı. Önce bitiş ayını ileri al.",
     paymentDeleteConfirm: "Bu ödeme ve tüm taksitleri silinecek. Devam edilsin mi?",
     // Ekonomi
     assetDeleteConfirm: "Bu varlık silinecek. Devam edilsin mi?",

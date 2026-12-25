@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
 import { readMonthlyAmount } from "@/lib/monthly-amount";
+import { ALLOWED_CURRENCIES } from "@/lib/payments";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest) {
 
   const amount = readMonthlyAmount(body.amount);
   if (amount === false) return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
+
+  if (amount && !ALLOWED_CURRENCIES.includes(body.currency || "TRY")) return NextResponse.json({ error: "Unknown currency" }, { status: 400 });
 
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });

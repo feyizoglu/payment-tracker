@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { keepPaidAmounts } from "@/lib/paid-months";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { cleanCurrencyAmounts, effectiveAmountForMonth, setAmountFrom, upsertDayChange } from "@/lib/payments";
 import type { RecurringPayment } from "@/types";
@@ -100,6 +101,11 @@ export async function PUT(
           }),
         }),
   };
+  if (amount !== undefined) {
+    // Not this month: its new amount is what the person has just typed.
+    const kept = await keepPaidAmounts(db, id, stored, `${month === 12 ? year + 1 : year}-${String((month % 12) + 1).padStart(2, "0")}-01`);
+    if (kept) return NextResponse.json({ error: kept }, { status: 500 });
+  }
   const { error: updErr } = await db
     .from("recurring_payments")
     .update(changes)
@@ -110,7 +116,10 @@ export async function PUT(
   // own; persist edited amounts if provided. Only write an entry when
   // there is something to change, to avoid creating empty rows.
   const needsClear = day !== undefined && !!entry?.due_date;
-  const writesAmounts = amount === undefined ? cleaned.amounts != null : entry?.amount != null || entry?.amounts != null;
+  const ownAmount = entry?.amount != null || entry?.amounts != null;
+  // An empty list drops the month's own amount, as the entry route does.
+  const dropsOwn = ownAmount && (amount !== undefined || Array.isArray(body.amounts));
+  const writesAmounts = dropsOwn || (amount === undefined && cleaned.amounts != null);
   if (needsClear || writesAmounts) {
     const entryPayload: Record<string, unknown> = { recurring_id: id, period };
     if (needsClear) entryPayload.due_date = null;

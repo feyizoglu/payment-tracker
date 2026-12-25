@@ -59,6 +59,8 @@ describe("the monthly amount of a series", () => {
   it("starts a new amount after the months already paid", () => {
     const paid = { ...dues, entries: [entry({ is_paid: true })] };
     expect(recurringSeriesState(paid, "2026-12-01")).toMatchObject({ amountFrom: "2027-01-01", amount: "1200" });
+    // The list still names what this month costs.
+    expect(recurringAmount(paid, new Date(2026, 11, 20))?.amount).toBe(1000);
     expect(recurringSeriesState(dues, "2026-12-01")).toMatchObject({ amountFrom: "2026-12-01", amount: "1000" });
   });
 
@@ -117,6 +119,14 @@ describe("editing a month of a series with a monthly amount", () => {
     const own = { ...dues, entries: [entry({ amount: 900 })] };
     const initialLines = initialAmountLines(month(own), [], [own]);
     expect(formAmounts({ occurrence: month(own), lines: [{ currency: "TRY", amount: "" }], initialLines })).toEqual([]);
+  });
+
+  it("makes a month follow the series again when its own amount is set back to the monthly one", () => {
+    const own = { ...dues, entries: [entry({ amount: 900 })] };
+    expect(quick("1.000", DAY, own)).toEqual([]);
+    const initialLines = initialAmountLines(month(own), [], [own]);
+    expect(formAmounts({ occurrence: month(own), lines: [{ currency: "TRY", amount: "1000" }], initialLines })).toEqual([]);
+    expect(formAmounts({ occurrence: month(own), lines: [{ currency: "USD", amount: "1000" }], initialLines })).toEqual([{ currency: "USD", amount: 1000 }]);
   });
 
   it("says whether the amount goes along with a moved day", () => {

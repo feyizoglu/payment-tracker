@@ -85,6 +85,11 @@ function hasOwnAmount(occurrence: Occurrence, payment?: Payment): boolean {
   return !!override?.amounts?.length || override?.amount != null;
 }
 
+// An amount equal to the series' own is not stored on the month, or a later raise would skip it.
+function followsSeries({ seriesAmount: series }: Occurrence, amounts: CurrencyAmount[] | null): boolean {
+  return !!series && amounts?.length === 1 && amounts[0].amount === series.amount && amounts[0].currency === series.currency;
+}
+
 // What the full form saves. The amount of the plan or series it was filled with is only stored once it
 // is changed, or a later change of that amount would skip this occurrence. Null on an invalid row.
 export function formAmounts(params: {
@@ -101,7 +106,8 @@ export function formAmounts(params: {
     after.length === before.length && after.every((line, i) => parseAmount(line.amount) === parseAmount(before[i].amount) && line.currency === before[i].currency);
   // A blank month would silently show the series' amount again.
   if (occurrence.amountFromSeries && after.length === 0) return null;
-  return untouched && !hasOwnAmount(occurrence, payment) ? [] : parseAmountLines(lines);
+  const amounts = parseAmountLines(lines);
+  return (untouched && !hasOwnAmount(occurrence, payment)) || followsSeries(occurrence, amounts) ? [] : amounts;
 }
 
 // What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
@@ -121,5 +127,7 @@ export function quickEditAmounts(params: {
     return hasOwnAmount(occurrence, payment) ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
   }
   const amount = parseAmount(text);
-  return amount > 0 ? [{ currency: occurrence.currency, amount }] : null;
+  const amounts = [{ currency: occurrence.currency, amount }];
+  if (followsSeries(occurrence, amounts)) return [];
+  return amount > 0 ? amounts : null;
 }

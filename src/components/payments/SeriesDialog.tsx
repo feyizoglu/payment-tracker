@@ -37,6 +37,7 @@ function useSeriesSave(url: string, { onClose, onSaved }: Props) {
     installmentsRange: t.installmentsRange,
     installmentsBelowPaid: t.installmentsBelowPaid,
     dayRange: t.dayRange,
+    amountAfterEnd: t.amountAfterEnd,
   };
   async function save(problem: string | null, body: unknown) {
     if (problem) return setError(problem);

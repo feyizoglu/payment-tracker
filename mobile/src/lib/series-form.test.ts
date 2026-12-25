@@ -15,6 +15,7 @@ const messages = {
   installmentsRange: "installments-range",
   installmentsBelowPaid: "installments-below-paid",
   dayRange: "day-range",
+  amountAfterEnd: "amount-after-end",
 };
 
 const payment: Payment = {
@@ -110,6 +111,14 @@ describe("validateRecurringSeries", () => {
     expect(validateRecurringSeries({ ...state, amount: "abc" }, messages)).toBe("amount-positive");
   });
 
+  it("refuses a new amount that no month would show, unless the end is moved too", () => {
+    const over = { ...state, amount: "5", amountFrom: "2027-01-01", endMonth: "2026-12" };
+    expect(validateRecurringSeries(over, messages)).toBe("amount-after-end");
+    expect(validateRecurringSeries({ ...over, endMonth: "2027-01" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, endMonth: "" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, amount: "" }, messages)).toBeNull();
+  });
+
   it("bounds the day of month", () => {
     expect(validateRecurringSeries({ ...state, dayOfMonth: "0" }, messages)).toBe("day-range");
     expect(validateRecurringSeries({ ...state, dayOfMonth: "32" }, messages)).toBe("day-range");
@@ -170,7 +179,10 @@ describe("request bodies", () => {
     const moved = { ...recurring, currency: "USD", amount_changes };
     const november = recurringSeriesState(moved, "2026-11-01");
     expect(november).toMatchObject({ amount: "1000", currency: "TRY" });
-    expect(recurringSeriesToBody({ ...november, amount: "1200" }, moved)).toMatchObject({ currency: "USD", amount: 1200, amount_currency: "TRY", amount_from: "2026-11-01" });
+    expect(recurringSeriesToBody({ ...november, amount: "1200" }, moved)).toMatchObject({ currency: "TRY", amount: 1200, amount_currency: "TRY", amount_from: "2026-11-01" });
+    // Blank months take the series' currency, so it has to be the one that was shown.
+    expect(recurringSeriesToBody({ ...november, amount: "" }, moved)).toMatchObject({ currency: "TRY", amount: null, amount_currency: "TRY" });
+    expect(recurringSeriesToBody({ ...november, name: "New" }, moved).currency).toBe("USD");
   });
 
   it("keeps the earlier day changes unless the day itself is edited", () => {

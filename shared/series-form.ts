@@ -36,6 +36,7 @@ export interface SeriesMessages {
   installmentsRange: string;
   installmentsBelowPaid: string;
   dayRange: string;
+  amountAfterEnd: string;
 }
 
 export function installmentSeriesState(payment: Payment): InstallmentSeriesState {
@@ -54,11 +55,15 @@ export function recurringDay(recurring: RecurringPayment, today = new Date()): n
   return effectiveDayForMonth(recurring, today.getFullYear(), today.getMonth());
 }
 
-// The first month, this one by default, that a new monthly amount can count from: never before the
-// series starts, and never one that is already paid.
-function amountMonth(recurring: RecurringPayment, today: Date): string {
+// This month, or the first one of a series that has not started.
+function openMonth(recurring: RecurringPayment, today: Date): string {
   const month = `${toIsoDate(today).slice(0, 7)}-01`;
-  let from = month < recurring.start_month ? recurring.start_month : month;
+  return month < recurring.start_month ? recurring.start_month : month;
+}
+
+// The first month that a new monthly amount can count from: never one that is already paid.
+function amountMonth(recurring: RecurringPayment, today: Date): string {
+  let from = openMonth(recurring, today);
   while (recurring.entries?.some((e) => e.period === from && e.is_paid)) {
     const [year, next] = from.split("-").map(Number);
     from = toIsoDate(new Date(year, next, 1));
@@ -66,17 +71,22 @@ function amountMonth(recurring: RecurringPayment, today: Date): string {
   return from;
 }
 
+function amountIn(recurring: RecurringPayment, period: string): CurrencyAmount | null {
+  const [year, month] = period.split("-").map(Number);
+  return effectiveAmountForMonth(recurring, year, month - 1);
+}
+
 // The monthly amount now, or the first one of a series that has not started.
 export function recurringAmount(recurring: RecurringPayment, today = new Date()): CurrencyAmount | null {
-  const [year, month] = amountMonth(recurring, today).split("-").map(Number);
-  return effectiveAmountForMonth(recurring, year, month - 1);
+  return amountIn(recurring, openMonth(recurring, today));
 }
 
 // `period` ('yyyy-MM-01') is the month the form was opened from; without one it is this month.
 export function recurringSeriesState(recurring: RecurringPayment, period = ""): RecurringSeriesState {
   const opened = fromIsoDate(period);
   const shownDay = recurringDay(recurring, opened);
-  const monthly = recurringAmount(recurring, opened);
+  const amountFrom = amountMonth(recurring, opened);
+  const monthly = amountIn(recurring, amountFrom);
   const shownAmount = monthly ? amountInput(monthly.amount) : "";
   const shownCurrency = monthly?.currency ?? recurring.currency ?? "TRY";
   return {
@@ -85,7 +95,7 @@ export function recurringSeriesState(recurring: RecurringPayment, period = ""): 
     shownDay,
     amount: shownAmount,
     shownAmount,
-    amountFrom: amountMonth(recurring, opened),
+    amountFrom,
     currency: shownCurrency,
     shownCurrency,
     bank: recurring.bank ?? "",
@@ -123,6 +133,7 @@ export function validateRecurringSeries(
   const day = parseInt(state.dayOfMonth, 10);
   if (!Number.isFinite(day) || day < 1 || day > 31) return messages.dayRange;
   if (state.amount.trim() && !(parseAmount(state.amount) > 0)) return messages.amountPositive;
+  if (amountEdited(state) && state.endMonth && state.amountFrom.slice(0, 7) > state.endMonth) return messages.amountAfterEnd;
 
   return null;
 }
@@ -140,11 +151,11 @@ export function installmentSeriesToBody(state: InstallmentSeriesState): Record<s
   };
 }
 
-function amountPatch(state: RecurringSeriesState): Record<string, unknown> {
-  const read = (text: string) => (text.trim() ? parseAmount(text) : null);
-  const amount = read(state.amount);
-  if (amount === read(state.shownAmount) && (amount === null || state.currency === state.shownCurrency)) return {};
-  return { amount, amount_currency: state.currency, amount_from: state.amountFrom };
+const typedAmount = (text: string) => (text.trim() ? parseAmount(text) : null);
+
+function amountEdited({ amount, shownAmount, currency, shownCurrency }: RecurringSeriesState): boolean {
+  const typed = typedAmount(amount);
+  return typed !== typedAmount(shownAmount) || (typed !== null && currency !== shownCurrency);
 }
 
 // A new day is for the whole series, so it replaces the earlier "this and following" changes,
@@ -152,12 +163,14 @@ function amountPatch(state: RecurringSeriesState): Record<string, unknown> {
 export function recurringSeriesToBody(state: RecurringSeriesState, recurring: RecurringPayment): Record<string, unknown> {
   const day = parseInt(state.dayOfMonth, 10);
   const dayEdited = day !== state.shownDay;
+  const newAmount = amountEdited(state);
   return {
     name: state.name.trim(),
     day_of_month: dayEdited ? day : recurring.day_of_month,
     ...(dayEdited ? { day_changes: [] } : {}),
-    ...amountPatch(state),
-    currency: state.currency === state.shownCurrency ? recurring.currency : state.currency,
+    ...(newAmount ? { amount: typedAmount(state.amount), amount_currency: state.currency, amount_from: state.amountFrom } : {}),
+    // The form may show the currency of an earlier month: that one is only taken over with an edit.
+    currency: newAmount || state.currency !== state.shownCurrency ? state.currency : recurring.currency,
     ...bankPatch(state),
     // null (not undefined) so clearing the end month actually clears it server-side.
     end_month: state.endMonth || null,

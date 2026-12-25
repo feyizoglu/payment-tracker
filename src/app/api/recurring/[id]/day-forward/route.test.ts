@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 // supabaseAdmin must never be constructed on the 401 path below.
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
+vi.mock("@/lib/paid-months", () => ({ keepPaidAmounts: vi.fn() }));
 // Amount cleaning and day-change merging are unit-tested in payments.test.ts; mock
 // them so this handler's branching (needsClear / hasAmounts / neither) is deterministic.
 vi.mock("@/lib/payments", async (importOriginal) => ({
@@ -11,6 +12,7 @@ vi.mock("@/lib/payments", async (importOriginal) => ({
   upsertDayChange: vi.fn(),
 }));
 
+import { keepPaidAmounts } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts, upsertDayChange } from "@/lib/payments";
@@ -78,6 +80,7 @@ const nextDayChanges = [{ from: "2025-05-01", day: 20 }];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(keepPaidAmounts).mockResolvedValue(null);
   vi.mocked(cleanCurrencyAmounts).mockReturnValue({ amounts: null });
   vi.mocked(upsertDayChange).mockReturnValue(nextDayChanges);
 });
@@ -296,6 +299,31 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     await PUT(put({ period: "2025-05", day: 20 }) as never, params);
     expect(db._selects.filter((s) => s.table === "recurring_payments").at(-1)?.columns).toBe("day_changes");
     expect((await PUT(put({ period: "2025-13", day: 20 }) as never, params)).status).toBe(400);
+  });
+
+  it("keeps what the paid months after this one were paid at, and stops when that fails", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    vi.mocked(keepPaidAmounts).mockResolvedValue("not kept");
+    for (const [period, next] of [["2025-05", "2025-06-01"], ["2025-12", "2026-01-01"]]) {
+      const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow] } });
+      vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+      expect((await PUT(put({ period, amount: 1200 }) as never, params)).status).toBe(500);
+      expect(keepPaidAmounts).toHaveBeenLastCalledWith(db, "r-1", dayChangesRow.data, next);
+      expect(db._updates).toHaveLength(0);
+    }
+    vi.mocked(keepPaidAmounts).mockClear();
+    vi.mocked(supabaseAdmin).mockReturnValue(makeDb({ reads: { recurring_payments: [owner, dayChangesRow] } }) as never);
+    await PUT(put({ period: "2025-05", day: 20 }) as never, params);
+    expect(keepPaidAmounts).not.toHaveBeenCalled();
+  });
+
+  it("drops the month's own amount when it was cleared along with a day change", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const own = { data: { id: "e-1", due_date: null, amount: 900, amounts: null }, error: null };
+    const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow], recurring_entries: [own] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", day: 20, amounts: [] }) as never, params);
+    expect(db._upserts.map((u) => u.payload)).toEqual([{ recurring_id: "r-1", period: "2025-05-01", amounts: null, amount: null }]);
   });
 
   it("500s when the day_changes update fails", async () => {
