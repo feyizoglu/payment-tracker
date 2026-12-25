@@ -11,10 +11,10 @@ import { quickEditAmounts, type EditDraft } from "@/lib/amount-lines";
 import { bankById } from "@/lib/banks";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
-import { decideEditSubmit } from "@/lib/edit-occurrence";
+import { canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
 import { useLang } from "@/lib/i18n";
 import { formatMoneyTotals } from "@/lib/money";
-import { installmentOccurrences, isPureDayChange } from "@/lib/payments";
+import { installmentOccurrences } from "@/lib/payments";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
 import { fillTemplate } from "@/lib/word-game";
@@ -97,9 +97,10 @@ export default function PaymentDialog({
     onChanged();
   }
 
+  const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
+
   function save(e: FormEvent) {
     e.preventDefault();
-    const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
     if (!amounts) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({
       occurrence: o,
@@ -196,7 +197,7 @@ export default function PaymentDialog({
             {t.installmentDate}
             <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
           </label>
-          {isPureDayChange(date, initialDate) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
+          {canApplyForward(o, date, initialDate, amounts) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
           <button type="submit" disabled={busy} className={`${button.primary} ${dialogSize}`}>
             {busy ? t.saving : t.save}
           </button>

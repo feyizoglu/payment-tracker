@@ -26,6 +26,7 @@ import {
   installmentCount,
   lastInstallmentMonth,
   missingStep,
+  monthlyAmount,
   paymentFormToRequest,
   validatePaymentForm,
   type PaymentFormState,
@@ -123,8 +124,12 @@ export default function PaymentFormScreen() {
   const amount = formatMoney(each, form.currency, t.numberLocale);
   const lastMonth = lastInstallmentMonth(form);
   const endMonth = parseIsoMonth(form.endMonth);
+  const monthly = monthlyAmount(form);
   const planMain = isRecurring
-    ? fillTemplate(t.planDay, { day: String(dayOfIsoDate(form.startDate)) })
+    ? fillTemplate(monthly ? t.planDayAmount : t.planDay, {
+        day: String(dayOfIsoDate(form.startDate)),
+        amount: formatMoney(monthly ?? 0, form.currency, t.numberLocale),
+      })
     : !(each > 0)
       ? t.planNoAmount
       : count === 1
@@ -171,13 +176,24 @@ export default function PaymentFormScreen() {
 
       {isRecurring ? (
         <>
-          <SelectField
-            label={t.currency}
-            value={form.currency}
-            options={currencyOptions}
-            onChange={(next) => set("currency", next)}
-            hint={t.recurringAmountHint}
-          />
+          <Field label={t.monthlyAmountOptional}>
+            <View className="flex-row items-center gap-2">
+              <View className="flex-1">
+                <TextField
+                  accessibilityLabel={t.monthlyAmountOptional}
+                  value={form.monthlyAmount}
+                  onChangeText={(next) => set("monthlyAmount", next)}
+                  placeholder="0,00"
+                  numeric
+                  large
+                />
+              </View>
+              <View className="w-28">
+                <SelectField value={form.currency} options={currencyOptions} onChange={(next) => set("currency", next)} large />
+              </View>
+            </View>
+            <Text className="text-xs text-gray-600">{t.recurringAmountHint}</Text>
+          </Field>
           <MonthField
             label={t.endMonthOptional}
             value={form.endMonth}

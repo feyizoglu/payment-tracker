@@ -137,6 +137,15 @@ describe("paymentFormToRequest", () => {
     expect(body.amount).toBe(600);
   });
 
+  it("posts the monthly amount of a recurring payment, and refuses one it cannot use", () => {
+    const dues = emptyPaymentForm({ entryKind: "recurring", name: "Dues", startDate: "2026-12-01", monthlyAmount: "1.000" });
+    const labels = { needName: "name", needAmount: "amount", installmentsRange: "range" };
+    expect(paymentFormToRequest(dues).body.amount).toBe(1000);
+    expect(missingStep(dues, labels)).toBeNull();
+    expect(missingStep({ ...dues, monthlyAmount: "0" }, labels)).toBe("amount");
+    expect(validatePaymentForm({ ...dues, monthlyAmount: "abc" }, messages)).toBe("amount-positive");
+  });
+
   it("posts a recurring reminder without amount fields", () => {
     const { url, body } = paymentFormToRequest(
       emptyPaymentForm({

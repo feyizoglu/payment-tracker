@@ -10,9 +10,8 @@ import { button, dialogSize, input, label } from "@/components/ui/styles";
 import { formAmounts, initialAmountLines, withDraft, type AmountLine, type EditDraft } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
-import { decideEditSubmit } from "@/lib/edit-occurrence";
+import { canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
 import { useLang } from "@/lib/i18n";
-import { isPureDayChange } from "@/lib/payments";
 import { sendJson } from "@/lib/send-json";
 import type { Occurrence, Payment, RecurringPayment } from "@/types";
 
@@ -45,9 +44,11 @@ export default function AmountLinesDialog({
   const update = (i: number, patch: Partial<AmountLine>) =>
     setLines((prev) => prev.map((line, at) => (at === i ? { ...line, ...patch } : line)));
 
+  const payment = payments.find((p) => p.id === o.sourceId);
+  const typed = formAmounts({ occurrence: o, payment, lines, initialLines });
+
   async function submit(reset: boolean) {
-    const payment = payments.find((p) => p.id === o.sourceId);
-    const amounts = reset ? [] : formAmounts({ occurrence: o, payment, lines, initialLines });
+    const amounts = reset ? [] : typed;
     if (!amounts) return setError(t.amountPositive);
     const { url, body } = decideEditSubmit({ occurrence: o, payment, reset, scope, date, initialDate, amounts });
     setBusy(true);
@@ -73,7 +74,7 @@ export default function AmountLinesDialog({
           {t.installmentDate}
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
-        {isPureDayChange(date, initialDate) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
+        {canApplyForward(o, date, initialDate, typed) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
         <div className="space-y-2">
           <p className="text-sm font-medium text-gray-700">{t.amounts}</p>
           {lines.map((line, i) => (

@@ -8,6 +8,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 vi.mock("@/lib/payments", () => ({
   cleanCurrencyAmounts: vi.fn(),
   upsertDayChange: vi.fn(),
+  setAmountFrom: (_: unknown, from: string, amount: number) => [{ from, amount }],
 }));
 
 import { getSessionUser } from "@/lib/session";
@@ -215,6 +216,43 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     // The day-change was still recorded, but no empty recurring_entries row was created.
     expect(db._updates).toHaveLength(1);
     expect(db._upserts).toHaveLength(0);
+  });
+
+  it("changes the monthly amount alone, and drops the one this month had of its own", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const db = makeDb({
+      reads: {
+        recurring_payments: [owner, dayChangesRow],
+        recurring_entries: [{ data: { id: "e-1", due_date: "2025-05-20", amount: 900, amounts: null }, error: null }],
+      },
+    });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    const res = await PUT(put({ period: "2025-05", amount: 1200 }) as never, params);
+    expect(await res.json()).toEqual({ amount_changes: [{ from: "2025-05-01", amount: 1200 }] });
+    expect(db._updates).toEqual([{ table: "recurring_payments", payload: { amount_changes: [{ from: "2025-05-01", amount: 1200 }] } }]);
+    // The date it was moved to stays: only the amount was changed.
+    expect(db._upserts.map((u) => u.payload)).toEqual([{ recurring_id: "r-1", period: "2025-05-01", amounts: null, amount: null }]);
+  });
+
+  it("changes the day and the monthly amount in one write", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", day: 20, amount: 1200 }) as never, params);
+    expect(db._updates).toEqual([
+      { table: "recurring_payments", payload: { day_changes: nextDayChanges, amount_changes: [{ from: "2025-05-01", amount: 1200 }] } },
+    ]);
+    expect(db._upserts).toHaveLength(0);
+  });
+
+  it("400s for a monthly amount that is not positive, or neither a day nor an amount", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    for (const body of [{ amount: -1 }, { amount: null }, {}]) {
+      const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow] } });
+      vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+      expect((await PUT(put({ period: "2025-05", ...body }) as never, params)).status).toBe(400);
+      expect(db._updates).toHaveLength(0);
+    }
   });
 
   it("500s when the day_changes update fails", async () => {

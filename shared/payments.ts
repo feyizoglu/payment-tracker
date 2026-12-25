@@ -1,4 +1,4 @@
-import { Payment, PaymentInstallment, RecurringPayment, Occurrence, CurrencyAmount, DayChange } from "./types";
+import { Payment, PaymentInstallment, RecurringPayment, Occurrence, CurrencyAmount, DayChange, AmountChange } from "./types";
 import { addMonths, setDate } from "date-fns";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -158,6 +158,23 @@ export function upsertDayChange(
     .sort((a, b) => a.from.localeCompare(b.from));
 }
 
+// The monthly amount of a recurring payment in a given month (0-indexed), null when it has none.
+export function effectiveAmountForMonth(r: RecurringPayment, year: number, month: number): number | null {
+  const period = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const applied = (r.amount_changes ?? []).filter((c) => c.from <= period).sort((a, b) => a.from.localeCompare(b.from));
+  return applied.at(-1)?.amount ?? null;
+}
+
+// Sets the monthly amount from a month on. It holds for every later month, so changes planned for them go.
+export function setAmountFrom(
+  existing: AmountChange[] | null | undefined,
+  from: string,
+  amount: number | null
+): AmountChange[] {
+  const earlier = (existing ?? []).filter((c) => c.from < from).sort((a, b) => a.from.localeCompare(b.from));
+  return amount === null && earlier.length === 0 ? [] : [...earlier, { from, amount }];
+}
+
 // Forward installment due-date overrides: for indices [fromIndex, total-1], each
 // installment's natural month (start_date + i months) with `day` clamped to that
 // month's length. Returns 'yyyy-MM-dd' strings for payment_overrides.due_date.
@@ -248,6 +265,8 @@ export function recurringOccurrenceForMonth(
   // Representative amount/currency for single-currency consumers; the calendar
   // range path expands multi-currency entries into one occurrence per line.
   const lines = entry?.amounts && entry.amounts.length > 0 ? entry.amounts : null;
+  const ownAmount = lines ? lines[0].amount : (entry?.amount ?? null);
+  const monthly = effectiveAmountForMonth(r, year, month);
 
   return {
     kind: "recurring",
@@ -258,7 +277,10 @@ export function recurringOccurrenceForMonth(
     user_id: r.user_id,
     team_id: r.team_id,
     dueDate,
-    amount: lines ? lines[0].amount : (entry?.amount ?? null),
+    amount: ownAmount ?? monthly,
+    ...(monthly === null
+      ? {}
+      : { seriesAmount: { currency: r.currency ?? "TRY", amount: monthly }, amountFromSeries: ownAmount === null }),
     isPaid: entry?.is_paid ?? false,
     overridden,
     period,

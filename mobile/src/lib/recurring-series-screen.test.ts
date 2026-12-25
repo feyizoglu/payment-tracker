@@ -102,6 +102,15 @@ describe("Edit reminder screen", () => {
     expect(state.patch).toHaveBeenCalledWith("/api/recurring/r1", expect.objectContaining({ bank: "ziraat" }));
   });
 
+  it("changes the monthly amount from the month it came from", async () => {
+    state.list = [{ ...rent, amount_changes: [{ from: "2026-01-01", amount: 1000 }] }];
+    await render("2027-01-01");
+    expect(state.fields["Monthly amount (optional)"].value).toBe("1000");
+    await act(async () => state.fields["Monthly amount (optional)"].onChangeText("1.200"));
+    await act(async () => state.form!.onSubmit());
+    expect(state.patch).toHaveBeenCalledWith("/api/recurring/r1", expect.objectContaining({ amount: 1200, amount_from: "2027-01-01" }));
+  });
+
   it("opens on this month's day when no month is given", async () => {
     await render();
     expect(state.fields[DAY].value).toBe("5");

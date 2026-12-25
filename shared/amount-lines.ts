@@ -23,8 +23,8 @@ export function installmentInitialAmounts(occurrence: Occurrence, payments: Paym
   return [{ currency: payment.currency ?? "TRY", amount: Number(perInstallment.toFixed(2)) }];
 }
 
-// Same for a recurring occurrence's month. Reminders carry no default amount, so the
-// fallback line is blank (0) for the user to fill in.
+// Same for a recurring occurrence's month. A series without a monthly amount falls back to a blank
+// line (0) for the user to fill in.
 export function recurringInitialAmounts(
   occurrence: Occurrence,
   recurrings: RecurringPayment[]
@@ -36,7 +36,7 @@ export function recurringInitialAmounts(
   if (entry?.amount != null) {
     return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
   }
-  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
+  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: occurrence.seriesAmount?.amount ?? 0 }];
 }
 
 export function initialAmountLines(
@@ -78,15 +78,15 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
   return amounts;
 }
 
-// An instalment without its own amount follows the plan's total.
+// An instalment without its own amount follows the plan's total, a month without one the series' monthly amount.
 function hasOwnAmount(occurrence: Occurrence, payment?: Payment): boolean {
-  if (occurrence.kind === "recurring") return true;
+  if (occurrence.kind === "recurring") return !occurrence.amountFromSeries;
   const override = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
   return !!override?.amounts?.length || override?.amount != null;
 }
 
-// What the full form saves. The share of the plan it was filled with is only stored once it is
-// changed, or a later change of the plan's total would skip this instalment. Null on an invalid row.
+// What the full form saves. The amount of the plan or series it was filled with is only stored once it
+// is changed, or a later change of that amount would skip this occurrence. Null on an invalid row.
 export function formAmounts(params: {
   occurrence: Occurrence;
   payment?: Payment;
@@ -103,8 +103,8 @@ export function formAmounts(params: {
 }
 
 // What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
-// alone is taken from the stored one, and an instalment without its own amount keeps following the
-// plan's total. A month without an amount can still move to another day.
+// alone is taken from the stored one, and an occurrence without its own amount keeps following its
+// plan or series. A month without an amount can still move to another day.
 // Returns null when the amount cannot be used.
 export function quickEditAmounts(params: {
   occurrence: Occurrence;

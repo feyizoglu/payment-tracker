@@ -1,12 +1,26 @@
 import type { Occurrence, CurrencyAmount, Payment } from "./types";
 import { isPureDayChange } from "./payments";
 
+// The new amount of a month whose series has a monthly one, when that could take the new amount over:
+// null for an amount left alone, or one the series cannot hold (other or several currencies).
+function changedMonthlyAmount(o: Occurrence, amounts: CurrencyAmount[] | null): number | null {
+  if (!o.seriesAmount || amounts?.length !== 1) return null;
+  const [{ currency, amount }] = amounts;
+  return currency === o.seriesAmount.currency && amount !== o.amount ? amount : null;
+}
+
+// Whether an edit can also hold for the following occurrences. A date moved to another month cannot.
+// `amounts` is what would be saved, null while it cannot be.
+export function canApplyForward(o: Occurrence, date: string, initialDate: string, amounts: CurrencyAmount[] | null): boolean {
+  return isPureDayChange(date, initialDate) || (date === initialDate && changedMonthlyAmount(o, amounts) !== null);
+}
+
 // Transport builder for the occurrence edit modal. It maps an occurrence edit to the
 // API endpoint + request body. Shared by web and mobile: both clients talk to the same
 // /api/* routes, so the mapping lives here rather than being duplicated per platform.
 //
-// `scope: "forward"` targets this and every following occurrence, but only for a pure
-// day-of-month change and never on reset; otherwise the edit stays scoped to this one
+// `scope: "forward"` targets this and every following occurrence, but only where
+// canApplyForward allows it and never on reset; otherwise the edit stays scoped to this one
 // occurrence. A date left alone is not stored as this occurrence's own, or a later change of
 // the series' day would skip it. The recurring route keeps the stored date when none is sent;
 // the installment route replaces the whole override, so the stored one is sent back, and
@@ -22,7 +36,7 @@ export function decideEditSubmit(params: {
 }): { url: string; body: Record<string, unknown> } {
   const { occurrence, payment, reset, scope, date, initialDate, amounts } = params;
   const isRecurring = occurrence.kind === "recurring";
-  const forward = !reset && scope === "forward" && isPureDayChange(date, initialDate);
+  const forward = !reset && scope === "forward" && canApplyForward(occurrence, date, initialDate, amounts);
 
   let body: Record<string, unknown>;
   if (reset) {
@@ -33,8 +47,9 @@ export function decideEditSubmit(params: {
       : { installment_index: occurrence.installmentIndex, due_date: null, amount: null };
   } else if (forward) {
     const day = Number(date.slice(8, 10)); // day-of-month from the picked date
+    const amount = changedMonthlyAmount(occurrence, amounts);
     body = isRecurring
-      ? { period: occurrence.period, day, amounts }
+      ? { period: occurrence.period, ...(date === initialDate ? {} : { day }), ...(amount === null ? { amounts } : { amount }) }
       : { from_installment_index: occurrence.installmentIndex, day, amounts };
   } else {
     const moved = date !== initialDate;

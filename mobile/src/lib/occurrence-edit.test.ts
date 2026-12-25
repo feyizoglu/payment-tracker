@@ -8,7 +8,6 @@ import {
   formAmounts,
   occurrenceEditRoute,
   seriesEditRoute,
-  shouldShowScope,
 } from "@/lib/occurrence-edit";
 import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 
@@ -216,24 +215,6 @@ describe("initialAmountLines — recurring", () => {
       ],
     };
     expect(initialAmountLines(recurringOcc, [], [withEntry])).toEqual([{ currency: "EUR", amount: "42" }]);
-  });
-});
-
-describe("shouldShowScope", () => {
-  it("asks only for a day move inside the same month", () => {
-    expect(shouldShowScope(installmentOcc, "2026-08-20", "2026-08-10")).toBe(true);
-  });
-
-  it("stays hidden for an unchanged date", () => {
-    expect(shouldShowScope(installmentOcc, "2026-08-10", "2026-08-10")).toBe(false);
-  });
-
-  it("stays hidden when the month changes — that is inherently a single override", () => {
-    expect(shouldShowScope(installmentOcc, "2026-09-20", "2026-08-10")).toBe(false);
-  });
-
-  it("stays hidden before the occurrence has loaded", () => {
-    expect(shouldShowScope(null, "2026-08-20", "2026-08-10")).toBe(false);
   });
 });
 

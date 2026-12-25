@@ -1,6 +1,6 @@
-import { fromIsoDate } from "./dates";
+import { fromIsoDate, toIsoDate } from "./dates";
 import { amountInput, parseAmount } from "./money";
-import { effectiveDayForMonth } from "./payments";
+import { effectiveAmountForMonth, effectiveDayForMonth } from "./payments";
 import type { Payment, RecurringPayment } from "./types";
 
 // Pure form logic for the two "edit series" screens (an installment payment and a
@@ -24,6 +24,9 @@ export interface RecurringSeriesState {
   shownBank: string; // the bank the form opened on
   endMonth: string; // 'yyyy-MM' | ''
   shownDay: number; // the day the form opened on
+  amount: string; // the monthly amount, '' = none
+  shownAmount: string; // the amount the form opened on
+  amountFrom: string; // 'yyyy-MM-01', the month a new amount counts from
 }
 
 export interface SeriesMessages {
@@ -50,13 +53,31 @@ export function recurringDay(recurring: RecurringPayment, today = new Date()): n
   return effectiveDayForMonth(recurring, today.getFullYear(), today.getMonth());
 }
 
+// The first month, this one by default, that a new monthly amount can count from: never before the series starts.
+function amountMonth(recurring: RecurringPayment, today: Date): string {
+  const month = `${toIsoDate(today).slice(0, 7)}-01`;
+  return month < recurring.start_month ? recurring.start_month : month;
+}
+
+// The monthly amount now, or the first one of a series that has not started.
+export function recurringAmount(recurring: RecurringPayment, today = new Date()): number | null {
+  const [year, month] = amountMonth(recurring, today).split("-").map(Number);
+  return effectiveAmountForMonth(recurring, year, month - 1);
+}
+
 // `period` ('yyyy-MM-01') is the month the form was opened from; without one it is this month.
 export function recurringSeriesState(recurring: RecurringPayment, period = ""): RecurringSeriesState {
-  const shownDay = recurringDay(recurring, fromIsoDate(period));
+  const opened = fromIsoDate(period);
+  const shownDay = recurringDay(recurring, opened);
+  const monthly = recurringAmount(recurring, opened);
+  const shownAmount = monthly === null ? "" : amountInput(monthly);
   return {
     name: recurring.name,
     dayOfMonth: String(shownDay),
     shownDay,
+    amount: shownAmount,
+    shownAmount,
+    amountFrom: amountMonth(recurring, opened),
     currency: recurring.currency ?? "TRY",
     bank: recurring.bank ?? "",
     shownBank: recurring.bank ?? "",
@@ -92,6 +113,7 @@ export function validateRecurringSeries(
 
   const day = parseInt(state.dayOfMonth, 10);
   if (!Number.isFinite(day) || day < 1 || day > 31) return messages.dayRange;
+  if (state.amount.trim() && !(parseAmount(state.amount) > 0)) return messages.amountPositive;
 
   return null;
 }
@@ -118,6 +140,9 @@ export function recurringSeriesToBody(state: RecurringSeriesState, recurring: Re
     name: state.name.trim(),
     day_of_month: dayEdited ? day : recurring.day_of_month,
     ...(dayEdited ? { day_changes: [] } : {}),
+    ...(state.amount.trim() === state.shownAmount
+      ? {}
+      : { amount: state.amount.trim() ? parseAmount(state.amount) : null, amount_from: state.amountFrom }),
     currency: state.currency,
     ...bankPatch(state),
     // null (not undefined) so clearing the end month actually clears it server-side.

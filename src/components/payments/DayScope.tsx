@@ -4,7 +4,7 @@ import { useLang } from "@/lib/i18n";
 
 export type Scope = "one" | "forward";
 
-// Asked only when a date edit moves the day inside its month: just this one, or the later ones too.
+// Asked when an edit can also hold for the later ones: a day moved inside its month, or a new monthly amount.
 export default function DayScope({ value, recurring, onChange }: { value: Scope; recurring: boolean; onChange: (scope: Scope) => void }) {
   const { t } = useLang();
   const options: [Scope, string][] = [

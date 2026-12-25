@@ -17,7 +17,7 @@ import { getInstallments, getTotalMonthly, installmentOccurrences } from "@/lib/
 import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
-import { recurringDay } from "@/lib/series-form";
+import { recurringAmount, recurringDay } from "@/lib/series-form";
 import { canManage } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
@@ -148,6 +148,7 @@ function RecurringRow({
   onAsk: (pending: Pending) => void;
 }) {
   const { t, lang } = useLang();
+  const monthly = recurringAmount(recurring);
   const end = parseIsoMonth(recurring.end_month?.slice(0, 7) ?? "");
   return (
     <div className="flex items-start gap-1 border-t border-gray-100 px-4 py-3 first:border-t-0 sm:px-5">
@@ -155,7 +156,9 @@ function RecurringRow({
         <h3 className="truncate text-base font-medium text-gray-900">{recurring.name}</h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-gray-600">
           <span>{fillTemplate(t.planDay, { day: String(recurringDay(recurring)) })}</span>
-          <span>{recurring.currency}</span>
+          <span className="tabular-nums">
+            {monthly === null ? recurring.currency : `${formatMoney(monthly, recurring.currency, t.numberLocale)}${t.perMonth}`}
+          </span>
           <span>{end ? fillTemplate(t.planEnds, { month: formatMonthYear(end.year, end.month - 1, lang) }) : t.planNoEnd}</span>
           <PersonTag people={people} userId={recurring.user_id} meId={meId} you={t.you} />
         </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
+import { readMonthlyAmount } from "@/lib/monthly-amount";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +62,9 @@ export async function POST(req: NextRequest) {
   const bank = readBank(body.bank);
   if (bank === false) return NextResponse.json({ error: "Unknown bank" }, { status: 400 });
 
+  const amount = readMonthlyAmount(body.amount);
+  if (amount === false) return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
+
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
@@ -82,6 +86,7 @@ export async function POST(req: NextRequest) {
       name: body.name,
       currency: body.currency || "TRY",
       ...(bank && { bank }),
+      ...(amount && { amount_changes: [{ from: start_month, amount }] }),
       day_of_month,
       start_month,
       end_month,

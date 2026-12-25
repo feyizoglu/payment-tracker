@@ -104,6 +104,12 @@ describe("validateRecurringSeries", () => {
     expect(validateRecurringSeries(state, messages)).toBeNull();
   });
 
+  it("takes a blank monthly amount, but not one that is not positive", () => {
+    expect(validateRecurringSeries({ ...state, amount: " " }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...state, amount: "0" }, messages)).toBe("amount-positive");
+    expect(validateRecurringSeries({ ...state, amount: "abc" }, messages)).toBe("amount-positive");
+  });
+
   it("bounds the day of month", () => {
     expect(validateRecurringSeries({ ...state, dayOfMonth: "0" }, messages)).toBe("day-range");
     expect(validateRecurringSeries({ ...state, dayOfMonth: "32" }, messages)).toBe("day-range");
@@ -143,6 +149,15 @@ describe("request bodies", () => {
     expect(installmentSeriesToBody({ ...loan, bank: "qnb" }).bank).toBe("qnb");
     expect(installmentSeriesToBody({ ...loan, bank: "" }).bank).toBeNull();
     expect(recurringSeriesToBody({ ...rent, bank: "" }, recurring).bank).toBeNull();
+  });
+
+  it("sends the monthly amount only when it was changed, never from before the start, and null when it was cleared", () => {
+    const dues = { ...recurring, start_month: "2030-01-01", amount_changes: [{ from: "2030-01-01", amount: 1000 }] };
+    const state = recurringSeriesState(dues);
+    expect(state.amount).toBe("1000");
+    expect(recurringSeriesToBody(state, dues)).not.toHaveProperty("amount");
+    expect(recurringSeriesToBody({ ...state, amount: "1.200,50" }, dues)).toMatchObject({ amount: 1200.5, amount_from: "2030-01-01" });
+    expect(recurringSeriesToBody({ ...state, amount: "" }, dues).amount).toBeNull();
   });
 
   it("keeps the earlier day changes unless the day itself is edited", () => {

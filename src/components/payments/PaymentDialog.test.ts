@@ -112,6 +112,22 @@ describe("PaymentDialog", () => {
     expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1/day-forward", body: { day: 20 } });
   });
 
+  it("asks about the later months for a new monthly amount, and not for a bill's", async () => {
+    const dues = { ...bill, amount: 1000, seriesAmount: { currency: "TRY", amount: 1000 }, amountFromSeries: true };
+    await open({ occurrence: bill, lines: [bill] });
+    await type(AMOUNT, "1200");
+    expect(nodes("fieldset")).toHaveLength(0);
+    await unmount();
+    const fetch = stubFetch(() => ({}));
+    await open({ occurrence: dues, lines: [dues] });
+    await click("Edit this month");
+    expect(nodes("fieldset")).toHaveLength(0);
+    await type(AMOUNT, "1200");
+    await type({ type: "radio" }, "on", 1);
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1/day-forward", body: { period: "2026-03-01", amount: 1200 } });
+  });
+
   it("opens on the amount when the month has none, and refuses an empty one", async () => {
     const fetch = stubFetch(() => ({}));
     await open({ occurrence: bill, lines: [bill] });

@@ -75,6 +75,12 @@ export interface DayChange {
   day: number;
 }
 
+// A forward-effective monthly amount of a recurring series, in its currency; null: typed in every month.
+export interface AmountChange {
+  from: string; // 'yyyy-MM-01'
+  amount: number | null;
+}
+
 export interface RecurringPayment {
   id: string;
   team_id: string | null;
@@ -88,6 +94,7 @@ export interface RecurringPayment {
   created_at: string;
   entries?: RecurringEntry[];
   day_changes?: DayChange[] | null; // forward day-of-month changes, sorted by `from`
+  amount_changes?: AmountChange[] | null; // the monthly amount over time, sorted by `from`
   user?: User;
 }
 
@@ -113,6 +120,8 @@ export interface Occurrence {
   team_id: string | null;
   dueDate: Date;
   amount: number | null;
+  seriesAmount?: CurrencyAmount; // the monthly amount of a recurring series in this month, when it has one
+  amountFromSeries?: boolean; // `amount` is that one, not this month's own
   isPaid: boolean;
   installmentIndex?: number;
   totalInstallments?: number;

@@ -2,6 +2,7 @@ import { bankOptions } from "@ptracker/shared/banks";
 import { useLang } from "@ptracker/shared/i18n";
 import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments";
 import type { RecurringPayment } from "@ptracker/shared/types";
+import { fillTemplate } from "@ptracker/shared/word-game";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
@@ -12,6 +13,8 @@ import { MonthField } from "@/components/ui/month-field";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { useAuth } from "@/lib/auth-context";
+import { formatMonthYear } from "@/lib/calendar";
+import { parseIsoMonth } from "@/lib/dates";
 import {
   recurringSeriesState,
   recurringSeriesToBody,
@@ -25,7 +28,7 @@ const currencyOptions: SelectOption[] = ALLOWED_CURRENCIES.map((c) => ({
 }));
 
 export default function EditRecurringScreen() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { api } = useAuth();
   const { id, period } = useLocalSearchParams<{ id: string; period?: string }>();
 
@@ -88,6 +91,8 @@ export default function EditRecurringScreen() {
     }
   }
 
+  const from = parseIsoMonth(form?.amountFrom.slice(0, 7) ?? "");
+
   function confirmDelete() {
     if (!recurring) return;
     Alert.alert(t.editReminder, t.recurringDeleteConfirm, [
@@ -122,6 +127,19 @@ export default function EditRecurringScreen() {
       {form ? (
         <>
           <TextField label={t.paymentName} value={form.name} onChangeText={(next) => set("name", next)} />
+
+          <TextField
+            label={t.monthlyAmountOptional}
+            value={form.amount}
+            onChangeText={(next) => set("amount", next)}
+            placeholder="0,00"
+            numeric
+            hint={
+              form.shownAmount && from
+                ? fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) })
+                : t.recurringAmountHint
+            }
+          />
 
           <TextField
             label={t.dayOfMonthLabel}

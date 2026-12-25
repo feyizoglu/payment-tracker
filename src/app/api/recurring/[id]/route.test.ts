@@ -10,7 +10,7 @@ import { PATCH } from "./route";
 const update = vi.fn();
 
 function save(body: unknown) {
-  const row = { id: "r-1", user_id: "u-1", team_id: null };
+  const row = { id: "r-1", user_id: "u-1", team_id: null, start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000 }] };
   const chain = { select: () => chain, eq: () => chain, single: async () => ({ data: row, error: null }), update };
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
@@ -43,6 +43,21 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(update).toHaveBeenLastCalledWith({ bank: null });
     update.mockClear();
     expect((await save({ bank: "evil" })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("counts a new monthly amount from the given month, never from before the start", async () => {
+    await save({ amount: 1200, amount_from: "2027-01-01" });
+    expect(update).toHaveBeenLastCalledWith({ amount_changes: [{ from: "2026-09-01", amount: 1000 }, { from: "2027-01-01", amount: 1200 }] });
+    await save({ amount: 1200, amount_from: "2026-05-01" });
+    expect(update).toHaveBeenLastCalledWith({ amount_changes: [{ from: "2026-09-01", amount: 1200 }] });
+    await save({ amount: null, amount_from: "2026-09-01" });
+    expect(update).toHaveBeenLastCalledWith({ amount_changes: [] });
+  });
+
+  it("refuses a monthly amount it cannot use, or without a month", async () => {
+    expect((await save({ amount: 0, amount_from: "2027-01-01" })).status).toBe(400);
+    expect((await save({ amount: 5 })).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
   });
 

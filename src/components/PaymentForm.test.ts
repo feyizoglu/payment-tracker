@@ -70,6 +70,17 @@ describe("PaymentForm", () => {
     expect(sent(fetch)).toMatchObject({ url: "/api/recurring", body: { name: "Power", team_id: "home", target_user_id: "u-2" } });
   });
 
+  it("adds a monthly payment with a fixed amount, shown in the plan while typing", async () => {
+    const fetch = stubFetch(() => ({}));
+    await render();
+    await click("Monthly recurring");
+    await type({ inputMode: undefined, type: "text" }, "Dues");
+    await type({ inputMode: "decimal" }, "1.000");
+    expect(shows("Day 22 of every month, ₺1,000.00")).toBe(true);
+    await submit();
+    expect(sent(fetch)).toMatchObject({ url: "/api/recurring", body: { name: "Dues", amount: 1000 } });
+  });
+
   it("forgets the member when the team changes", async () => {
     await render("home");
     await click("Ece");
