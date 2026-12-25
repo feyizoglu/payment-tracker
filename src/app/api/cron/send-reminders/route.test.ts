@@ -19,7 +19,7 @@ vi.mock("resend", () => ({
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendExpoPush } from "@/lib/push";
 import { sendWebPush } from "@/lib/web-push";
-import { getInstallments } from "@/lib/payments";
+import { getCurrencySymbol, getInstallments, recurringOccurrencesInRange } from "@/lib/payments";
 import { sendWordsReminders } from "@/lib/words-reminder";
 import { GET } from "./route";
 
@@ -464,5 +464,16 @@ describe("GET /api/cron/send-reminders web push aggregation", () => {
 
     expect(sendWebPush).toHaveBeenCalledTimes(2);
     expect(json.webPush.errors).toEqual(["VAPID env not configured"]);
+  });
+
+  it("names a monthly payment's amount in the currency of that month", async () => {
+    const dues = { id: "r-1", user_id: "u-1", name: "Dues", currency: "USD", user: { id: "u-1", name: "T", email: "a@b.com" } };
+    const db = makeDb({ payments: [], recurring_payments: [dues], devices: [{ user_id: "u-1", expo_push_token: "ExponentPushToken[a]" }] });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    vi.mocked(sendExpoPush).mockResolvedValue({ sent: 1, invalidTokens: [], errors: [] });
+    vi.mocked(recurringOccurrencesInRange).mockReturnValueOnce([{ amount: 1000, currency: "TRY", isPaid: false }] as never);
+    await GET(req("Bearer s3cret") as never);
+    expect(vi.mocked(sendExpoPush).mock.lastCall![0][0].body).toContain("Dues — ₺1.000,00");
+    expect(getCurrencySymbol).toHaveBeenLastCalledWith("TRY");
   });
 });

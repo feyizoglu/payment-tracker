@@ -68,6 +68,29 @@ describe("SeriesList", () => {
     expect(shows("₺400.00 + $50.00 left")).toBe(true);
   });
 
+  it("shows the monthly amount, and changes it from this month on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 25));
+    try {
+      const fetch = stubFetch(() => ({}));
+      await render({ payments: [], teams: [home("owner")], recurrings: [{ ...power, amount_changes: [{ from: "2026-11-01", amount: 1000, currency: "TRY" }] }] });
+      expect(shows("₺1,000.00/mo")).toBe(true);
+      await click("Power: Edit the whole series");
+      expect(shows("A new amount counts from December 2026. Earlier months stay as they are.")).toBe(true);
+      await type({ inputMode: "decimal" }, "1.200");
+      await submit();
+      expect(sent(fetch)?.body).toMatchObject({ amount: 1200, amount_from: "2026-12-01" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names the month a first monthly amount counts from", async () => {
+    await render({ payments: [], teams: [home("owner")], recurrings: [{ ...power, start_month: "2030-01-01", end_month: null }] });
+    await click("Power: Edit the whole series");
+    expect(shows("A new amount counts from January 2030. Earlier months stay as they are.")).toBe(true);
+  });
+
   it("edits a plan, but not below what is already paid", async () => {
     const fetch = stubFetch(() => ({}));
     await render();

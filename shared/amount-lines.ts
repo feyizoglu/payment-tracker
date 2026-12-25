@@ -1,4 +1,5 @@
 import { amountInput, parseAmount } from "./money";
+import { entryLines } from "./payments";
 import type { CurrencyAmount, Occurrence, Payment, RecurringPayment } from "./types";
 
 // The amount lines of the full "edit this one" form, shared by the web modal and the mobile screen.
@@ -23,8 +24,8 @@ export function installmentInitialAmounts(occurrence: Occurrence, payments: Paym
   return [{ currency: payment.currency ?? "TRY", amount: Number(perInstallment.toFixed(2)) }];
 }
 
-// Same for a recurring occurrence's month. Reminders carry no default amount, so the
-// fallback line is blank (0) for the user to fill in.
+// Same for a recurring occurrence's month. A series without a monthly amount falls back to a blank
+// line (0) for the user to fill in.
 export function recurringInitialAmounts(
   occurrence: Occurrence,
   recurrings: RecurringPayment[]
@@ -32,11 +33,13 @@ export function recurringInitialAmounts(
   const recurring = recurrings.find((r) => r.id === occurrence.sourceId);
   const entry = recurring?.entries?.find((e) => e.period === occurrence.period);
 
-  if (entry?.amounts && entry.amounts.length > 0) return entry.amounts;
+  const lines = entryLines(entry);
+  if (lines?.length) return lines;
   if (entry?.amount != null) {
     return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
   }
-  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
+  if (occurrence.amountFromSeries && occurrence.seriesAmount) return [occurrence.seriesAmount];
+  return [{ currency: occurrence.seriesAmount?.currency ?? recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
 }
 
 export function initialAmountLines(
@@ -78,15 +81,21 @@ export function parseAmountLines(lines: AmountLine[]): CurrencyAmount[] | null {
   return amounts;
 }
 
-// An instalment without its own amount follows the plan's total.
+// An instalment without its own amount follows the plan's total, a month without one the series' monthly amount.
 function hasOwnAmount(occurrence: Occurrence, payment?: Payment): boolean {
-  if (occurrence.kind === "recurring") return true;
+  if (occurrence.kind === "recurring") return !occurrence.amountFromSeries;
   const override = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
   return !!override?.amounts?.length || override?.amount != null;
 }
 
-// What the full form saves. The share of the plan it was filled with is only stored once it is
-// changed, or a later change of the plan's total would skip this instalment. Null on an invalid row.
+// An amount equal to the series' own is not stored on the month, or a later raise would skip it. A month
+// that is blank although the series has an amount was paid without one: there it is stored as typed.
+function followsSeries({ amount, seriesAmount: series }: Occurrence, amounts: CurrencyAmount[] | null): boolean {
+  return !!series && amount != null && amounts?.length === 1 && amounts[0].amount === series.amount && amounts[0].currency === series.currency;
+}
+
+// What the full form saves. The amount of the plan or series it was filled with is only stored once it
+// is changed, or a later change of that amount would skip this occurrence. Null on an invalid row.
 export function formAmounts(params: {
   occurrence: Occurrence;
   payment?: Payment;
@@ -98,13 +107,16 @@ export function formAmounts(params: {
   const before = filled(initialLines);
   const after = filled(lines);
   const untouched =
-    after.length === before.length && after.every((line, i) => line.amount === before[i].amount && line.currency === before[i].currency);
-  return untouched && !hasOwnAmount(occurrence, payment) ? [] : parseAmountLines(lines);
+    after.length === before.length && after.every((line, i) => parseAmount(line.amount) === parseAmount(before[i].amount) && line.currency === before[i].currency);
+  // A blank month would silently show the series' amount again.
+  if ((occurrence.amountFromSeries || (occurrence.amountKept && occurrence.amount != null)) && after.length === 0) return null;
+  const amounts = parseAmountLines(lines);
+  return (untouched && !hasOwnAmount(occurrence, payment)) || followsSeries(occurrence, amounts) ? [] : amounts;
 }
 
 // What the short form saves: one amount as typed. Its field shows two decimals, so an amount left
-// alone is taken from the stored one, and an instalment without its own amount keeps following the
-// plan's total. A month without an amount can still move to another day.
+// alone is taken from the stored one, and an occurrence without its own amount keeps following its
+// plan or series. A month without an amount can still move to another day.
 // Returns null when the amount cannot be used.
 export function quickEditAmounts(params: {
   occurrence: Occurrence;
@@ -115,9 +127,11 @@ export function quickEditAmounts(params: {
 }): CurrencyAmount[] | null {
   const { occurrence, payment, text, initialText, moved } = params;
   if (occurrence.amount == null && text.trim() === "") return moved ? [] : null;
-  if (occurrence.amount != null && text === initialText) {
+  if (occurrence.amount != null && (text === initialText || parseAmount(text) === occurrence.amount)) {
     return hasOwnAmount(occurrence, payment) ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
   }
   const amount = parseAmount(text);
-  return amount > 0 ? [{ currency: occurrence.currency, amount }] : null;
+  const amounts = [{ currency: occurrence.currency, amount }];
+  if (followsSeries(occurrence, amounts)) return [];
+  return amount > 0 ? amounts : null;
 }

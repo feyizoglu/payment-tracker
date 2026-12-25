@@ -19,6 +19,7 @@ import {
   installmentCount,
   lastInstallmentMonth,
   missingStep,
+  monthlyAmount,
   paymentFormToRequest,
   validatePaymentForm,
   type EntryKind,
@@ -67,9 +68,13 @@ export default function PaymentForm({
   const amount = formatMoney(each, form.currency, t.numberLocale);
   const lastMonth = lastInstallmentMonth(form);
   const endMonth = parseIsoMonth(form.endMonth);
+  const monthly = monthlyAmount(form);
   const planMain = isRecurring
     ? form.startDate
-      ? fillTemplate(t.planDay, { day: String(dayOfIsoDate(form.startDate)) })
+      ? fillTemplate(monthly ? t.planDayAmount : t.planDay, {
+          day: String(dayOfIsoDate(form.startDate)),
+          amount: formatMoney(monthly ?? 0, form.currency, t.numberLocale),
+        })
       : ""
     : !(each > 0)
       ? t.planNoAmount
@@ -130,10 +135,25 @@ export default function PaymentForm({
 
         {isRecurring ? (
           <>
-            <div className={label}>
-              {t.currency}
-              <CurrencySelect name={t.currency} value={form.currency} onChange={(next) => set("currency", next)} />
-              <span className="text-[13px] font-normal text-gray-600">{t.recurringAmountHint}</span>
+            <div className="space-y-1.5">
+              <label htmlFor="monthly-amount" className="block text-sm font-medium text-gray-700">
+                {t.monthlyAmountOptional}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="monthly-amount"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={form.monthlyAmount}
+                  onChange={(e) => set("monthlyAmount", e.target.value)}
+                  className={`${amountInput} min-w-0 flex-1`}
+                />
+                <div className="w-28 shrink-0">
+                  <CurrencySelect name={t.currency} value={form.currency} onChange={(next) => set("currency", next)} />
+                </div>
+              </div>
+              <p className="text-[13px] text-gray-600">{t.recurringAmountHint}</p>
             </div>
             <label className={label}>
               {t.endMonthOptional}

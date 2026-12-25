@@ -1,4 +1,4 @@
-import type { Occurrence, Payment, RecurringEntry, RecurringPayment } from "./types";
+import type { EntryAmount, Occurrence, Payment, RecurringEntry, RecurringPayment } from "./types";
 
 export interface MarkPaidRequest {
   url: string;
@@ -110,14 +110,20 @@ function planPaidCount(paymentId: string, paid: number): MarkPaidPlan {
 // was: ticking a later installment also ticks the ones before it, so the old count has to come
 // from the payment, not from the occurrence.
 export function planUndoPaid(before: Occurrence, payments: Payment[]): MarkPaidPlan {
-  if (before.kind === "recurring") return planMarkPaid({ ...before, isPaid: !before.isPaid });
+  if (before.kind === "recurring") {
+    // Marking the month unpaid dropped a kept amount, so it goes back along with the payment.
+    const kept = before.isPaid && before.amountKept;
+    const amounts = before.amount == null ? [] : [{ currency: before.currency, amount: before.amount, kept: true }];
+    return planMarkPaid({ ...before, isPaid: !before.isPaid }, kept ? amounts : undefined);
+  }
   const index = before.installmentIndex ?? 0;
   const count = payments.find((p) => p.id === before.sourceId)?.paid_installments ?? (before.isPaid ? index + 1 : index);
   return planPaidCount(before.sourceId, count);
 }
 
-export function planMarkPaid(o: Occurrence): MarkPaidPlan {
+export function planMarkPaid(o: Occurrence, kept?: EntryAmount[]): MarkPaidPlan {
   const request = markPaidRequest(o);
+  if (kept) request.body.kept_amounts = kept;
   if (o.kind === "installment") return planPaidCount(o.sourceId, request.body.paid_installments as number);
   const isPaid = !o.isPaid;
   const period = o.period!;
@@ -135,6 +141,7 @@ export function planMarkPaid(o: Occurrence): MarkPaidPlan {
           period,
           is_paid: isPaid,
           paid_at: isPaid ? new Date().toISOString() : null,
+          ...(kept ? { amounts: kept } : {}),
         });
       },
     },

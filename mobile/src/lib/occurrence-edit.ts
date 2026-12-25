@@ -1,4 +1,3 @@
-import { isPureDayChange } from "@ptracker/shared/payments";
 import type { EditDraft } from "@ptracker/shared/amount-lines";
 import type { Occurrence } from "@ptracker/shared/types";
 
@@ -52,17 +51,6 @@ export function findOccurrence(occurrences: Occurrence[], ref: OccurrenceRef): O
         (ref.kind === "recurring" ? o.period === ref.period : o.installmentIndex === ref.installmentIndex)
     ) ?? null
   );
-}
-
-// Whether to ask the "only this / this and following" scope question. It is only
-// meaningful for a day move inside the same month — any other date edit is inherently a
-// single-occurrence override, and there is nothing to ask before the occurrence loads.
-export function shouldShowScope(
-  occurrence: Occurrence | null,
-  date: string,
-  initialDate: string
-): boolean {
-  return !!occurrence && isPureDayChange(date, initialDate);
 }
 
 // Route targets for the two edit entry points on an occurrence row. Built here rather

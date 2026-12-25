@@ -75,6 +75,14 @@ export interface DayChange {
   day: number;
 }
 
+// A forward-effective monthly amount of a recurring series; null: typed in every month. It names its
+// currency, so a later currency change of the series does not relabel the months before it.
+export interface AmountChange {
+  from: string; // 'yyyy-MM-01'
+  amount: number | null;
+  currency: string;
+}
+
 export interface RecurringPayment {
   id: string;
   team_id: string | null;
@@ -88,7 +96,14 @@ export interface RecurringPayment {
   created_at: string;
   entries?: RecurringEntry[];
   day_changes?: DayChange[] | null; // forward day-of-month changes, sorted by `from`
+  amount_changes?: AmountChange[] | null; // the monthly amount over time, sorted by `from`
   user?: User;
+}
+
+// A line of a month. `kept`: stored by the app when the monthly amount changed after the month was paid,
+// not typed. It holds only while the month is paid.
+export interface EntryAmount extends CurrencyAmount {
+  kept?: boolean;
 }
 
 export interface RecurringEntry {
@@ -96,7 +111,8 @@ export interface RecurringEntry {
   recurring_id: string;
   period: string;            // 'yyyy-MM-01'
   amount: number | null;     // legacy single-currency amount (still honored)
-  amounts?: CurrencyAmount[] | null; // multi-currency lines; takes precedence over `amount`
+  // Multi-currency lines; takes precedence over `amount`. Empty: kept too, of a month paid without an amount.
+  amounts?: EntryAmount[] | null;
   is_paid: boolean;
   paid_at: string | null;
   due_date: string | null;   // 'yyyy-MM-dd' | null
@@ -113,6 +129,9 @@ export interface Occurrence {
   team_id: string | null;
   dueDate: Date;
   amount: number | null;
+  seriesAmount?: CurrencyAmount; // the monthly amount of a recurring series in this month, when it has one
+  amountFromSeries?: boolean; // `amount` is that one, not this month's own
+  amountKept?: boolean; // paid at `amount`, or without one, before the monthly amount changed
   isPaid: boolean;
   installmentIndex?: number;
   totalInstallments?: number;

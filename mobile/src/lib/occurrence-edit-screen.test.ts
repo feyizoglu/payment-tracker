@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   form: null as null | { onSubmit: () => void },
   date: null as null | { value: string; onChange: (v: string) => void },
   lines: null as null | { lines: { currency: string; amount: string }[]; onChange: (v: { currency: string; amount: string }[]) => void },
+  scope: null as null | { value: string; onChange: (v: string) => void },
   put: vi.fn(async (_url: string, _body: unknown) => undefined),
   payments: [] as unknown[],
   recurrings: [] as unknown[],
@@ -58,7 +59,12 @@ vi.mock("@/components/ui/amount-lines", () => ({
     return null;
   },
 }));
-vi.mock("@/components/ui/radio-group", () => ({ RadioGroup: () => null }));
+vi.mock("@/components/ui/radio-group", () => ({
+  RadioGroup: (props: NonNullable<typeof state.scope>) => {
+    state.scope = props;
+    return null;
+  },
+}));
 vi.mock("@/components/ui/select-field", () => ({}));
 
 import OccurrenceEditScreen from "@/app/occurrence-edit";
@@ -99,6 +105,7 @@ beforeEach(() => {
   state.form = null;
   state.date = null;
   state.lines = null;
+  state.scope = null;
   state.put.mockClear();
   state.payments = [plan];
   state.recurrings = [];
@@ -158,6 +165,22 @@ describe("OccurrenceEditScreen submit", () => {
     await act(async () => root?.render(createElement(OccurrenceEditScreen)));
     expect(state.date?.value).toBe("2027-02-02");
     expect(state.lines?.lines).toEqual([{ currency: "TRY", amount: "900" }]);
+  });
+
+  it("asks about the later months once the monthly amount is changed, and sends it from this month on", async () => {
+    state.recurrings = [
+      { id: "r1", team_id: null, user_id: "u1", name: "Dues", currency: "TRY", day_of_month: 1, start_month: "2026-01-01", end_month: null, created_at: "", amount_changes: [{ from: "2026-01-01", amount: 1000, currency: "TRY" }], entries: [] },
+    ];
+    state.draft = { kind: "recurring", sourceId: "r1", installmentIndex: "", period: "2027-01-01", dueDate: "2027-01-01" };
+    root = createRoot(container());
+    await act(async () => root?.render(createElement(OccurrenceEditScreen)));
+    expect(state.lines?.lines).toEqual([{ currency: "TRY", amount: "1000" }]);
+    expect(state.scope).toBeNull();
+    await act(async () => state.lines!.onChange([{ currency: "TRY", amount: "1200" }]));
+    expect(state.scope).toMatchObject({ value: "one" });
+    await act(async () => state.scope!.onChange("forward"));
+    await act(async () => state.form!.onSubmit());
+    expect(state.put).toHaveBeenCalledWith("/api/recurring/r1/day-forward", { period: "2027-01-01", amount: 1200, amount_currency: "TRY" });
   });
 
   it("does not store the date when only the amount changes", async () => {

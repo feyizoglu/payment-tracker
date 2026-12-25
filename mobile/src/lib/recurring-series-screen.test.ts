@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   list: [] as unknown[],
   patch: vi.fn(async (_url: string, _body: unknown) => undefined),
   form: null as null | { onSubmit: () => void },
-  fields: {} as Record<string, { value: string; onChangeText: (v: string) => void }>,
+  fields: {} as Record<string, { value: string; hint?: string; onChangeText: (v: string) => void }>,
 }));
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
@@ -100,6 +100,16 @@ describe("Edit reminder screen", () => {
     await act(async () => state.fields["Bank (optional)"].onChangeText("ziraat"));
     await act(async () => state.form!.onSubmit());
     expect(state.patch).toHaveBeenCalledWith("/api/recurring/r1", expect.objectContaining({ bank: "ziraat" }));
+  });
+
+  it("changes the monthly amount from the month it came from", async () => {
+    state.list = [{ ...rent, amount_changes: [{ from: "2026-01-01", amount: 1000, currency: "TRY" }] }];
+    await render("2027-01-01");
+    expect(state.fields["Monthly amount (optional)"].value).toBe("1000");
+    expect(state.fields["Monthly amount (optional)"].hint).toContain("counts from January 2027");
+    await act(async () => state.fields["Monthly amount (optional)"].onChangeText("1.200"));
+    await act(async () => state.form!.onSubmit());
+    expect(state.patch).toHaveBeenCalledWith("/api/recurring/r1", expect.objectContaining({ amount: 1200, amount_from: "2027-01-01" }));
   });
 
   it("opens on this month's day when no month is given", async () => {

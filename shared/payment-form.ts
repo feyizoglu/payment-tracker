@@ -14,6 +14,7 @@ export interface PaymentFormState {
   inputMode: AmountInputMode;
   totalAmount: string;
   installmentAmount: string;
+  monthlyAmount: string; // of a recurring payment, '' = typed in every month
   currency: string;
   bank: string; // '' = none
   startDate: string; // 'yyyy-MM-dd'
@@ -38,6 +39,7 @@ export function emptyPaymentForm(overrides: Partial<PaymentFormState> = {}): Pay
     inputMode: "total",
     totalAmount: "",
     installmentAmount: "",
+    monthlyAmount: "",
     currency: "TRY",
     bank: "",
     startDate: "",
@@ -51,6 +53,13 @@ export function emptyPaymentForm(overrides: Partial<PaymentFormState> = {}): Pay
 
 export function installmentCount(state: PaymentFormState): number {
   return parseInt(state.totalInstallments, 10) || 0;
+}
+
+// Of a recurring payment: null when left blank, NaN when it cannot be used.
+export function monthlyAmount(state: PaymentFormState): number | null {
+  if (!state.monthlyAmount.trim()) return null;
+  const amount = parseAmount(state.monthlyAmount);
+  return amount > 0 ? amount : NaN;
 }
 
 // The amount the user did not type, shown as a hint (mirrors the web form).
@@ -72,7 +81,7 @@ export function missingStep(
   messages: { needName: string; needAmount: string; installmentsRange: string }
 ): string | null {
   if (!state.name.trim()) return messages.needName;
-  if (state.entryKind === "recurring") return null;
+  if (state.entryKind === "recurring") return Number.isNaN(monthlyAmount(state)) ? messages.needAmount : null;
   if (!(parseAmount(state.inputMode === "total" ? state.totalAmount : state.installmentAmount) > 0)) return messages.needAmount;
   const count = installmentCount(state);
   return count >= 1 && count <= 120 ? null : messages.installmentsRange;
@@ -93,7 +102,7 @@ export function lastInstallmentMonth(state: PaymentFormState): { year: number; m
 // browser for is enforced here.
 export function validatePaymentForm(state: PaymentFormState, messages: FormMessages): string | null {
   if (!state.name.trim() || !state.startDate) return messages.fillRequired;
-  if (state.entryKind === "recurring") return null;
+  if (state.entryKind === "recurring") return Number.isNaN(monthlyAmount(state)) ? messages.amountPositive : null;
 
   const count = installmentCount(state);
   if (count < 1 || count > 120) return messages.installmentsRange;
@@ -120,6 +129,7 @@ export function paymentFormToRequest(state: PaymentFormState): {
       body: {
         name: state.name.trim(),
         currency: state.currency,
+        amount: monthlyAmount(state) ?? undefined,
         bank,
         start_date: state.startDate,
         end_month: state.endMonth || undefined,

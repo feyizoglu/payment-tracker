@@ -1,4 +1,4 @@
-import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { ALLOWED_CURRENCIES, getCurrencySymbol, getOccurrencesForMonth, recurringOccurrenceForMonth } from "@ptracker/shared/payments";
 import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
@@ -19,7 +19,6 @@ import {
   formAmounts,
   initialAmountLines,
   parseOccurrenceRef,
-  shouldShowScope,
   withDraft,
   type AmountLine,
 } from "@/lib/occurrence-edit";
@@ -109,12 +108,13 @@ export default function OccurrenceEditScreen() {
   }, [api, params.kind, params.sourceId, params.installmentIndex, params.period, params.dueDate]);
 
   const isRecurring = occurrence?.kind === "recurring";
-  const showScope = shouldShowScope(occurrence, date, initialDate);
+  const typed = occurrence && formAmounts({ occurrence, payment: initial.payment, lines, initialLines: initial.lines });
+  const showScope = !!occurrence && canApplyForward(occurrence, date, initialDate, typed);
 
   async function submit(reset: boolean) {
     if (!occurrence) return;
 
-    const amounts = reset ? [] : formAmounts({ occurrence, payment: initial.payment, lines, initialLines: initial.lines });
+    const amounts = reset ? [] : typed;
     if (amounts === null) {
       setError(t.amountPositive);
       return;
@@ -161,9 +161,17 @@ export default function OccurrenceEditScreen() {
             formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
           />
 
+          <AmountLines
+            label={t.amounts}
+            lines={lines}
+            currencyOptions={currencyOptions}
+            onChange={setLines}
+            addLabel={t.addCurrency}
+          />
+
           {showScope ? (
             <RadioGroup
-              label={t.editScopeLabel}
+              label={amountGoesForward(occurrence, typed) ? t.editScopeLabelAmount : t.editScopeLabel}
               value={scope}
               options={[
                 { value: "one", label: t.scopeThisOnly },
@@ -172,14 +180,6 @@ export default function OccurrenceEditScreen() {
               onChange={(next) => setScope(next as "one" | "forward")}
             />
           ) : null}
-
-          <AmountLines
-            label={t.amounts}
-            lines={lines}
-            currencyOptions={currencyOptions}
-            onChange={setLines}
-            addLabel={t.addCurrency}
-          />
         </>
       ) : null}
     </FormScreen>

@@ -6,6 +6,8 @@ import CurrencySelect from "@/components/ui/CurrencySelect";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import Modal from "@/components/ui/Modal";
 import { amountInput, button, dialogSize, input, label } from "@/components/ui/styles";
+import { formatMonthYear } from "@/lib/calendar";
+import { parseIsoMonth } from "@/lib/dates";
 import { useLang } from "@/lib/i18n";
 import { formatMoney, parseAmount } from "@/lib/money";
 import { sendJson } from "@/lib/send-json";
@@ -17,6 +19,7 @@ import {
   validateInstallmentSeries,
   validateRecurringSeries,
 } from "@/lib/series-form";
+import { fillTemplate } from "@/lib/word-game";
 import type { Payment, RecurringPayment } from "@/types";
 
 interface Props {
@@ -34,6 +37,7 @@ function useSeriesSave(url: string, { onClose, onSaved }: Props) {
     installmentsRange: t.installmentsRange,
     installmentsBelowPaid: t.installmentsBelowPaid,
     dayRange: t.dayRange,
+    amountAfterEnd: t.amountAfterEnd,
   };
   async function save(problem: string | null, body: unknown) {
     if (problem) return setError(problem);
@@ -120,9 +124,12 @@ export function EditPaymentDialog({ payment, ...actions }: Props & { payment: Pa
 }
 
 export function EditRecurringDialog({ recurring, period, ...actions }: Props & { recurring: RecurringPayment; period?: string }) {
+  const { lang } = useLang();
   const { t, busy, error, messages, save } = useSeriesSave(`/api/recurring/${recurring.id}`, actions);
   const [form, setForm] = useState(() => recurringSeriesState(recurring, period));
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const from = parseIsoMonth(form.amountFrom.slice(0, 7))!;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -136,6 +143,20 @@ export function EditRecurringDialog({ recurring, period, ...actions }: Props & {
         <label className={label}>
           {t.paymentName}
           <input type="text" value={form.name} onChange={(e) => set({ name: e.target.value })} className={input} />
+        </label>
+        <label className={label}>
+          {t.monthlyAmountOptional}
+          <input
+            type="text"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={form.amount}
+            onChange={(e) => set({ amount: e.target.value })}
+            className={amountInput}
+          />
+          <span className="text-[13px] font-normal text-gray-600">
+            {fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) })}
+          </span>
         </label>
         <div className="flex gap-2">
           <label className={`${label} flex-1`}>

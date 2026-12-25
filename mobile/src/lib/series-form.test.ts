@@ -15,6 +15,7 @@ const messages = {
   installmentsRange: "installments-range",
   installmentsBelowPaid: "installments-below-paid",
   dayRange: "day-range",
+  amountAfterEnd: "amount-after-end",
 };
 
 const payment: Payment = {
@@ -104,6 +105,23 @@ describe("validateRecurringSeries", () => {
     expect(validateRecurringSeries(state, messages)).toBeNull();
   });
 
+  it("takes a blank monthly amount, but not one that is not positive", () => {
+    expect(validateRecurringSeries({ ...state, amount: " " }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...state, amount: "0" }, messages)).toBe("amount-positive");
+    expect(validateRecurringSeries({ ...state, amount: "abc" }, messages)).toBe("amount-positive");
+  });
+
+  it("refuses a new amount that no month would show, unless the end is moved too", () => {
+    const over = { ...state, amount: "5", amountFrom: "2027-01-01", endMonth: "2026-12" };
+    expect(validateRecurringSeries(over, messages)).toBe("amount-after-end");
+    expect(validateRecurringSeries({ ...over, endMonth: "2027-01" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, endMonth: "" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, amount: "" }, messages)).toBeNull();
+    // Clearing the amount, or only another currency, is not a new amount.
+    expect(validateRecurringSeries({ ...over, amount: "", shownAmount: "5" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, shownAmount: "5", currency: "USD" }, messages)).toBeNull();
+  });
+
   it("bounds the day of month", () => {
     expect(validateRecurringSeries({ ...state, dayOfMonth: "0" }, messages)).toBe("day-range");
     expect(validateRecurringSeries({ ...state, dayOfMonth: "32" }, messages)).toBe("day-range");
@@ -143,6 +161,37 @@ describe("request bodies", () => {
     expect(installmentSeriesToBody({ ...loan, bank: "qnb" }).bank).toBe("qnb");
     expect(installmentSeriesToBody({ ...loan, bank: "" }).bank).toBeNull();
     expect(recurringSeriesToBody({ ...rent, bank: "" }, recurring).bank).toBeNull();
+  });
+
+  it("sends the monthly amount only when it was changed, never from before the start, and null when it was cleared", () => {
+    const dues = { ...recurring, start_month: "2030-01-01", amount_changes: [{ from: "2030-01-01", amount: 1000, currency: "TRY" }] };
+    const state = recurringSeriesState(dues);
+    expect(state.amount).toBe("1000");
+    expect(recurringSeriesToBody(state, dues)).not.toHaveProperty("amount");
+    expect(recurringSeriesToBody({ ...state, amount: "1.200,50" }, dues)).toMatchObject({ amount: 1200.5, amount_from: "2030-01-01" });
+    expect(recurringSeriesToBody({ ...state, amount: "" }, dues).amount).toBeNull();
+    expect(recurringSeriesToBody({ ...state, amount: "1.000,00" }, dues)).not.toHaveProperty("amount");
+    // The new currency counts from the same month as an amount would.
+    expect(recurringSeriesToBody({ ...state, currency: "USD" }, dues)).toMatchObject({ currency: "USD", amount: 1000, amount_currency: "USD", amount_from: "2030-01-01" });
+    // Opened from a month in the earlier currency, saving something else leaves the series' currency.
+    expect(recurringSeriesToBody({ ...state, name: "New" }, { ...dues, currency: "USD" }).currency).toBe("USD");
+  });
+
+  it("sends a changed currency of a series without a monthly amount, and no amount with it", () => {
+    const body = recurringSeriesToBody({ ...recurringSeriesState(recurring), currency: "USD" }, recurring);
+    expect(body.currency).toBe("USD");
+    expect(body).not.toHaveProperty("amount");
+  });
+
+  it("opens on the currency of the month's amount, not the series' own, and sends a new amount in it", () => {
+    const amount_changes = [{ from: "2026-01-01", amount: 1000, currency: "TRY" }, { from: "2026-12-01", amount: 30, currency: "USD" }];
+    const moved = { ...recurring, currency: "USD", amount_changes };
+    const november = recurringSeriesState(moved, "2026-11-01");
+    expect(november).toMatchObject({ amount: "1000", currency: "TRY" });
+    expect(recurringSeriesToBody({ ...november, amount: "1200" }, moved)).toMatchObject({ currency: "TRY", amount: 1200, amount_currency: "TRY", amount_from: "2026-11-01" });
+    // Blank months take the series' currency, so it has to be the one that was shown.
+    expect(recurringSeriesToBody({ ...november, amount: "" }, moved)).toMatchObject({ currency: "TRY", amount: null, amount_currency: "TRY" });
+    expect(recurringSeriesToBody({ ...november, name: "New" }, moved).currency).toBe("USD");
   });
 
   it("keeps the earlier day changes unless the day itself is edited", () => {

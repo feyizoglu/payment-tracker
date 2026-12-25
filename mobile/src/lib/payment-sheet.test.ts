@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   presses: [] as Press[],
   amount: null as null | { value: string; onChangeText: (v: string) => void },
   date: null as null | { value: string; onChange: (v: string) => void },
-  scope: null as null | { onChange: (v: string) => void },
+  scope: null as null | { label?: string; onChange: (v: string) => void },
   dismissed: () => undefined as void,
   locked: false,
   api: {
@@ -207,6 +207,18 @@ describe("PaymentSheet", () => {
     expect(state.presses.some((p) => p.label.startsWith("Open the"))).toBe(false);
   });
 
+  it("asks about the later months for a new monthly amount, and sends it from this month on", async () => {
+    const dues = { ...bill, amount: 1000, seriesAmount: { currency: "TRY", amount: 1000 }, amountFromSeries: true };
+    await show({ occurrence: dues, lines: [dues] });
+    await press("Edit this month");
+    expect(state.scope).toBeNull();
+    await act(async () => state.amount!.onChangeText("1200"));
+    expect(state.scope!.label).toBe("Apply the change to");
+    await act(async () => state.scope!.onChange("forward"));
+    await press("Save");
+    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/day-forward", { period: "2026-03-01", amount: 1200, amount_currency: "TRY" });
+  });
+
   it("keeps the exact amount when only the date is changed", async () => {
     const third = { ...installment, amount: 12.345 };
     const override = { id: "o-1", payment_id: "p-1", installment_index: 2, due_date: null, amount: 12.345, created_at: "" };
@@ -307,7 +319,7 @@ describe("PaymentSheet", () => {
     await show({ occurrence: bill, lines: [bill] });
     await act(async () => state.date!.onChange("2026-03-28"));
     await press("Save");
-    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", due_date: "2026-03-28", amounts: [] });
+    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", due_date: "2026-03-28" });
   });
 
   it("marks a month without an amount paid", async () => {

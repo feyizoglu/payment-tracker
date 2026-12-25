@@ -1,6 +1,6 @@
 import { quickEditAmounts, type EditDraft } from "@ptracker/shared/amount-lines";
 import { bankById } from "@ptracker/shared/banks";
-import { decideEditSubmit } from "@ptracker/shared/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
 import { installmentOccurrences } from "@ptracker/shared/payments";
@@ -21,7 +21,6 @@ import { TextField } from "@/components/ui/text-field";
 import { useAuth } from "@/lib/auth-context";
 import { formatDayLong } from "@/lib/calendar";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
-import { shouldShowScope } from "@/lib/occurrence-edit";
 import { occurrenceKey } from "@/lib/occurrences";
 import { openBank } from "@/lib/open-bank";
 
@@ -118,8 +117,9 @@ function SheetBody({
     }
   }
 
+  const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
+
   function save() {
-    const amounts = quickEditAmounts({ occurrence: o, payment, text: amount, initialText: initialAmount, moved: date !== initialDate });
     if (!amounts) {
       setError(t.amountPositive);
       return;
@@ -214,9 +214,9 @@ function SheetBody({
             onChange={setDate}
             formatValue={(value) => formatDayLong(fromIsoDate(value), lang)}
           />
-          {shouldShowScope(o, date, initialDate) ? (
+          {canApplyForward(o, date, initialDate, amounts) ? (
             <RadioGroup
-              label={t.editScopeLabel}
+              label={amountGoesForward(o, amounts) ? t.editScopeLabelAmount : t.editScopeLabel}
               value={scope}
               options={[
                 { value: "one", label: t.scopeThisOnly },
