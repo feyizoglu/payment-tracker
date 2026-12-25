@@ -179,6 +179,19 @@ describe("editing a month of a series with a monthly amount", () => {
     expect(save("1200", "forward", "2026-12-05").body).toEqual({ period: DAY, day: 5, amount: 1200 });
   });
 
+  it("keeps a month's own amount to that month when only its day moves forward", () => {
+    const own = { ...dues, entries: [entry({ amount: 900 })] };
+    expect(save("900", "forward", "2026-12-05", own)).toEqual({
+      url: "/api/recurring/r1/day-forward",
+      body: { period: DAY, day: 5, amounts: [{ currency: "TRY", amount: 900 }] },
+    });
+  });
+
+  it("does not ask about the following months when a month's own amount and day are left alone", () => {
+    const own = { ...dues, entries: [entry({ amount: 900 })] };
+    expect(canApplyForward(month(own), DAY, DAY, [{ currency: "TRY", amount: 900 }])).toBe(false);
+  });
+
   it("does not pin the monthly amount to a month whose date alone is changed", () => {
     expect(save("1000", "one", "2026-12-05").body).toEqual({ period: DAY, due_date: "2026-12-05", amounts: [] });
     const lines = initialAmountLines(month(dues), [], [dues]);
