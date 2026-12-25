@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { cleanCurrencyAmounts } from "@/lib/payments";
+import { cleanCurrencyAmounts, isKept } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +70,15 @@ export async function PUT(
     payload.is_paid = !!body.is_paid;
     payload.paid_at = body.is_paid ? new Date().toISOString() : null;
   }
+  // Undoing "unpaid" puts back the amount that ended with the payment.
+  if (body.is_paid === true && Array.isArray(body.kept_amounts)) {
+    const cleaned = cleanCurrencyAmounts(body.kept_amounts);
+    if ("error" in cleaned) {
+      return NextResponse.json({ error: cleaned.error }, { status: 400 });
+    }
+    payload.amounts = (cleaned.amounts ?? []).map((line) => ({ ...line, kept: true }));
+    payload.amount = null;
+  }
   if (body.due_date !== undefined) {
     payload.due_date = body.due_date ? String(body.due_date) : null;
   }
@@ -82,8 +91,8 @@ export async function PUT(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // An empty list only says that the month was paid without an amount: it ends with the payment.
-  if (body.is_paid === false && Array.isArray(data.amounts) && data.amounts.length === 0) {
+  // A kept amount ends with the payment, also for the next time the month is paid.
+  if (body.is_paid === false && isKept(data.amounts)) {
     const { error: clearErr } = await db.from("recurring_entries").update({ amounts: null }).eq("id", data.id).eq("is_paid", false);
     if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
     return NextResponse.json({ ...data, amounts: null });

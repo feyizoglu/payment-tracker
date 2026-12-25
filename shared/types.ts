@@ -100,13 +100,19 @@ export interface RecurringPayment {
   user?: User;
 }
 
+// A line of a month. `kept`: stored by the app when the monthly amount changed after the month was paid,
+// not typed. It holds only while the month is paid.
+export interface EntryAmount extends CurrencyAmount {
+  kept?: boolean;
+}
+
 export interface RecurringEntry {
   id: string;
   recurring_id: string;
   period: string;            // 'yyyy-MM-01'
   amount: number | null;     // legacy single-currency amount (still honored)
-  // Multi-currency lines; takes precedence over `amount`. Empty: paid without an amount, so the monthly one is not shown while it is paid.
-  amounts?: CurrencyAmount[] | null;
+  // Multi-currency lines; takes precedence over `amount`. Empty: kept too, of a month paid without an amount.
+  amounts?: EntryAmount[] | null;
   is_paid: boolean;
   paid_at: string | null;
   due_date: string | null;   // 'yyyy-MM-dd' | null
@@ -125,6 +131,7 @@ export interface Occurrence {
   amount: number | null;
   seriesAmount?: CurrencyAmount; // the monthly amount of a recurring series in this month, when it has one
   amountFromSeries?: boolean; // `amount` is that one, not this month's own
+  amountKept?: boolean; // paid at `amount`, or without one, before the monthly amount changed
   isPaid: boolean;
   installmentIndex?: number;
   totalInstallments?: number;

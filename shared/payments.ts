@@ -1,4 +1,4 @@
-import { Payment, PaymentInstallment, RecurringPayment, Occurrence, CurrencyAmount, DayChange, AmountChange } from "./types";
+import { Payment, PaymentInstallment, RecurringPayment, RecurringEntry, EntryAmount, Occurrence, CurrencyAmount, DayChange, AmountChange } from "./types";
 import { addMonths, setDate } from "date-fns";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -229,6 +229,16 @@ export function isPureDayChange(date: string, initialDate: string): boolean {
   return date !== initialDate && date.slice(0, 7) === initialDate.slice(0, 7);
 }
 
+// Whether the app stored these lines itself; see EntryAmount. An empty list counts.
+export function isKept(amounts: EntryAmount[] | null | undefined): boolean {
+  return !!amounts && amounts.every((line) => line.kept);
+}
+
+// The lines that count for a month: kept ones end with the payment.
+export function entryLines(entry: RecurringEntry | undefined): EntryAmount[] | null {
+  return !entry?.amounts || (isKept(entry.amounts) && !entry.is_paid) ? null : entry.amounts;
+}
+
 // Returns the occurrence for a recurring payment in the given month, or null if
 // the payment is not active that month. month is 0-indexed.
 export function recurringOccurrenceForMonth(
@@ -261,11 +271,11 @@ export function recurringOccurrenceForMonth(
 
   // Representative amount/currency for single-currency consumers; the calendar
   // range path expands multi-currency entries into one occurrence per line.
-  const lines = entry?.amounts && entry.amounts.length > 0 ? entry.amounts : null;
+  const stored = entryLines(entry);
+  const lines = stored?.length ? stored : null;
   const ownAmount = lines ? lines[0].amount : (entry?.amount ?? null);
   const monthly = effectiveAmountForMonth(r, year, month);
-  const paidBlank = !!entry?.is_paid && !!entry.amounts;
-  const fromSeries = !!monthly && ownAmount === null && !paidBlank;
+  const fromSeries = !!monthly && ownAmount === null && !stored;
 
   return {
     kind: "recurring",
@@ -278,6 +288,7 @@ export function recurringOccurrenceForMonth(
     dueDate,
     amount: fromSeries ? monthly.amount : ownAmount,
     ...(monthly ? { seriesAmount: monthly, amountFromSeries: fromSeries } : {}),
+    ...(isKept(stored) ? { amountKept: true } : {}),
     isPaid: entry?.is_paid ?? false,
     overridden,
     period,
@@ -289,8 +300,9 @@ export function recurringOccurrenceForMonth(
 // entry has multi-currency amounts; otherwise return it unchanged.
 function expandRecurringByCurrency(occ: Occurrence, r: RecurringPayment): Occurrence[] {
   const entry = r.entries?.find((e) => e.period === occ.period);
-  if (entry?.amounts && entry.amounts.length > 0) {
-    return entry.amounts.map((line) => ({
+  const lines = entryLines(entry);
+  if (lines?.length) {
+    return lines.map((line) => ({
       ...occ,
       currency: line.currency ?? "TRY",
       amount: line.amount,

@@ -58,6 +58,18 @@ describe("the monthly amount of a series", () => {
     }
   });
 
+  it("gives way to a kept amount only while the month is paid", () => {
+    const kept = (is_paid: boolean) => ({ ...dues, entries: [entry({ is_paid, amounts: [{ currency: "TRY", amount: 800, kept: true }] })] });
+    const shown = (r: RecurringPayment) => getOccurrencesInRange([], [r], new Date(2026, 11, 1), new Date(2026, 11, 31)).map((o) => o.amount);
+    expect(month(kept(true))).toMatchObject({ amount: 800, amountFromSeries: false, amountKept: true });
+    expect(shown(kept(true))).toEqual([800]);
+    expect(month(kept(false))).toMatchObject({ amount: 1000, amountFromSeries: true });
+    expect(month(kept(false))).not.toHaveProperty("amountKept");
+    expect(shown(kept(false))).toEqual([1000]);
+    expect(initialAmountLines(month(kept(false)), [], [kept(false)])).toEqual([{ currency: "TRY", amount: "1000" }]);
+    expect(month({ ...dues, entries: [entry({ amounts: [{ currency: "TRY", amount: 800 }] })] })).toMatchObject({ amount: 800 });
+  });
+
   it("comes back to a month that is marked unpaid again", () => {
     expect(month({ ...dues, entries: [entry({ is_paid: false, amounts: [] })] })).toMatchObject({ amount: 1000, amountFromSeries: true, isPaid: false });
   });
@@ -171,6 +183,13 @@ describe("editing a month of a series with a monthly amount", () => {
     // The later months have it already, so there is nothing to ask.
     expect(canApplyForward(month(blank), DAY, DAY, own)).toBe(false);
     expect(canApplyForward(month(blank), DAY, DAY, [{ currency: "TRY", amount: 1200 }])).toBe(true);
+  });
+
+  it("does not turn a kept amount into a typed one when only the date is changed", () => {
+    const kept = { ...dues, entries: [entry({ is_paid: true, amounts: [{ currency: "TRY", amount: 800, kept: true }] })] };
+    expect(save("800", "one", "2026-12-05", kept).body).toEqual({ period: DAY, due_date: "2026-12-05" });
+    expect(save("800", "forward", "2026-12-05", kept).body).toEqual({ period: DAY, day: 5 });
+    expect(save("850", "one", DAY, kept).body).toEqual({ period: DAY, amounts: [{ currency: "TRY", amount: 850 }] });
   });
 
   it("still sends the empty list that drops a month's own amount", () => {

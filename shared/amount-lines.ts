@@ -1,4 +1,5 @@
 import { amountInput, parseAmount } from "./money";
+import { entryLines } from "./payments";
 import type { CurrencyAmount, Occurrence, Payment, RecurringPayment } from "./types";
 
 // The amount lines of the full "edit this one" form, shared by the web modal and the mobile screen.
@@ -32,7 +33,8 @@ export function recurringInitialAmounts(
   const recurring = recurrings.find((r) => r.id === occurrence.sourceId);
   const entry = recurring?.entries?.find((e) => e.period === occurrence.period);
 
-  if (entry?.amounts && entry.amounts.length > 0) return entry.amounts;
+  const lines = entryLines(entry);
+  if (lines?.length) return lines;
   if (entry?.amount != null) {
     return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
   }

@@ -42,9 +42,12 @@ export function decideEditSubmit(params: {
 }): { url: string; body: Record<string, unknown> } {
   const { occurrence, payment, reset, scope, date, initialDate, amounts } = params;
   const isRecurring = occurrence.kind === "recurring";
-  // A blank month left blank has no amount to change. An empty list would drop the mark of a month that
-  // was paid without one, and the monthly amount would show there.
-  const amountPart = isRecurring && occurrence.amount == null && amounts.length === 0 ? {} : { amounts };
+  // An amount left alone is not sent for a blank month or a kept amount: as a typed one it would
+  // no longer end with the payment.
+  const [line] = amounts;
+  const blank = occurrence.amount == null && !line;
+  const keptAlone = occurrence.amountKept && amounts.length === 1 && line.amount === occurrence.amount && line.currency === occurrence.currency;
+  const amountPart = isRecurring && (blank || keptAlone) ? {} : { amounts };
   const forward = !reset && scope === "forward" && canApplyForward(occurrence, date, initialDate, amounts);
 
   let body: Record<string, unknown>;

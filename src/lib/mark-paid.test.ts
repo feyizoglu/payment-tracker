@@ -226,6 +226,17 @@ describe("planUndoPaid", () => {
     expect(planUndoPaid(before, [payment()]).request.body).toEqual({ paid_installments: 2 });
   });
 
+  it("puts a kept amount back when the month becomes paid again, at once and in the request", () => {
+    const paid = installment({ kind: "recurring", sourceId: "r-1", installmentIndex: undefined, period: "2026-11-01", isPaid: true, currency: "TRY", amount: 300, amountKept: true });
+    const kept = [{ currency: "TRY", amount: 300, kept: true }];
+    const plan = planUndoPaid(paid, []);
+    expect(plan.request.body).toEqual({ period: "2026-11-01", is_paid: true, kept_amounts: kept });
+    expect(apply(plan.optimistic, [], [recurring([entry({ amount: null })])]).recurrings[0].entries![0]).toMatchObject({ is_paid: true, amounts: kept });
+    expect(planUndoPaid({ ...paid, amount: null }, []).request.body).toMatchObject({ kept_amounts: [] });
+    expect(planUndoPaid({ ...paid, amountKept: undefined }, []).request.body).toEqual({ period: "2026-11-01", is_paid: true });
+    expect(planMarkPaid(paid).request.body).toEqual({ period: "2026-11-01", is_paid: false });
+  });
+
   it("flips a recurring entry back", () => {
     const before = installment({ kind: "recurring", sourceId: "r-1", installmentIndex: undefined, period: "2026-11-01" });
     expect(planUndoPaid(before, []).request).toEqual({
