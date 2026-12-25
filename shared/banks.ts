@@ -4,7 +4,7 @@ export interface Bank {
   site: string;
   android: string; // package name; mobile/app.config.js has to list it too
   appStoreId: string;
-  // A link of the bank's site that iOS hands to the app when it is installed.
+  // A link that iOS hands to the bank's app when it is installed. Without the app it opens a web page.
   iosLink?: string;
 }
 
@@ -15,6 +15,7 @@ export const BANKS: Bank[] = [
     site: "https://www.enpara.com",
     android: "com.enparabank.retail",
     appStoreId: "6711348553",
+    iosLink: "https://internetsubesi.enpara.com/OpenBankingAppRedirection.aspx",
   },
   {
     id: "garanti",
@@ -30,6 +31,7 @@ export const BANKS: Bank[] = [
     site: "https://www.isbank.com.tr",
     android: "com.pozitron.iscep",
     appStoreId: "308261752",
+    iosLink: "https://iscep.page.link/app",
   },
   {
     id: "qnb",
@@ -37,6 +39,7 @@ export const BANKS: Bank[] = [
     site: "https://www.qnb.com.tr",
     android: "com.finansbank.mobile.cepsube",
     appStoreId: "739655617",
+    iosLink: "https://internetsubesi.qnb.com.tr/ohvps/gkd.aspx",
   },
   {
     id: "teb",

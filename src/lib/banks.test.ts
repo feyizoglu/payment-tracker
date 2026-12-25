@@ -22,9 +22,10 @@ describe("banks", () => {
     expect(readBank({ id: "teb" })).toBe(false);
   });
 
-  it("falls back to the store page on an iPhone", () => {
+  it("opens the app by its link on an iPhone, or the store page of a bank without one", () => {
     expect(iosBankUrl(bankById("ziraat")!)).toBe("https://www.ziraatbank.com.tr/ziraatmobil");
-    expect(iosBankUrl(bankById("isbank")!)).toBe("https://apps.apple.com/tr/app/id308261752");
+    expect(iosBankUrl(bankById("isbank")!)).toBe("https://iscep.page.link/app");
+    expect(BANKS.filter((bank) => !bank.iosLink).map((bank) => bank.id)).toEqual(["yapikredi"]);
     expect(iosBankUrl(bankById("yapikredi")!)).toBe("https://apps.apple.com/tr/app/id458627086");
   });
 
