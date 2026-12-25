@@ -1,0 +1,131 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { sameJson } from "./same-json";
+
+// Secret fields are stored encrypted in a column of their own, `<field>_enc`, and the plain column stays
+// empty. Reads fall back to the plain column for rows that are not encrypted yet.
+type Kind = { type: "text" } | { type: "json" } | { type: "number"; scale: number; max: number; min?: number };
+
+const text: Kind = { type: "text" };
+const json: Kind = { type: "json" };
+const money: Kind = { type: "number", scale: 2, max: 1e10 };
+const minor: Kind = { type: "number", scale: 0, max: Number.MAX_SAFE_INTEGER, min: 0 };
+
+export const SEALED = {
+  payments: { name: text, amount: money, bank: text },
+  payment_overrides: { amount: money, amounts: json },
+  recurring_payments: { name: text, bank: text, amount_changes: json },
+  recurring_entries: { amount: money, amounts: json },
+  assets: { bank_name: text, amount: { type: "number", scale: 4, max: 1e16, min: 0 } },
+  events: { name: text },
+  event_participants: { display_name: text },
+  event_expenses: { description: text, amount_minor: minor },
+  event_expense_shares: { amount_minor: minor },
+  event_settlements: { amount_minor: minor },
+} as const satisfies Record<string, Record<string, Kind>>;
+
+export type SealedTable = keyof typeof SEALED;
+type Row = Record<string, unknown>;
+
+const SUFFIX = "_enc";
+
+/** A value that its column cannot hold. */
+export class SealError extends Error {}
+
+function key(): Buffer {
+  const bytes = Buffer.from(process.env.DATA_ENCRYPTION_KEY ?? "", "base64");
+  if (bytes.length !== 32) throw new Error("DATA_ENCRYPTION_KEY must be 32 bytes in base64");
+  return bytes;
+}
+
+function encrypt(field: string, value: unknown): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  cipher.setAAD(Buffer.from(field));
+  const body = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+
+function decrypt(field: string, sealed: unknown): unknown {
+  const [version, iv, body] = String(sealed).split(".");
+  const bytes = Buffer.from(body ?? "", "base64url");
+  if (version !== "v1" || bytes.length <= 16) throw new Error(`Unreadable ${field}`);
+  const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"), { authTagLength: 16 });
+  decipher.setAAD(Buffer.from(field));
+  decipher.setAuthTag(bytes.subarray(-16));
+  return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]).toString("utf8"));
+}
+
+// The checks and the rounding a numeric column did.
+function toColumn(field: string, kind: Kind, value: unknown): unknown {
+  if (kind.type === "json") return value;
+  if (kind.type === "text") return String(value);
+  const number = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
+  const shifted = Number(`${number}e${kind.scale}`);
+  const rounded = Number.isNaN(shifted) ? Number(number.toFixed(kind.scale)) : Number(`${Math.round(shifted)}e-${kind.scale}`);
+  if (!Number.isFinite(rounded) || Math.abs(rounded) >= kind.max || rounded < (kind.min ?? -Infinity)) {
+    throw new SealError(`Invalid ${field}`);
+  }
+  return rounded;
+}
+
+/** The row to write: secret fields encrypted, their plain columns emptied, the rest as it is. */
+export function seal(table: SealedTable, row: Row): Row {
+  const kinds: Record<string, Kind> = SEALED[table];
+  const out: Row = {};
+  for (const [field, value] of Object.entries(row)) {
+    if (!(field in kinds)) out[field] = value;
+    else if (value !== undefined) {
+      out[field] = null;
+      out[field + SUFFIX] = value === null ? null : encrypt(field, toColumn(field, kinds[field], value));
+    }
+  }
+  return out;
+}
+
+/** `seal` for values straight from a request: null when a column cannot hold one of them. */
+export function sealInput(table: SealedTable, row: Row): Row | null {
+  try {
+    return seal(table, row);
+  } catch (e) {
+    if (e instanceof SealError) return null;
+    throw e;
+  }
+}
+
+/** What was read, at any depth, with its secret fields decrypted. */
+export function open<T>(data: T): T {
+  if (Array.isArray(data)) return data.map(open) as T;
+  if (data === null || typeof data !== "object") return data;
+  const row = data as Row;
+  const out: Row = {};
+  for (const [name, value] of Object.entries(row)) {
+    if (!name.endsWith(SUFFIX)) {
+      if (row[name + SUFFIX] == null) out[name] = open(value);
+      continue;
+    }
+    const field = name.slice(0, -SUFFIX.length);
+    if (value != null) out[field] = decrypt(field, value);
+    else if (!(field in row)) out[field] = null;
+  }
+  return out as T;
+}
+
+interface Filterable {
+  eq(column: string, value: string): unknown;
+  is(column: string, value: null): unknown;
+}
+
+/** Narrows a write to rows where the field has no value. */
+export function whereEmpty<Q extends Filterable>(query: Q, field: string): Q {
+  return (query.is(field, null) as Q).is(field + SUFFIX, null) as Q;
+}
+
+/** Narrows a write to rows whose field still holds what was read. `read` is the row before `open`. */
+export function whereUnchanged<Q extends Filterable>(query: Q, field: string, read: object): Q {
+  const row = read as Row;
+  const sealed = row[field + SUFFIX];
+  if (sealed != null) return query.eq(field + SUFFIX, String(sealed)) as Q;
+  const plain = query.is(field + SUFFIX, null) as Q;
+  const value = row[field];
+  return typeof value === "string" ? (plain.eq(field, value) as Q) : sameJson(plain, field, value);
+}

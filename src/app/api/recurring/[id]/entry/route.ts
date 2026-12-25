@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { EntryAmount } from "@/types";
 import { cleanCurrencyAmounts, isKept } from "@/lib/payments";
-import { sameJson } from "@/lib/same-json";
+import { open, sealInput, whereEmpty, whereUnchanged } from "@/lib/sealed";
 
 export const dynamic = "force-dynamic";
 
@@ -69,36 +69,41 @@ export async function PUT(
   // left on an unpaid month does not count as what it is paid at now either. One is only put back where
   // no amount was typed meanwhile.
   if (body.is_paid !== undefined && !("amounts" in payload)) {
-    const { data: entry, error: readErr } = await db
+    const { data: row, error: readErr } = await db
       .from("recurring_entries")
-      .select("is_paid, amount, amounts")
+      .select("is_paid, amount, amount_enc, amounts, amounts_enc")
       .eq("recurring_id", id)
       .eq("period", payload.period)
       .maybeSingle();
     if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+    const entry = open(row);
     const untyped = entry?.amount == null && (entry?.amounts == null || isKept(entry.amounts));
-    if (!entry) {
+    if (!entry || !row) {
       if (kept) payload.amounts = kept;
     } else if (kept ? untyped : isKept(entry.amounts) && !(body.is_paid && entry.is_paid)) {
+      const values = sealInput("recurring_entries", { ...payload, amounts: kept ?? null });
+      if (!values) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
       const update = db
         .from("recurring_entries")
-        .update({ ...payload, amounts: kept ?? null })
+        .update(values)
         .eq("recurring_id", id)
         .eq("period", payload.period);
-      const guarded = sameJson(kept ? update.is("amount", null) : update, "amounts", entry.amounts);
+      const guarded = whereUnchanged(kept ? whereEmpty(update, "amount") : update, "amounts", row);
       const { data: written, error: writeErr } = await guarded.select("*").maybeSingle();
       if (writeErr) return NextResponse.json({ error: writeErr.message }, { status: 500 });
-      if (written) return NextResponse.json(written);
+      if (written) return NextResponse.json(open(written));
       // Another amount was typed since the read: it stays.
     }
   }
 
+  const values = sealInput("recurring_entries", payload);
+  if (!values) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
   const { data, error } = await db
     .from("recurring_entries")
-    .upsert(payload, { onConflict: "recurring_id,period" })
+    .upsert(values, { onConflict: "recurring_id,period" })
     .select("*")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  return NextResponse.json(open(data));
 }

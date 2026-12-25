@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
+import { seal } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts, forwardInstallmentDueDates } from "@/lib/payments";
 import type { Payment } from "@/types";
@@ -74,7 +75,7 @@ export async function PUT(
     const { error: amtErr } = await db
       .from("payment_overrides")
       .upsert(
-        { payment_id: id, installment_index: fromIndex, amounts: cleaned.amounts, amount: null },
+        seal("payment_overrides", { payment_id: id, installment_index: fromIndex, amounts: cleaned.amounts, amount: null }),
         { onConflict: "payment_id,installment_index" }
       );
     if (amtErr) return NextResponse.json({ error: amtErr.message }, { status: 500 });

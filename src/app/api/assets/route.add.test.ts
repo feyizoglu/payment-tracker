@@ -5,6 +5,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 vi.mock("@/lib/team-access", () => ({ addTarget: vi.fn(), teamIdsOf: vi.fn(), TEAMS_UNREADABLE: "x" }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addTarget } from "@/lib/team-access";
 import { POST } from "./route";
@@ -23,7 +24,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@x" });
   insert.mockReturnValue({ select: () => ({ single: async () => ({ data: {}, error: null }) }) });
-  vi.mocked(supabaseAdmin).mockReturnValue({ from: () => ({ insert }) } as never);
+  vi.mocked(supabaseAdmin).mockReturnValue({ from: () => ({ insert: (row: object) => insert(openWrite(row)) }) } as never);
 });
 
 describe("POST /api/assets", () => {

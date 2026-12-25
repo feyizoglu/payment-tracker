@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn(() => ({})) }));
 
+import { open, seal } from "./sealed";
 import {
   addParticipant,
   createEvent,
@@ -22,9 +23,12 @@ type Call = { table: string; ops: [string, unknown[]][] };
 
 function fakeDb(results: Record<string, Result[]>) {
   const calls: Call[] = [];
+  // `p_x_enc` is recorded decrypted, as `x`.
+  const secrets = (args: Record<string, unknown>) =>
+    open(Object.fromEntries(Object.entries(args).map(([k, v]) => [k.endsWith("_enc") ? k.slice(2) : k, v])));
   const db = {
     rpc(name: string, args: unknown) {
-      calls.push({ table: name, ops: [["rpc", [args]]] });
+      calls.push({ table: name, ops: [["rpc", [secrets(args as Record<string, unknown>)]]] });
       const result = (results[name] ?? []).shift() ?? {};
       return Promise.resolve({ data: null, error: null, ...result });
     },
@@ -79,11 +83,11 @@ describe("insertExpense", () => {
   const shares = [{ participant_id: "p1", amount_minor: 100 }, { participant_id: "p2", amount_minor: 100 }];
 
   it("writes the expense and its shares in one RPC and returns the new id", async () => {
-    const { db, calls } = fakeDb({ event_expense_insert: [{ data: "x1" }] });
+    const { db, calls } = fakeDb({ event_expense_insert_sealed: [{ data: "x1" }] });
     expect(await insertExpense(db, "e1", "u1", input, shares)).toEqual({ id: "x1" });
     expect(calls).toEqual([
       {
-        table: "event_expense_insert",
+        table: "event_expense_insert_sealed",
         ops: [
           [
             "rpc",
@@ -91,8 +95,8 @@ describe("insertExpense", () => {
               {
                 p_event_id: "e1",
                 p_created_by: "u1",
-                p_description: "Dinner",
-                p_amount_minor: 200,
+                description: "Dinner",
+                amount_minor: 200,
                 p_currency: "TRY",
                 p_paid_by: "p1",
                 p_spent_on: "2026-10-16",
@@ -106,7 +110,7 @@ describe("insertExpense", () => {
   });
 
   it("sends only participant_id and amount_minor for each share", async () => {
-    const { db, calls } = fakeDb({ event_expense_insert: [{ data: "x1" }] });
+    const { db, calls } = fakeDb({ event_expense_insert_sealed: [{ data: "x1" }] });
     const dirty = [{ participant_id: "p1", amount_minor: 200, expense_id: "other", extra: 1 }] as never;
     await insertExpense(db, "e1", "u1", input, dirty);
     const args = calls[0].ops[0][1][0] as { p_shares: unknown };
@@ -114,7 +118,7 @@ describe("insertExpense", () => {
   });
 
   it("rejects when the RPC errors", async () => {
-    const { db } = fakeDb({ event_expense_insert: [{ error: { message: "share insert failed" } }] });
+    const { db } = fakeDb({ event_expense_insert_sealed: [{ error: { message: "share insert failed" } }] });
     await expect(insertExpense(db, "e1", "u1", input, shares)).rejects.toThrow("share insert failed");
   });
 });
@@ -124,19 +128,19 @@ describe("replaceExpense", () => {
   const shares = [{ participant_id: "p1", amount_minor: 300 }];
 
   it("replaces the expense and its shares in one RPC", async () => {
-    const { db, calls } = fakeDb({ event_expense_replace: [{}] });
+    const { db, calls } = fakeDb({ event_expense_replace_sealed: [{}] });
     await expect(replaceExpense(db, "x1", input, shares)).resolves.toBeUndefined();
     expect(calls).toEqual([
       {
-        table: "event_expense_replace",
+        table: "event_expense_replace_sealed",
         ops: [
           [
             "rpc",
             [
               {
                 p_expense_id: "x1",
-                p_description: "Taxi",
-                p_amount_minor: 300,
+                description: "Taxi",
+                amount_minor: 300,
                 p_currency: "EUR",
                 p_paid_by: "p2",
                 p_spent_on: "2026-10-15",
@@ -150,7 +154,7 @@ describe("replaceExpense", () => {
   });
 
   it("rejects when the RPC errors", async () => {
-    const { db } = fakeDb({ event_expense_replace: [{ error: { message: "replace failed" } }] });
+    const { db } = fakeDb({ event_expense_replace_sealed: [{ error: { message: "replace failed" } }] });
     await expect(replaceExpense(db, "x1", input, shares)).rejects.toThrow("replace failed");
   });
 });
@@ -283,6 +287,33 @@ describe("loadEventDetail", () => {
     });
   });
 
+  it("decrypts the event, its guests, expenses and shares", async () => {
+    const { db } = fakeDb({
+      events: [{ data: seal("events", { name: "Trip" }) }],
+      event_participants: [{ data: [seal("event_participants", { display_name: "Can" })] }],
+      event_expenses: [
+        { data: [{ ...seal("event_expenses", { description: "Taxi", amount_minor: 100 }), shares: [seal("event_expense_shares", { amount_minor: 100 })] }] },
+      ],
+      event_settlements: [{ data: [seal("event_settlements", { amount_minor: 5 })] }],
+    });
+    expect(await loadEventDetail(db, "e1")).toEqual({
+      name: "Trip",
+      participants: [{ display_name: "Can" }],
+      expenses: [{ description: "Taxi", amount_minor: 100, shares: [{ amount_minor: 100 }] }],
+      settlements: [{ amount_minor: 5 }],
+    });
+  });
+
+  it("asks for the encrypted form of every secret column it names", async () => {
+    const { db, calls } = fakeDb({ events: [{ data: { id: "e1" } }] });
+    await loadEventDetail(db, "e1");
+    const columns = calls.flatMap((c) => c.ops.filter(([op]) => op === "select").map(([, args]) => String(args[0]))).join(" ");
+    for (const field of ["display_name", "amount_minor"]) {
+      expect(columns).toContain(field);
+      expect(columns).toContain(`${field}_enc`);
+    }
+  });
+
   it("rejects when the expenses query errors", async () => {
     const { db } = fakeDb({
       events: [{ data: { id: "e1" } }],
@@ -302,29 +333,61 @@ describe("loadEventDetail", () => {
 
 describe("insertSettlement", () => {
   const input = { from_participant: "p2", to_participant: "p1", amount_minor: 500, currency: "TRY" };
+  // p2 owes p1 `debt`.
+  const expense = (debt: number) => ({
+    currency: "TRY",
+    paid_by: "p1",
+    ...seal("event_expenses", { amount_minor: debt }),
+    shares: [{ participant_id: "p2", ...seal("event_expense_shares", { amount_minor: debt }) }],
+  });
+  const changed = { error: { message: "event changed", code: "P0410" } };
+  const pay = (debts: number[], replies: Result[], settled: unknown[][] = []) => {
+    const { db, calls } = fakeDb({
+      events: debts.map((_, n) => ({ data: { ledger_version: n + 1 } })),
+      event_expenses: debts.map((debt) => ({ data: [expense(debt)] })),
+      event_settlements: debts.map((_, n) => ({ data: settled[n] ?? [] })),
+      event_settlement_insert_sealed: replies,
+    });
+    return { result: insertSettlement(db, "e1", "u1", input), sent: () => calls.filter((c) => c.table.endsWith("_sealed")) };
+  };
 
-  it("records the payment through the capped RPC and returns the row", async () => {
+  it("records a payment up to the whole debt, at the version the debt was computed from", async () => {
     const row = { id: "s1", event_id: "e1", created_by: "u1", ...input };
-    const { db, calls } = fakeDb({ event_settlement_insert: [{ data: row }] });
-    expect(await insertSettlement(db, "e1", "u1", input)).toEqual(row);
-    expect(calls).toEqual([
-      {
-        table: "event_settlement_insert",
-        ops: [["rpc", [{ p_event_id: "e1", p_created_by: "u1", p_from: "p2", p_to: "p1", p_amount_minor: 500, p_currency: "TRY" }]]],
-      },
+    const { result, sent } = pay([500], [{ data: seal("event_settlements", row) }]);
+    expect(await result).toEqual(row);
+    expect(sent().map((c) => c.ops)).toEqual([
+      [["rpc", [{ p_event_id: "e1", p_created_by: "u1", p_from: "p2", p_to: "p1", amount_minor: 500, p_currency: "TRY", p_ledger_version: 1 }]]],
     ]);
   });
 
-  it("throws SettlementExceedsDebt when the database refuses an amount above the debt", async () => {
-    const { db } = fakeDb({ event_settlement_insert: [{ error: { message: "settlement exceeds debt", code: "P0409" } }] });
-    await expect(insertSettlement(db, "e1", "u1", input)).rejects.toBeInstanceOf(SettlementExceedsDebt);
+  it("refuses an amount above the debt, also after what was paid already", async () => {
+    const above = pay([499], []);
+    await expect(above.result).rejects.toBeInstanceOf(SettlementExceedsDebt);
+    expect(above.sent()).toEqual([]);
+    const paid = { ...input, ...seal("event_settlements", { amount_minor: 1 }) };
+    await expect(pay([500], [], [[paid]]).result).rejects.toBeInstanceOf(SettlementExceedsDebt);
   });
 
-  it("rejects with the database message on any other error", async () => {
-    const { db } = fakeDb({ event_settlement_insert: [{ error: { message: "rpc missing", code: "PGRST202" } }] });
-    const err = await insertSettlement(db, "e1", "u1", input).catch((e) => e);
-    expect(err).not.toBeInstanceOf(SettlementExceedsDebt);
-    expect(err.message).toBe("rpc missing");
+  it("computes the debt again when the event changed meanwhile", async () => {
+    const again = pay([500, 600], [changed, { data: { id: "s1" } }]);
+    expect(await again.result).toEqual({ id: "s1" });
+    expect(again.sent()).toHaveLength(2);
+    // Somebody else has just paid it.
+    await expect(pay([500, 0], [changed]).result).rejects.toBeInstanceOf(SettlementExceedsDebt);
+  });
+
+  it("gives up on an event that keeps changing, and on any other error", async () => {
+    const busy = pay(Array(6).fill(500), Array(6).fill(changed));
+    await expect(busy.result).rejects.toThrow("event changed");
+    expect(busy.sent()).toHaveLength(5);
+    const missing = pay([500, 500], [{ error: { message: "rpc missing", code: "PGRST202" } }]);
+    await expect(missing.result).rejects.toThrow("rpc missing");
+    expect(missing.sent()).toHaveLength(1);
+  });
+
+  it.each(["events", "event_expenses", "event_settlements"])("rejects when the %s query errors", async (table) => {
+    const { db } = fakeDb({ events: [{ data: { ledger_version: 1 } }], [table]: [{ error: { message: `${table} failed` } }] });
+    await expect(insertSettlement(db, "e1", "u1", input)).rejects.toThrow(`${table} failed`);
   });
 });
 

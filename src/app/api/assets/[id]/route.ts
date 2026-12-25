@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
+import { open, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -53,16 +54,19 @@ export async function PATCH(
   const body = await req.json();
   const { bank_name, amount } = body;
 
+  // Only the owner's own look counts, or a team owner's edit would hold back their reminder.
+  const row = sealInput("assets", { bank_name, amount, ...(access === "own" ? { checked_at: new Date().toISOString() } : {}) });
+  if (!row) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
+
   const { data, error } = await db
     .from("assets")
-    // Only the owner's own look counts, or a team owner's edit would hold back their reminder.
-    .update({ bank_name, amount, ...(access === "own" ? { checked_at: new Date().toISOString() } : {}) })
+    .update(row)
     .eq("id", id)
     .select("*")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  return NextResponse.json(open(data));
 }
 
 export async function DELETE(

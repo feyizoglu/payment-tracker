@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { normalizeEmail } from "@/lib/email";
+import { open, seal } from "@/lib/sealed";
+import { balances } from "@/lib/split";
 import type {
   EventDetail,
   EventExpense,
@@ -18,9 +20,9 @@ function fail(context: string, error: { message: string }): never {
   throw new Error(error.message);
 }
 
-const PARTICIPANT_COLUMNS = "id, event_id, user_id, display_name, created_at, user:users(id, name, email, color)";
+const PARTICIPANT_COLUMNS = "id, event_id, user_id, display_name, display_name_enc, created_at, user:users(id, name, email, color)";
 // An expense with its shares, the same for the event page and the event list, so both compute the same balance.
-const EXPENSE_COLUMNS = "*, shares:event_expense_shares(participant_id, amount_minor)";
+const EXPENSE_COLUMNS = "*, shares:event_expense_shares(participant_id, amount_minor, amount_minor_enc)";
 
 // The caller's own participant row in an event, or null when they are not in it.
 export async function findMyParticipant(db: Db, eventId: string, userId: string): Promise<{ id: string } | null> {
@@ -37,7 +39,7 @@ export async function findMyParticipant(db: Db, eventId: string, userId: string)
 export async function getEvent(db: Db, eventId: string): Promise<SplitEvent | null> {
   const { data, error } = await db.from("events").select("*").eq("id", eventId).maybeSingle();
   if (error) fail("getEvent", error);
-  return data;
+  return open(data);
 }
 
 export async function listParticipants(db: Db, eventId: string): Promise<EventParticipant[]> {
@@ -48,7 +50,7 @@ export async function listParticipants(db: Db, eventId: string): Promise<EventPa
     .order("created_at")
     .order("id");
   if (error) fail("listParticipants", error);
-  return (data ?? []) as unknown as EventParticipant[];
+  return open(data ?? []) as unknown as EventParticipant[];
 }
 
 export async function loadEventDetail(db: Db, eventId: string, preloaded?: SplitEvent): Promise<EventDetail | null> {
@@ -66,7 +68,7 @@ export async function loadEventDetail(db: Db, eventId: string, preloaded?: Split
   ]);
   if (expenses.error) fail("loadEventDetail expenses", expenses.error);
   if (settlements.error) fail("loadEventDetail settlements", settlements.error);
-  return { ...event, participants, expenses: expenses.data ?? [], settlements: settlements.data ?? [] };
+  return { ...event, participants, expenses: open(expenses.data ?? []), settlements: open(settlements.data ?? []) };
 }
 
 export interface MyEventRows {
@@ -101,9 +103,9 @@ export async function loadMyEvents(db: Db, userId: string): Promise<MyEventRows[
     }
     return out;
   };
-  const expensesByEvent = byEvent<EventExpense>(expenses.data);
-  const settlementsByEvent = byEvent<EventSettlement>(settlements.data);
-  return ((events.data ?? []) as SplitEvent[]).map((event) => ({
+  const expensesByEvent = byEvent<EventExpense>(open(expenses.data));
+  const settlementsByEvent = byEvent<EventSettlement>(open(settlements.data));
+  return (open(events.data ?? []) as SplitEvent[]).map((event) => ({
     event,
     myParticipantId: myIdByEvent.get(event.id)!,
     expenses: expensesByEvent.get(event.id) ?? [],
@@ -114,7 +116,7 @@ export async function loadMyEvents(db: Db, userId: string): Promise<MyEventRows[
 export async function createEvent(db: Db, userId: string, name: string, eventDate: string | null): Promise<SplitEvent> {
   const { data, error } = await db
     .from("events")
-    .insert({ name, event_date: eventDate, created_by: userId })
+    .insert(seal("events", { name, event_date: eventDate, created_by: userId }))
     .select()
     .single();
   if (error) fail("createEvent", error);
@@ -124,7 +126,7 @@ export async function createEvent(db: Db, userId: string, name: string, eventDat
     if (dErr) console.error("events-repo createEvent rollback:", dErr);
     fail("createEvent participant", pErr);
   }
-  return data;
+  return open(data);
 }
 
 export async function updateEvent(
@@ -132,7 +134,7 @@ export async function updateEvent(
   eventId: string,
   patch: Partial<{ name: string; event_date: string | null; status: EventStatus }>
 ): Promise<void> {
-  const { error } = await db.from("events").update(patch).eq("id", eventId);
+  const { error } = await db.from("events").update(seal("events", patch)).eq("id", eventId);
   if (error) fail("updateEvent", error);
 }
 
@@ -164,12 +166,12 @@ export async function addParticipant(
 ): Promise<EventParticipant | null> {
   const { data, error } = await db
     .from("event_participants")
-    .insert({ event_id: eventId, ...who })
+    .insert(seal("event_participants", { event_id: eventId, ...who }))
     .select(PARTICIPANT_COLUMNS)
     .single();
   if (error?.code === "23505") return null;
   if (error) fail("addParticipant", error);
-  return data as unknown as EventParticipant;
+  return open(data) as unknown as EventParticipant;
 }
 
 export async function participantIsReferenced(db: Db, participantId: string): Promise<boolean> {
@@ -195,6 +197,22 @@ export async function deleteParticipant(
   return data === false ? "creator" : "deleted";
 }
 
+// The secret arguments of the two expense functions.
+function sealedExpense(input: Omit<ExpenseInput, "split">, shares: EventExpenseShare[]) {
+  const { description_enc, amount_minor_enc } = seal("event_expenses", {
+    description: input.description,
+    amount_minor: input.amount_minor,
+  });
+  return {
+    p_description_enc: description_enc,
+    p_amount_minor_enc: amount_minor_enc,
+    p_shares: shares.map(({ participant_id, amount_minor }) => ({
+      participant_id,
+      amount_minor_enc: seal("event_expense_shares", { amount_minor }).amount_minor_enc,
+    })),
+  };
+}
+
 export async function insertExpense(
   db: Db,
   eventId: string,
@@ -202,15 +220,13 @@ export async function insertExpense(
   input: Omit<ExpenseInput, "split">,
   shares: EventExpenseShare[]
 ): Promise<{ id: string }> {
-  const { data, error } = await db.rpc("event_expense_insert", {
+  const { data, error } = await db.rpc("event_expense_insert_sealed", {
     p_event_id: eventId,
     p_created_by: userId,
-    p_description: input.description,
-    p_amount_minor: input.amount_minor,
+    ...sealedExpense(input, shares),
     p_currency: input.currency,
     p_paid_by: input.paid_by,
     p_spent_on: input.spent_on,
-    p_shares: shares.map((s) => ({ participant_id: s.participant_id, amount_minor: s.amount_minor })),
   });
   if (error) fail("insertExpense", error);
   return { id: data as string };
@@ -222,14 +238,12 @@ export async function replaceExpense(
   input: Omit<ExpenseInput, "split">,
   shares: EventExpenseShare[]
 ): Promise<void> {
-  const { error } = await db.rpc("event_expense_replace", {
+  const { error } = await db.rpc("event_expense_replace_sealed", {
     p_expense_id: expenseId,
-    p_description: input.description,
-    p_amount_minor: input.amount_minor,
+    ...sealedExpense(input, shares),
     p_currency: input.currency,
     p_paid_by: input.paid_by,
     p_spent_on: input.spent_on,
-    p_shares: shares.map((s) => ({ participant_id: s.participant_id, amount_minor: s.amount_minor })),
   });
   if (error) fail("replaceExpense", error);
 }
@@ -252,25 +266,42 @@ export class SettlementExceedsDebt extends Error {
   }
 }
 
-// The database function locks the event and refuses (P0409) an amount above what
-// `from` owes and `to` is owed in that currency, so two clients cannot both pay one debt.
+const SETTLEMENT_TRIES = 5;
+
+// Refuses an amount above what `from` owes and `to` is owed in that currency. The database cannot read the
+// amounts, so the debt is computed here, and the insert is refused (P0410) when the event changed since: two
+// clients cannot both pay one debt. The version is read first, or a change between the reads would go unseen.
 export async function insertSettlement(
   db: Db,
   eventId: string,
   userId: string,
   s: Pick<EventSettlement, "from_participant" | "to_participant" | "amount_minor" | "currency">
 ): Promise<EventSettlement> {
-  const { data, error } = await db.rpc("event_settlement_insert", {
-    p_event_id: eventId,
-    p_created_by: userId,
-    p_from: s.from_participant,
-    p_to: s.to_participant,
-    p_amount_minor: s.amount_minor,
-    p_currency: s.currency,
-  });
-  if (error?.code === "P0409") throw new SettlementExceedsDebt();
-  if (error) fail("insertSettlement", error);
-  return data;
+  for (let attempt = 1; ; attempt++) {
+    const event = await db.from("events").select("ledger_version").eq("id", eventId).single();
+    if (event.error) fail("insertSettlement event", event.error);
+    const [expenses, settlements] = await Promise.all([
+      db.from("event_expenses").select(EXPENSE_COLUMNS).eq("event_id", eventId),
+      db.from("event_settlements").select("*").eq("event_id", eventId),
+    ]);
+    if (expenses.error) fail("insertSettlement expenses", expenses.error);
+    if (settlements.error) fail("insertSettlement settlements", settlements.error);
+    const net = balances(open(expenses.data ?? []), open(settlements.data ?? []))[s.currency] ?? {};
+    const debt = Math.min(-(net[s.from_participant] ?? 0), net[s.to_participant] ?? 0);
+    if (s.amount_minor > debt) throw new SettlementExceedsDebt();
+
+    const { data, error } = await db.rpc("event_settlement_insert_sealed", {
+      p_event_id: eventId,
+      p_created_by: userId,
+      p_from: s.from_participant,
+      p_to: s.to_participant,
+      p_amount_minor_enc: seal("event_settlements", { amount_minor: s.amount_minor }).amount_minor_enc,
+      p_currency: s.currency,
+      p_ledger_version: event.data.ledger_version,
+    });
+    if (!error) return open(data);
+    if (error.code !== "P0410" || attempt === SETTLEMENT_TRIES) fail("insertSettlement", error);
+  }
 }
 
 export async function settlementEventId(db: Db, settlementId: string): Promise<string | null> {

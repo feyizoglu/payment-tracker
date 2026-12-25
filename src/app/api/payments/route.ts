@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
+import { open, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
 import { refuseAddingForOther } from "@/lib/payment-access";
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(data);
+  return NextResponse.json(open(data));
 }
 
 export async function POST(req: NextRequest) {
@@ -76,26 +77,25 @@ export async function POST(req: NextRequest) {
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
-  const { data, error } = await db
-    .from("payments")
-    .insert({
-      user_id: target.userId,
-      team_id: body.team_id || null,
-      name: body.name,
-      amount: body.amount,
-      currency: body.currency || "TRY",
-      ...(bank && { bank }),
-      start_date: body.start_date,
-      day_of_month: new Date(body.start_date).getDate(),
-      total_installments: body.total_installments,
-      paid_installments: 0,
-    })
-    .select("*")
-    .single();
+  const row = sealInput("payments", {
+    user_id: target.userId,
+    team_id: body.team_id || null,
+    name: body.name,
+    amount: body.amount,
+    currency: body.currency || "TRY",
+    ...(bank && { bank }),
+    start_date: body.start_date,
+    day_of_month: new Date(body.start_date).getDate(),
+    total_installments: body.total_installments,
+    paid_installments: 0,
+  });
+  if (!row) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
+
+  const { data, error } = await db.from("payments").insert(row).select("*").single();
 
   if (error) {
     console.error("POST /api/payments Supabase error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json(data, { status: 201 });
+  return NextResponse.json(open(data), { status: 201 });
 }

@@ -4,13 +4,14 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { POST } from "./route";
 
 const insert = vi.fn();
 
 function add(body: object) {
-  const chain = { select: () => chain, single: async () => ({ data: {}, error: null }), insert };
+  const chain = { select: () => chain, single: async () => ({ data: {}, error: null }), insert: (row: object) => insert(openWrite(row)) };
   insert.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
   const req = new Request("http://localhost/api/recurring", { method: "POST", body: JSON.stringify({ name: "Dues", start_date: "2026-12-05", ...body }) });

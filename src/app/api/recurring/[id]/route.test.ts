@@ -6,6 +6,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
@@ -15,7 +16,7 @@ const eq = vi.fn();
 function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = [], entryError: { message: string } | null = null) {
   const row = { id: "r-1", user_id: "u-1", team_id: null, currency: "TRY", start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }] };
   const read = async () => reads.shift() ?? { data: row, error: null };
-  const chain = { select: () => chain, eq, single: read, maybeSingle: read, update, error: entryError };
+  const chain = { select: () => chain, eq, is: () => chain, single: read, maybeSingle: read, update: (values: object) => update(openWrite(values)), error: entryError };
   eq.mockReturnValue(chain);
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);

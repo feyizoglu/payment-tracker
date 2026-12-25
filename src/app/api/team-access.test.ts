@@ -8,6 +8,7 @@ import * as assets from "@/app/api/assets/route";
 import * as payments from "@/app/api/payments/route";
 import * as recurring from "@/app/api/recurring/route";
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 
 interface Member {
@@ -45,7 +46,8 @@ function fakeDb(broken = false) {
         select: () => query,
         order: () => query,
         insert: (payload: Record<string, unknown>) => {
-          inserts.push((row = payload));
+          row = payload;
+          inserts.push(openWrite(payload));
           return query;
         },
         eq: (key: string, value: unknown) => (filters.push(["eq", key, value]), query),

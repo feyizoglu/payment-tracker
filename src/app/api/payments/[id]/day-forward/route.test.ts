@@ -11,6 +11,7 @@ vi.mock("@/lib/payments", () => ({
 }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts, forwardInstallmentDueDates } from "@/lib/payments";
 import { PUT } from "./route";
@@ -38,7 +39,7 @@ function makeDb(opts: {
         maybeSingle: () =>
           Promise.resolve((reads[table] ?? []).shift() ?? { data: null, error: null }),
         upsert: (payload: unknown, o: unknown) => {
-          upserts.push({ table, payload, opts: o });
+          upserts.push({ table, payload: openWrite(payload), opts: o });
           return Promise.resolve((writes[table] ?? []).shift() ?? { error: null });
         },
       };

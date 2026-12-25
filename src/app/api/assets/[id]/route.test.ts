@@ -4,6 +4,7 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
@@ -15,6 +16,8 @@ const patch = (body: unknown) =>
 function query(result: unknown) {
   const q: Record<string, ReturnType<typeof vi.fn>> = {};
   for (const m of ["select", "eq", "update"]) q[m] = vi.fn(() => q);
+  const update = q.update;
+  q.update = Object.assign((row: object) => update(openWrite(row)), { mock: update.mock }) as never;
   q.single = vi.fn(async () => result);
   return q;
 }

@@ -23,7 +23,7 @@ const POLICIES: Policy[] = [
   {
     lang: "en",
     title: "Privacy Policy",
-    updated: "Last updated: 24 December 2026",
+    updated: "Last updated: 25 December 2026",
     intro:
       "Payment Tracker (PayTrack) is a personal, non-commercial app for tracking payments, shared expenses and savings. This policy covers the website and the mobile app.",
     sections: [
@@ -48,7 +48,9 @@ const POLICIES: Policy[] = [
         heading: "Who can see it",
         items: [
           "People in your teams see your name, email address, profile picture and the records shared there. People in your events see your name, email address and the expenses there.",
-          "The developer runs the database and can access it to maintain the app.",
+          "Names, amounts and banks of payments, assets and shared expenses are stored encrypted, so they cannot be read in the database. The key is kept on our server, not in the database. This is not end-to-end encryption: the developer runs the server and could technically decrypt them.",
+          "Your name, email address, teams, dates, currencies and vocabulary words are not encrypted. The developer runs the database and can access them to maintain the app.",
+          "Reminder emails and notifications contain the names and amounts of the payments that are due, and pass through the services below.",
           "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Resend (reminder emails), Expo (notifications and app updates), and Apple and your browser's push service (notifications).",
           "Your device, or our server if that fails, looks up the words you add in a public dictionary service (dictionaryapi.dev). That service sees the word and the IP address the request comes from, not your name or email address.",
         ],
@@ -69,7 +71,7 @@ const POLICIES: Policy[] = [
   {
     lang: "tr",
     title: "Gizlilik Politikası",
-    updated: "Son güncelleme: 24 Aralık 2026",
+    updated: "Son güncelleme: 25 Aralık 2026",
     intro:
       "Payment Tracker (PayTrack); ödemeleri, ortak harcamaları ve birikimleri takip etmek için yapılmış, ticari olmayan kişisel bir uygulamadır. Bu politika web sitesini ve mobil uygulamayı kapsar.",
     sections: [
@@ -94,7 +96,9 @@ const POLICIES: Policy[] = [
         heading: "Verileri kimler görebilir",
         items: [
           "Takımlarındaki kişiler adını, e-posta adresini, profil fotoğrafını ve orada paylaşılan kayıtları görür. Etkinliklerindeki kişiler adını, e-posta adresini ve oradaki harcamaları görür.",
-          "Veritabanını geliştirici yönetir ve uygulamanın bakımı için erişebilir.",
+          "Ödemelerin, varlıkların ve ortak harcamaların adları, tutarları ve bankaları şifreli saklanır; veritabanında okunamaz. Anahtar veritabanında değil, sunucumuzda durur. Bu uçtan uca şifreleme değildir: sunucuyu geliştirici yönetir ve teknik olarak bunları çözebilir.",
+          "Adın, e-posta adresin, takımların, tarihler, para birimleri ve kelimelerin şifreli değildir. Veritabanını geliştirici yönetir ve uygulamanın bakımı için bunlara erişebilir.",
+          "Hatırlatma e-postaları ve bildirimleri, günü gelen ödemelerin adını ve tutarını içerir ve aşağıdaki hizmetlerden geçer.",
           "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Resend (hatırlatma e-postaları), Expo (bildirimler ve uygulama güncellemeleri), Apple ve tarayıcının bildirim hizmeti (bildirimler).",
           "Eklediğin kelimeleri cihazın, bu olmazsa sunucumuz, herkese açık bir sözlük hizmetinde (dictionaryapi.dev) arar. Bu hizmet kelimeyi ve isteğin geldiği IP adresini görür; adını ve e-posta adresini görmez.",
         ],

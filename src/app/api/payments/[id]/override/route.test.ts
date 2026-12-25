@@ -4,6 +4,7 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PUT } from "./route";
 
@@ -20,7 +21,7 @@ function save(body: unknown, payment: { user_id: string; team_id: string | null 
       single: read,
       maybeSingle: read,
       upsert: (row: object, options: unknown) => {
-        upsert(table, row, options);
+        upsert(table, openWrite(row), options);
         return { select: () => ({ single: async () => ({ data: { id: "o-1", ...row }, error: null }) }) };
       },
       delete: () => {

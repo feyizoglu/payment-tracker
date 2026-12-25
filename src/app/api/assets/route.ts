@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ASSETS_CHANGED_ERROR, MAX_ASSET_AMOUNT, type CheckItem } from "@/lib/asset-check";
 import { isUuid, jsonError, readJson } from "@/lib/events-api";
 import { getSessionUser } from "@/lib/session";
+import { open, seal, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(data);
+  return NextResponse.json(open(data));
 }
 
 const MAX_ITEMS = 500;
@@ -60,7 +61,10 @@ export async function PATCH(req: NextRequest) {
   if (!user) return jsonError(401, "Unauthorized");
   const items = parseItems((await readJson(req))?.items);
   if (!items) return jsonError(400, "Invalid items");
-  const { error } = await supabaseAdmin().rpc("assets_check", { p_user: user.id, p_items: items });
+  const { error } = await supabaseAdmin().rpc("assets_check_sealed", {
+    p_user: user.id,
+    p_items: items.map(({ id, amount }) => ({ id, amount_enc: seal("assets", { amount }).amount_enc })),
+  });
   if (error?.code === "P0404") return jsonError(409, ASSETS_CHANGED_ERROR);
   if (error) {
     console.error("PATCH /api/assets error:", error);
@@ -83,20 +87,19 @@ export async function POST(req: NextRequest) {
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });
 
-  const { data, error } = await db
-    .from("assets")
-    .insert({
-      user_id: target.userId,
-      team_id: body.team_id || null,
-      bank_name: body.bank_name,
-      currency: body.currency,
-      amount: body.amount,
-      // The column dates a new asset as looked at now, which is not true of the member it is added for.
-      ...(target.userId === userId ? {} : { checked_at: null }),
-    })
-    .select("*")
-    .single();
+  const row = sealInput("assets", {
+    user_id: target.userId,
+    team_id: body.team_id || null,
+    bank_name: body.bank_name,
+    currency: body.currency,
+    amount: body.amount,
+    // The column dates a new asset as looked at now, which is not true of the member it is added for.
+    ...(target.userId === userId ? {} : { checked_at: null }),
+  });
+  if (!row) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
+
+  const { data, error } = await db.from("assets").insert(row).select("*").single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data, { status: 201 });
+  return NextResponse.json(open(data), { status: 201 });
 }

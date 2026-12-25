@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
+import { seal } from "@/lib/sealed";
+import { openWrite } from "@/lib/sealed-write";
 import type { RecurringPayment } from "@/types";
 
 const dues: RecurringPayment = {
@@ -17,7 +19,7 @@ function keep(entries: unknown[], fail: { read?: string; write?: string } = {}) 
     eq: (...args: unknown[]) => (filters.push(args), chain),
     is: (...args: unknown[]) => (filters.push(args), chain),
     gte: async (...args: unknown[]) => (filters.push(args), read),
-    update,
+    update: (row: object) => update(openWrite(row)),
     error: fail.write !== undefined ? { message: fail.write } : null,
   };
   update.mockReturnValue(chain);
@@ -32,12 +34,17 @@ describe("keepPaidAmounts", () => {
       { period: "2026-11-01", amount: null, amounts: null },
       { period: "2026-12-01", amount: 900, amounts: null },
       { period: "2027-01-01", amount: null, amounts: [{ currency: "TRY", amount: 5 }] },
+      { period: "2027-02-01", ...seal("recurring_entries", { amount: 900, amounts: null }) },
+      { period: "2027-03-01", ...seal("recurring_entries", { amount: null, amounts: [] }) },
     ]);
     expect(problem).toBeNull();
     expect(filters.slice(0, 3)).toEqual([["recurring_id", "r1"], ["is_paid", true], ["period", "2026-10-01"]]);
     expect(update.mock.calls).toEqual([[{ amounts: [] }], [{ amounts: [{ currency: "TRY", amount: 1000, kept: true }] }]]);
     // A month edited or marked unpaid since the read is left alone.
-    expect(filters.slice(3, 8)).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["is_paid", true], ["amount", null], ["amounts", null]]);
+    expect(filters.slice(3, 10)).toEqual([
+      ["recurring_id", "r1"], ["period", "2026-10-01"], ["is_paid", true],
+      ["amount", null], ["amount_enc", null], ["amounts", null], ["amounts_enc", null],
+    ]);
   });
 
   it("writes nothing without such a month, and says what failed", async () => {
@@ -64,7 +71,7 @@ describe("keepTypedCurrency", () => {
     const write = vi.fn();
     const filters: unknown[][] = [];
     const writing = { eq: (...a: unknown[]) => (filters.push(a), writing), is: (...a: unknown[]) => (filters.push(a), writing), error: writeError };
-    const reading = { select: () => reading, eq: () => reading, not: () => reading, is: async () => read, update: (row: unknown) => (write(row), writing) };
+    const reading = { select: () => reading, eq: async () => read, update: (row: unknown) => (write(openWrite(row)), writing) };
     const db = { from: () => reading } as unknown as Parameters<typeof keepTypedCurrency>[0];
     return keepTypedCurrency(db, "r1", "TRY").then((problem) => ({ problem, write, filters }));
   }
@@ -74,7 +81,21 @@ describe("keepTypedCurrency", () => {
     const { problem, write, filters } = await run(found);
     expect(problem).toBeNull();
     expect(write.mock.calls).toEqual([[{ amounts: [{ currency: "TRY", amount: 500 }], amount: null }]]);
-    expect(filters).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["amount", 500], ["amounts", null]]);
+    expect(filters).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["amount_enc", null], ["amount", "500"], ["amounts", null], ["amounts_enc", null]]);
+  });
+
+  it("does the same for an encrypted amount, and leaves the other months alone", async () => {
+    const typed = seal("recurring_entries", { amount: 500, amounts: null });
+    const { write, filters } = await run({
+      data: [
+        { period: "2026-10-01", ...typed },
+        { period: "2026-11-01", ...seal("recurring_entries", { amount: null, amounts: null }) },
+        { period: "2026-12-01", ...seal("recurring_entries", { amount: null, amounts: [{ currency: "USD", amount: 5 }] }) },
+      ],
+      error: null,
+    });
+    expect(write.mock.calls).toEqual([[{ amounts: [{ currency: "TRY", amount: 500 }], amount: null }]]);
+    expect(filters.slice(0, 3)).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["amount_enc", typed.amount_enc]]);
   });
 
   it("says what failed", async () => {

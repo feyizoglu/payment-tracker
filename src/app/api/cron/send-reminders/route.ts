@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { open } from "@/lib/sealed";
 import { getInstallments, recurringOccurrencesInRange, getCurrencySymbol } from "@/lib/payments";
 import { Payment, RecurringPayment, User } from "@/types";
 import { Resend } from "resend";
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
 
   const dueByUser = new Map<string, { user: User; items: DueItem[] }>();
 
-  for (const raw of (payments ?? []) as (Payment & { user: User })[]) {
+  for (const raw of open(payments ?? []) as (Payment & { user: User })[]) {
     if (raw.paid_installments >= raw.total_installments) continue;
     if (!raw.user?.email) continue;
 
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
   const dayStart = new Date(tYear, tMonth, tDay, 0, 0, 0, 0);
   const dayEnd = new Date(tYear, tMonth, tDay, 23, 59, 59, 999);
 
-  for (const r of (recurrings ?? []) as (RecurringPayment & { user: User })[]) {
+  for (const r of open(recurrings ?? []) as (RecurringPayment & { user: User })[]) {
     if (!r.user?.email) continue;
     for (const occ of recurringOccurrencesInRange(r, dayStart, dayEnd)) {
       if (occ.isPaid) continue;

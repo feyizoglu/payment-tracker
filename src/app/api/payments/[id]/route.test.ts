@@ -4,6 +4,7 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
@@ -27,7 +28,7 @@ function makeDb(opts: { updates?: Result[]; reads?: Record<string, Result[]> } =
         Promise.resolve(call ? (updates.shift() ?? { data: null, error: null }) : ((reads[table] ?? []).shift() ?? { data: null, error: null }));
       const builder = {
         update(patch: unknown) {
-          call = { patch, filters: [] };
+          call = { patch: openWrite(patch), filters: [] };
           calls.push(call);
           return builder;
         },
