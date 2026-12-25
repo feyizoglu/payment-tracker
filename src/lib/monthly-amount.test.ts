@@ -58,6 +58,17 @@ describe("the monthly amount of a series", () => {
     }
   });
 
+  it("comes back to a month that is marked unpaid again", () => {
+    expect(month({ ...dues, entries: [entry({ is_paid: false, amounts: [] })] })).toMatchObject({ amount: 1000, amountFromSeries: true, isPaid: false });
+  });
+
+  it("gives a month paid without an amount the currency of that month, not of the series now", () => {
+    const moved = { ...dues, currency: "USD", entries: [entry({ is_paid: true, amounts: [] })] };
+    expect(month(moved)).toMatchObject({ amount: null, currency: "TRY" });
+    expect(initialAmountLines(month(moved), [], [moved])).toEqual([{ currency: "TRY", amount: "" }]);
+    expect(month({ ...moved, entries: [entry({ amount: 900 })] }).currency).toBe("USD");
+  });
+
   it("is the first one for a series that has not started", () => {
     expect(recurringAmount(dues, new Date(2026, 5, 1))?.amount).toBe(1000);
     expect(recurringAmount(dues, new Date(2027, 5, 1))?.amount).toBe(1200);

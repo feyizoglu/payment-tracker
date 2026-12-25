@@ -17,6 +17,8 @@ A monthly payment can have a monthly amount. It is used for every month until it
 - It is set in the add form and in "Edit the whole series". There a change counts from the month the form was
   opened from, or the current one, and the form names that month. A month that is already paid keeps
   the amount it was paid at, or stays blank when it had none.
+  When it is marked unpaid again, a blank one follows the monthly amount; a kept amount stays, as it cannot be told
+  from a typed one.
   Earlier months keep their amount and currency. An amount the first month had of its own is dropped.
 - When one month of such a series gets another amount, the app asks: only this one, or this and following months.
   The question is not asked for a series without a monthly amount, or a card bill would become a fixed one.

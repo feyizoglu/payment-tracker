@@ -81,5 +81,12 @@ export async function PUT(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // An empty list only says that the month was paid without an amount: it ends with the payment.
+  if (body.is_paid === false && Array.isArray(data.amounts) && data.amounts.length === 0) {
+    const { error: clearErr } = await db.from("recurring_entries").update({ amounts: null }).eq("id", data.id).eq("is_paid", false);
+    if (clearErr) return NextResponse.json({ error: clearErr.message }, { status: 500 });
+    return NextResponse.json({ ...data, amounts: null });
+  }
   return NextResponse.json(data);
 }

@@ -133,7 +133,9 @@ export function validateRecurringSeries(
   const day = parseInt(state.dayOfMonth, 10);
   if (!Number.isFinite(day) || day < 1 || day > 31) return messages.dayRange;
   if (state.amount.trim() && !(parseAmount(state.amount) > 0)) return messages.amountPositive;
-  if (amountEdited(state) && state.endMonth && state.amountFrom.slice(0, 7) > state.endMonth) return messages.amountAfterEnd;
+  const typed = typedAmount(state.amount);
+  const isNew = typed !== null && typed !== typedAmount(state.shownAmount);
+  if (isNew && state.endMonth && state.amountFrom.slice(0, 7) > state.endMonth) return messages.amountAfterEnd;
 
   return null;
 }

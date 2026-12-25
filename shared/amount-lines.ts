@@ -37,7 +37,7 @@ export function recurringInitialAmounts(
     return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
   }
   if (occurrence.amountFromSeries && occurrence.seriesAmount) return [occurrence.seriesAmount];
-  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
+  return [{ currency: occurrence.seriesAmount?.currency ?? recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
 }
 
 export function initialAmountLines(

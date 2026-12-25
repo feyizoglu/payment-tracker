@@ -117,6 +117,9 @@ describe("validateRecurringSeries", () => {
     expect(validateRecurringSeries({ ...over, endMonth: "2027-01" }, messages)).toBeNull();
     expect(validateRecurringSeries({ ...over, endMonth: "" }, messages)).toBeNull();
     expect(validateRecurringSeries({ ...over, amount: "" }, messages)).toBeNull();
+    // Clearing the amount, or only another currency, is not a new amount.
+    expect(validateRecurringSeries({ ...over, amount: "", shownAmount: "5" }, messages)).toBeNull();
+    expect(validateRecurringSeries({ ...over, shownAmount: "5", currency: "USD" }, messages)).toBeNull();
   });
 
   it("bounds the day of month", () => {
