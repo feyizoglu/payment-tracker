@@ -43,7 +43,12 @@ export function myColorFromTeams(teams: Team[], userId: string | undefined): str
   return null;
 }
 
-// Whether the API lets this user change the item: its owner may, and so may an owner of its team.
+// Whether the API lets this user change the payment: only the person it belongs to.
+export function canManagePayment(payment: { user_id: string }, userId: string | undefined): boolean {
+  return !!userId && payment.user_id === userId;
+}
+
+// Whether the API lets this user change the asset: its owner may, and so may an owner of its team.
 export function canManage(
   item: { user_id: string; team_id: string | null },
   userId: string | undefined,

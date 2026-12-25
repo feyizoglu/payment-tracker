@@ -71,7 +71,7 @@ describe("PUT /api/payments/[id]/day-forward", () => {
     expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 
-  it("403s when the caller neither owns the payment nor owns its team", async () => {
+  it("403s when the plan is someone else's", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
     vi.mocked(supabaseAdmin).mockReturnValue(
       makeDb({
@@ -82,29 +82,13 @@ describe("PUT /api/payments/[id]/day-forward", () => {
     expect(res.status).toBe(403);
   });
 
-  it("allows a team owner who does not personally own the payment", async () => {
-    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
-    const teamRow = { data: { user_id: "someone-else", team_id: "t-1" }, error: null };
-    const db = makeDb({
-      reads: {
-        payments: [teamRow, paymentRow],
-        team_members: [{ data: { role: "owner" }, error: null }],
-      },
-    });
-    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
-    vi.mocked(forwardInstallmentDueDates).mockReturnValue([{ index: 2, due_date: "2025-03-10" }]);
-    const res = await PUT(put({ from_installment_index: 2, day: 10 }) as never, params);
-    expect(res.status).toBe(200);
-    expect(db._upserts).toHaveLength(1);
-  });
-
-  it("403s a team member who is not the team owner", async () => {
+  it("403s the owner of its team, who does not own the plan", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
     const teamRow = { data: { user_id: "someone-else", team_id: "t-1" }, error: null };
     const db = makeDb({
       reads: {
         payments: [teamRow],
-        team_members: [{ data: { role: "member" }, error: null }],
+        team_members: [{ data: { role: "owner" }, error: null }],
       },
     });
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);

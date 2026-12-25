@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ownsPayment } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { EntryAmount } from "@/types";
@@ -6,26 +7,6 @@ import { cleanCurrencyAmounts, isKept } from "@/lib/payments";
 import { sameJson } from "@/lib/same-json";
 
 export const dynamic = "force-dynamic";
-
-async function canManage(db: ReturnType<typeof supabaseAdmin>, id: string, userId: string) {
-  const { data: row } = await db
-    .from("recurring_payments")
-    .select("user_id, team_id")
-    .eq("id", id)
-    .single();
-  if (!row) return false;
-  if (row.user_id === userId) return true;
-  if (row.team_id) {
-    const { data: m } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", row.team_id)
-      .eq("user_id", userId)
-      .single();
-    return m?.role === "owner";
-  }
-  return false;
-}
 
 function normalizePeriod(v: string): string {
   const [y, m] = v.split("-").map(Number);
@@ -44,7 +25,7 @@ export async function PUT(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManage(db, id, userId))) {
+  if (!(await ownsPayment(db, "recurring_payments", id, userId))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

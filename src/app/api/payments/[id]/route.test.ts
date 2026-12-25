@@ -115,36 +115,14 @@ describe("PATCH /api/payments/[id]", () => {
     expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 
-  it("lets the team owner update a member's payment", async () => {
-    const db = makeDb({
-      updates: [{ data: null, error: null }, { data: { ...row, user_id: "u-2" }, error: null }],
-      reads: {
-        payments: [{ data: { user_id: "u-2", team_id: "t-1" }, error: null }],
-        team_members: [{ data: { role: "owner" }, error: null }],
-      },
-    });
-    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
-
-    const res = await PATCH(patch({ paid_installments: 3 }) as never, params);
-
-    expect(res.status).toBe(200);
-    expect(db._updates[1]).toEqual({ patch: { paid_installments: 3 }, filters: [["id", "p-1"]] });
-  });
-
-  it("403s and writes nothing for someone who neither created it nor owns its team", async () => {
-    const db = makeDb({
-      updates: [{ data: null, error: null }],
-      reads: {
-        payments: [{ data: { user_id: "u-2", team_id: "t-1" }, error: null }],
-        team_members: [{ data: { role: "member" }, error: null }],
-      },
-    });
+  it("403s and tries nothing else when the payment is someone else's, also for the owner of its team", async () => {
+    const db = makeDb({ updates: [{ data: null, error: null }], reads: { team_members: [{ data: { role: "owner" }, error: null }] } });
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);
 
     const res = await PATCH(patch({ paid_installments: 3 }) as never, params);
 
     expect(res.status).toBe(403);
-    expect(db._updates).toHaveLength(1);
+    expect(db._updates).toEqual([{ patch: { paid_installments: 3 }, filters: [["id", "p-1"], ["user_id", "u-1"]] }]);
   });
 
   it("500s when the update fails", async () => {

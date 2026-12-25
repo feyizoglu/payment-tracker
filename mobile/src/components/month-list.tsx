@@ -2,8 +2,8 @@ import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
 import { countPayments, groupByUrgency, type UrgencyGroupId } from "@ptracker/shared/month-view";
 import { sumByCurrency } from "@ptracker/shared/reports";
-import { canManage } from "@ptracker/shared/teams";
-import type { Occurrence, Team } from "@ptracker/shared/types";
+import { canManagePayment } from "@ptracker/shared/teams";
+import type { Occurrence } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -30,7 +30,6 @@ export function MonthList({
   people,
   meId,
   busyKeys,
-  teams,
   onTogglePaid,
   onOpen,
 }: {
@@ -40,7 +39,6 @@ export function MonthList({
   people: People;
   meId?: string;
   busyKeys: string[];
-  teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -56,7 +54,7 @@ export function MonthList({
         people={people}
         meId={meId}
         busy={busyKeys.includes(savingKey(o))}
-        canManage={canManage(o, meId, teams)}
+        canManage={canManagePayment(o, meId)}
         onTogglePaid={onTogglePaid}
         onOpen={onOpen}
       />

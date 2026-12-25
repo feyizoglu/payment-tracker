@@ -13,7 +13,7 @@ import { occurrenceEditRoute, seriesEditRoute } from "@/lib/occurrence-edit";
 import { savingKey } from "@/lib/occurrences";
 import { planMarkPaid, planUndoPaid, withPaidState, type ListEdit, type MarkPaidPlan } from "@ptracker/shared/mark-paid";
 import { filterByTeam, summarizePaid } from "@ptracker/shared/month-view";
-import { canManage } from "@ptracker/shared/teams";
+import { canManagePayment } from "@ptracker/shared/teams";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { buildPeople } from "@/lib/people";
 import { refreshWidget } from "@/lib/widget-refresh";
@@ -296,7 +296,6 @@ export default function Payments() {
             people={people}
             meId={user?.id}
             busyKeys={busyKeys}
-            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -311,7 +310,6 @@ export default function Payments() {
             onSelectDay={selectDay}
             onShiftMonth={shiftMonth}
             busyKeys={busyKeys}
-            teams={teams}
             onTogglePaid={onTogglePaid}
             onOpen={onOpen}
           />
@@ -322,7 +320,7 @@ export default function Payments() {
         target={sheetTarget}
         subtitle={sheetSubtitle}
         toggling={busyKeys.length > 0}
-        canManage={sheet !== null && canManage(sheet.occurrence, user?.id, teams)}
+        canManage={sheet !== null && canManagePayment(sheet.occurrence, user?.id)}
         next={next}
         onClose={closeSheet}
         onTogglePaid={onTogglePaid}

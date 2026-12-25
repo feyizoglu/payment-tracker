@@ -1,7 +1,7 @@
 import { useLang } from "@ptracker/shared/i18n";
 import { countPayments, dueStatus } from "@ptracker/shared/month-view";
-import { canManage } from "@ptracker/shared/teams";
-import type { Occurrence, Team } from "@ptracker/shared/types";
+import { canManagePayment } from "@ptracker/shared/teams";
+import type { Occurrence } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { memo, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -96,7 +96,6 @@ export function PaymentsCalendar({
   onSelectDay,
   onShiftMonth,
   busyKeys,
-  teams,
   onTogglePaid,
   onOpen,
 }: {
@@ -109,7 +108,6 @@ export function PaymentsCalendar({
   onSelectDay: (d: Date) => void; // also a day of a neighbouring month
   onShiftMonth: (delta: number) => void;
   busyKeys: string[];
-  teams: Team[];
   onTogglePaid: (o: Occurrence) => void;
   onOpen: (o: Occurrence) => void;
 }) {
@@ -158,7 +156,7 @@ export function PaymentsCalendar({
               people={people}
               meId={meId}
               busy={busyKeys.includes(savingKey(o))}
-              canManage={canManage(o, meId, teams)}
+              canManage={canManagePayment(o, meId)}
               onTogglePaid={onTogglePaid}
               onOpen={onOpen}
             />

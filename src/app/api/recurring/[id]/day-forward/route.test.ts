@@ -100,7 +100,7 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 
-  it("403s when the caller neither owns the series nor owns its team", async () => {
+  it("403s when the series is someone else's", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
     vi.mocked(supabaseAdmin).mockReturnValue(
       makeDb({
@@ -113,28 +113,13 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     expect(res.status).toBe(403);
   });
 
-  it("allows a team owner who does not personally own the series", async () => {
-    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
-    const teamRow = { data: { user_id: "someone-else", team_id: "t-1" }, error: null };
-    const db = makeDb({
-      reads: {
-        recurring_payments: [teamRow, dayChangesRow],
-        team_members: [{ data: { role: "owner" }, error: null }],
-      },
-    });
-    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
-    const res = await PUT(put({ period: "2025-05", day: 20 }) as never, params);
-    expect(res.status).toBe(200);
-    expect(db._updates).toHaveLength(1);
-  });
-
-  it("403s a team member who is not the team owner", async () => {
+  it("403s the owner of its team, who does not own the series", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
     const teamRow = { data: { user_id: "someone-else", team_id: "t-1" }, error: null };
     const db = makeDb({
       reads: {
         recurring_payments: [teamRow],
-        team_members: [{ data: { role: "member" }, error: null }],
+        team_members: [{ data: { role: "owner" }, error: null }],
       },
     });
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);

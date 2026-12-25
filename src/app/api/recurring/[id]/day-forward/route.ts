@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ownsPayment } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { keepPaidAmounts } from "@/lib/paid-months";
@@ -8,26 +9,6 @@ import { ALLOWED_CURRENCIES, cleanCurrencyAmounts, setAmountFrom, upsertDayChang
 import type { RecurringPayment } from "@/types";
 
 export const dynamic = "force-dynamic";
-
-async function canManage(db: ReturnType<typeof supabaseAdmin>, id: string, userId: string) {
-  const { data: row } = await db
-    .from("recurring_payments")
-    .select("user_id, team_id")
-    .eq("id", id)
-    .single();
-  if (!row) return false;
-  if (row.user_id === userId) return true;
-  if (row.team_id) {
-    const { data: m } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", row.team_id)
-      .eq("user_id", userId)
-      .single();
-    return m?.role === "owner";
-  }
-  return false;
-}
 
 // Change the recurring series' day-of-month, its monthly amount, or both, for `period` and every
 // later month, without rewriting past months. Records the change in recurring_payments.day_changes
@@ -46,7 +27,7 @@ export async function PUT(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManage(db, id, userId))) {
+  if (!(await ownsPayment(db, "recurring_payments", id, userId))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

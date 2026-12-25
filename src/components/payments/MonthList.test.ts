@@ -24,7 +24,7 @@ const render = (busyKeys: string[]) =>
       LanguageProvider,
       { initialLang: "en" },
       createElement(MonthList, {
-        year: 2026, month: 2, occurrences: [loan, loanUsd, car], people: {}, meId: "u-1", busyKeys, teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month: 2, occurrences: [loan, loanUsd, car], people: {}, meId: "u-1", busyKeys, onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );
@@ -39,7 +39,7 @@ describe("MonthList", () => {
         LanguageProvider,
         { initialLang: "en" },
         createElement(MonthList, {
-          year: 2026, month: 2, occurrences: [loan, { ...car, user_id: "u-2" }], people: {}, meId: "u-1", busyKeys: [], teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          year: 2026, month: 2, occurrences: [loan, { ...car, user_id: "u-2" }], people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
         })
       )
     );
@@ -58,7 +58,7 @@ describe("MonthList", () => {
         LanguageProvider,
         { initialLang: "en" },
         createElement(MonthList, {
-          year: 2026, month: 2, occurrences: paid, people: {}, meId: "u-1", busyKeys: [], teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          year: 2026, month: 2, occurrences: paid, people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
         })
       )
     );
