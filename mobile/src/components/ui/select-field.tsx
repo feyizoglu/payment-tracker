@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Field, inputBoxClass } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
@@ -30,6 +31,7 @@ export function SelectField({
   large?: boolean; // as tall as a large TextField beside it
 }) {
   const [open, setOpen] = useState(false);
+  const { bottom } = useSafeAreaInsets();
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -41,10 +43,10 @@ export function SelectField({
         <Icon name="down" size={18} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable className="flex-1 justify-end bg-[#111827]/45" onPress={() => setOpen(false)}>
           {/* Swallows the press so tapping inside the sheet doesn't close it. */}
-          <Pressable className="max-h-96 rounded-t-[20px] bg-surface pb-6 pt-2" onPress={() => {}}>
+          <Pressable className="max-h-[70%] rounded-t-[20px] bg-surface pt-2" style={{ paddingBottom: bottom + 12 }} onPress={() => {}}>
             <View className="mb-2 h-1 w-10 self-center rounded-full bg-gray-200" />
             {label ? <Text className="px-4 pb-2 text-sm font-medium text-gray-700">{label}</Text> : null}
             <ScrollView>
