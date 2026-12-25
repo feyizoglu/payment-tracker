@@ -15,12 +15,21 @@ const is = vi.fn();
 type Reply = { data: unknown; error: { message: string } | null };
 
 // `stored` is the month as it is; `cleared` what the write that drops a kept amount returns.
-function save(body: unknown, stored: object | null, cleared: Reply = { data: { id: "e-1", amounts: null }, error: null }, readError: Reply["error"] = null) {
+function save(
+  body: unknown,
+  stored: object | null,
+  cleared: Reply = { data: { id: "e-1", amounts: null }, error: null },
+  readError: Reply["error"] = null,
+  reminder: { user_id: string; team_id: string | null } = { user_id: "u-1", team_id: null }
+) {
   const single = vi
     .fn()
-    .mockResolvedValueOnce({ data: { user_id: "u-1", team_id: null }, error: null })
     .mockResolvedValue({ data: { id: "e-1", ...stored }, error: null });
-  const maybeSingle = vi.fn().mockResolvedValueOnce({ data: stored, error: readError }).mockResolvedValue(cleared);
+  const maybeSingle = vi
+    .fn()
+    .mockResolvedValueOnce({ data: reminder, error: null })
+    .mockResolvedValueOnce({ data: stored, error: readError })
+    .mockResolvedValue(cleared);
   const chain = { select: () => chain, eq, is, single, maybeSingle, upsert, update };
   eq.mockReturnValue(chain);
   is.mockReturnValue(chain);
@@ -103,6 +112,15 @@ describe("PUT /api/recurring/[id]/entry", () => {
       expect((await save({ ...undo, kept_amounts: [{ currency: "??", amount: 900 }] }, null)).status).toBe(400);
       expect(upsert).not.toHaveBeenCalled();
     });
+  });
+
+  it("403s the owner of its team, who does not own the reminder, and writes nothing", async () => {
+    const theirs = { user_id: "u-2", team_id: "t-1" };
+    for (const body of [unpaid, { period: "2026-12-01", amount: 900 }]) {
+      expect((await save(body, { role: "owner", is_paid: true, amounts: kept }, undefined, null, theirs)).status).toBe(403);
+    }
+    expect(upsert).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("changes nothing when the month cannot be read, and says when the write failed", async () => {

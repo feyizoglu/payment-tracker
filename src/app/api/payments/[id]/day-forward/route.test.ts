@@ -35,6 +35,8 @@ function makeDb(opts: {
         eq: () => builder,
         single: () =>
           Promise.resolve((reads[table] ?? []).shift() ?? { data: null, error: null }),
+        maybeSingle: () =>
+          Promise.resolve((reads[table] ?? []).shift() ?? { data: null, error: null }),
         upsert: (payload: unknown, o: unknown) => {
           upserts.push({ table, payload, opts: o });
           return Promise.resolve((writes[table] ?? []).shift() ?? { error: null });

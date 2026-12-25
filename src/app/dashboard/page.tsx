@@ -122,8 +122,7 @@ function Dashboard() {
     setReady(true);
   }, [t.loadFailed]);
 
-  // Teams name the rows and decide what may be changed; a failure here keeps the known ones and must
-  // not hide the payments.
+  // Teams name the rows; a failure here keeps the known ones and must not hide the payments.
   const loadTeams = useCallback(async () => {
     const res = await fetch("/api/teams").catch(() => null);
     if (res?.ok) setTeams(await res.json());

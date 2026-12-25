@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ownsPayment } from "@/lib/payment-access";
+import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts } from "@/lib/payments";
@@ -18,9 +18,8 @@ export async function PUT(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await ownsPayment(db, "payments", id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "payments", id, userId);
+  if (refused) return refused;
 
   const body = await req.json(); // { installment_index, due_date, amount?, amounts? }
   if (body.installment_index == null) {

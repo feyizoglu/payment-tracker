@@ -1,18 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { ownsPayment } from "./payment-access";
+import { refuseUnlessOwn } from "./payment-access";
 
 const from = vi.fn();
-function check(row: { user_id: string } | null) {
-  const chain = { select: () => chain, eq: () => chain, single: async () => ({ data: row, error: null }) };
+const eq = vi.fn();
+async function check(row: { user_id: string } | null, error: { message: string } | null = null) {
+  const chain = { select: () => chain, eq, maybeSingle: async () => ({ data: row, error }) };
   from.mockReset().mockReturnValue(chain);
-  return ownsPayment({ from } as unknown as Parameters<typeof ownsPayment>[0], "recurring_payments", "r-1", "u-1");
+  eq.mockReset().mockReturnValue(chain);
+  const reply = await refuseUnlessOwn({ from } as unknown as Parameters<typeof refuseUnlessOwn>[0], "recurring_payments", "r-1", "u-1");
+  return reply && reply.status;
 }
 
-describe("ownsPayment", () => {
-  it("is true only for the person it belongs to, without asking for their role in a team", async () => {
-    expect(await check({ user_id: "u-1" })).toBe(true);
-    expect(await check({ user_id: "u-2" })).toBe(false);
-    expect(await check(null)).toBe(false);
+describe("refuseUnlessOwn", () => {
+  it("lets only the person it belongs to, without asking for a role in a team", async () => {
+    expect(await check({ user_id: "u-1" })).toBeNull();
+    expect(await check({ user_id: "u-2" })).toBe(403);
+    expect(await check(null)).toBe(403);
     expect(from.mock.calls).toEqual([["recurring_payments"]]);
+    expect(eq.mock.calls).toEqual([["id", "r-1"]]);
+  });
+
+  it("does not call a failed read a refusal", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await check(null, { message: "down" })).toBe(500);
+    expect(log).toHaveBeenCalledWith(expect.any(String), "down");
+    log.mockRestore();
   });
 });

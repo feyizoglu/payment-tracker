@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBank } from "@/lib/banks";
-import { ownsPayment } from "@/lib/payment-access";
+import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -53,9 +53,8 @@ export async function DELETE(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await ownsPayment(db, "payments", id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "payments", id, userId);
+  if (refused) return refused;
 
   const { error } = await db.from("payments").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

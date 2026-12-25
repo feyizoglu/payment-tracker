@@ -4,7 +4,7 @@ import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { sameJson } from "@/lib/same-json";
-import { ownsPayment } from "@/lib/payment-access";
+import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { RecurringPayment } from "@/types";
@@ -28,9 +28,8 @@ export async function PATCH(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await ownsPayment(db, "recurring_payments", id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "recurring_payments", id, userId);
+  if (refused) return refused;
 
   const body = await req.json();
   const patch: Record<string, unknown> = {};
@@ -111,9 +110,8 @@ export async function DELETE(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await ownsPayment(db, "recurring_payments", id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "recurring_payments", id, userId);
+  if (refused) return refused;
 
   const { error } = await db.from("recurring_payments").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
