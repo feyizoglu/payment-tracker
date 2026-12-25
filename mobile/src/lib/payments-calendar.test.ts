@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement, type ReactNode } from "react";
-import type { Occurrence, Team } from "@ptracker/shared/types";
+import type { Occurrence } from "@ptracker/shared/types";
 
 interface Rec {
   type: "View" | "Text" | "Pressable";
@@ -78,7 +78,7 @@ async function renderCalendar(
   occurrences: Occurrence[],
   people: People = {},
   busyKeys: string[] = [],
-  access: { meId?: string; teams: Team[] } = { teams: [] },
+  access: { meId?: string } = {},
   selectedDay: Date | null = null
 ) {
   rendered.records = [];
@@ -267,7 +267,7 @@ describe("PaymentsCalendar shown day", () => {
 
 describe("PaymentsCalendar tapped day", () => {
   it("marks only the tapped day as selected", async () => {
-    await renderCalendar(2026, 6, [], {}, [], { teams: [] }, new Date(2026, 6, 10));
+    await renderCalendar(2026, 6, [], {}, [], {}, new Date(2026, 6, 10));
     expect(selectedLabels()).toEqual(["10 July"]);
   });
 });
@@ -287,15 +287,11 @@ describe("PaymentsCalendar busy rows", () => {
 });
 
 describe("PaymentsCalendar row access", () => {
-  it("lets the user manage their own payment on the day and not a teammate's in a team they only joined", async () => {
+  it("lets the user manage their own payment on the day and not a teammate's", async () => {
     const day = new Date(2026, 6, 2);
-    const team: Team = {
-      id: "t1", name: "Home", created_by: "u2", created_at: "2026-01-01",
-      members: [{ team_id: "t1", user_id: "me", role: "member", joined_at: "2026-01-01" }],
-    };
     const teammate: Occurrence = { ...occ("Rent", day, "u2", false), team_id: "t1" };
     const mine = occ("Gym", day, "me", false);
-    await renderCalendar(2026, 6, [teammate, mine], {}, [], { meId: "me", teams: [team] });
+    await renderCalendar(2026, 6, [teammate, mine], {}, [], { meId: "me" });
     expect(rendered.manage).toEqual([
       ["Rent", false],
       ["Gym", true],

@@ -27,7 +27,7 @@ const power: RecurringPayment = {
   id: "r-1", team_id: "home", user_id: "u-2", name: "Power", currency: "TRY", day_of_month: 24,
   start_month: "2026-11-01", end_month: null, created_at: "", entries: [],
 };
-const home: Team = { id: "home", name: "Home", created_by: "u-1", created_at: "", members: [] };
+const home: Team = { id: "home", name: "Home", created_by: "u-1", created_at: "", members: [{ team_id: "home", user_id: "u-1", role: "owner", joined_at: "" }] };
 const lists: Record<string, unknown> = { "/api/payments?filter=all": [loan], "/api/recurring?filter=all": [power], "/api/teams": [home] };
 
 const serve = (change: () => unknown = () => null) =>
@@ -214,7 +214,7 @@ describe("Dashboard", () => {
     expect(nodes("button").some((n) => textOf(n.props.children) === "Undo")).toBe(false);
   });
 
-  it("shows a teammate's payment without the actions a member cannot use", async () => {
+  it("shows a teammate's payment without the actions only they can use, also to the owner of the team", async () => {
     serve();
     await render();
     await click("Power");

@@ -4,31 +4,12 @@ import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { sameJson } from "@/lib/same-json";
+import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { RecurringPayment } from "@/types";
 
 export const dynamic = "force-dynamic";
-
-async function canManage(db: ReturnType<typeof supabaseAdmin>, id: string, userId: string) {
-  const { data: row } = await db
-    .from("recurring_payments")
-    .select("user_id, team_id")
-    .eq("id", id)
-    .single();
-  if (!row) return false;
-  if (row.user_id === userId) return true;
-  if (row.team_id) {
-    const { data: m } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", row.team_id)
-      .eq("user_id", userId)
-      .single();
-    return m?.role === "owner";
-  }
-  return false;
-}
 
 function normalizeMonth(v: string): string {
   const [y, m] = v.split("-").map(Number);
@@ -47,9 +28,8 @@ export async function PATCH(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManage(db, id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "recurring_payments", id, userId);
+  if (refused) return refused;
 
   const body = await req.json();
   const patch: Record<string, unknown> = {};
@@ -130,9 +110,8 @@ export async function DELETE(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManage(db, id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "recurring_payments", id, userId);
+  if (refused) return refused;
 
   const { error } = await db.from("recurring_payments").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

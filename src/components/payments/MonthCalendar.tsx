@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { countPayments, dueStatus } from "@/lib/month-view";
 import { dayKey, groupOccurrencesByDay, occurrenceKey } from "@/lib/occurrences";
+import { canManagePayment } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence } from "@/types";
 
@@ -19,6 +20,7 @@ function dotTone(o: Occurrence, today: Date): string {
 export default function MonthCalendar({
   year,
   month,
+  meId,
   occurrences,
   day,
   onSelectDay,
@@ -26,6 +28,7 @@ export default function MonthCalendar({
 }: {
   year: number;
   month: number; // 0-indexed
+  meId?: string;
   occurrences: Occurrence[];
   day: Date; // the day shown under the grid
   onSelectDay: (day: Date) => void; // also a day of a neighbouring month
@@ -94,8 +97,8 @@ export default function MonthCalendar({
             className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 text-left text-sm transition hover:bg-gray-50"
           >
             <span className={`truncate ${o.isPaid ? "text-gray-600" : "text-gray-900"}`}>{o.name}</span>
-            <span className={`shrink-0 font-semibold tabular-nums ${o.amount == null ? "text-link" : o.isPaid ? "text-gray-600" : "text-gray-900"}`}>
-              {o.amount == null ? t.enterAmount : formatMoney(o.amount, o.currency, t.numberLocale)}
+            <span className={`shrink-0 font-semibold tabular-nums ${o.amount == null && canManagePayment(o, meId) ? "text-link" : o.isPaid ? "text-gray-600" : "text-gray-900"}`}>
+              {o.amount == null ? (canManagePayment(o, meId) ? t.enterAmount : t.noAmountYet) : formatMoney(o.amount, o.currency, t.numberLocale)}
             </span>
           </button>
         ))}

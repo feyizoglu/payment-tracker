@@ -5,7 +5,7 @@ import { ALLOWED_CURRENCIES, getCurrencySymbol } from "@ptracker/shared/payments
 import type { Team } from "@ptracker/shared/types";
 import { fillTemplate } from "@ptracker/shared/word-game";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { DateField } from "@/components/ui/date-field";
@@ -20,7 +20,6 @@ import { useAuth } from "@/lib/auth-context";
 import { formatDayLong, formatMonthYear } from "@/lib/calendar";
 import { dayOfIsoDate, fromIsoDate, parseIsoMonth, toIsoDate } from "@/lib/dates";
 import {
-  assignableMembers,
   computedInstallment,
   emptyPaymentForm,
   installmentCount,
@@ -41,7 +40,7 @@ const QUICK_COUNTS = ["1", "3", "6", "9", "12"];
 
 export default function PaymentFormScreen() {
   const { t, lang } = useLang();
-  const { api, user } = useAuth();
+  const { api } = useAuth();
   const params = useLocalSearchParams<{ date?: string; team?: string; teamName?: string }>();
 
   const [form, setForm] = useState<PaymentFormState>(() =>
@@ -60,7 +59,7 @@ export default function PaymentFormScreen() {
       .then((list) => {
         if (cancelled) return;
         setTeams(list ?? []);
-        setForm((prev) => (list?.some((team) => team.id === prev.teamId) ? prev : { ...prev, teamId: "", targetUserId: "" }));
+        setForm((prev) => (list?.some((team) => team.id === prev.teamId) ? prev : { ...prev, teamId: "" }));
       })
       .catch(() => {});
     return () => {
@@ -69,14 +68,8 @@ export default function PaymentFormScreen() {
   }, [api]);
 
   function set<K extends keyof PaymentFormState>(field: K, value: PaymentFormState[K]) {
-    // Changing the team invalidates the member selection made under the old team.
-    setForm((prev) => ({ ...prev, [field]: value, ...(field === "teamId" ? { targetUserId: "" } : {}) }));
+    setForm((prev) => ({ ...prev, [field]: value }));
   }
-
-  const members = useMemo(
-    () => assignableMembers(teams ?? [], form.teamId, user?.id),
-    [teams, form.teamId, user?.id]
-  );
 
   // Until the list is here, the team the form was opened for is the only one known.
   const teamOptions = (teams ?? (params.team ? [{ id: params.team, name: params.teamName ?? "" }] : [])).map((team) => ({
@@ -281,16 +274,6 @@ export default function PaymentFormScreen() {
             value={form.teamId}
             options={[{ value: "", label: t.personalOption }, ...teamOptions]}
             onChange={(next) => set("teamId", next)}
-          />
-        </Field>
-      ) : null}
-
-      {members.length > 0 ? (
-        <Field label={t.addForWhom}>
-          <Pills
-            value={form.targetUserId}
-            options={[{ value: "", label: t.myself }, ...members.map((m) => ({ value: m.userId, label: m.name }))]}
-            onChange={(next) => set("targetUserId", next)}
           />
         </Field>
       ) : null}

@@ -769,13 +769,13 @@ describe("Payments team filter and detail sheet", () => {
     expect(state.sheet!.target).toBeNull();
   });
 
-  it("lets a team member manage their own payment but not a teammate's", async () => {
+  it("lets a person manage their own payment but not a teammate's, also as the owner of the team", async () => {
     const theirs: Payment = { ...base, id: "p-3", name: "Theirs", user_id: "u2", team_id: "t-1" };
     const shared = {
       ...team,
       members: [
-        { team_id: "t-1", user_id: "u1", role: "member" as const, joined_at: "" },
-        { team_id: "t-1", user_id: "u2", role: "owner" as const, joined_at: "" },
+        { team_id: "t-1", user_id: "u1", role: "owner" as const, joined_at: "" },
+        { team_id: "t-1", user_id: "u2", role: "member" as const, joined_at: "" },
       ],
     };
     const replies: Record<string, unknown[]> = { "/api/payments?filter=all": [mine, theirs], "/api/teams": [shared] };

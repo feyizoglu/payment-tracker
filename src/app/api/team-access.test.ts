@@ -135,15 +135,31 @@ describe.each([
     expect(await attempt({ team_id: "joined" })).toEqual({ status: 201, inserts: [["me", "joined"]] });
     expect(await attempt({ team_id: "" })).toEqual({ status: 201, inserts: [["me", null]] });
   });
+});
 
-  it("lets only an owner add for another member", async () => {
-    expect(await attempt({ team_id: "mine", target_user_id: "friend" })).toEqual({ status: 201, inserts: [["friend", "mine"]] });
-    expect(await attempt({ team_id: "joined", target_user_id: "friend" })).toEqual({ status: 403, inserts: [] });
-    expect(await attempt({ target_user_id: "friend" })).toEqual({ status: 400, inserts: [] });
+describe("adding for another member", () => {
+  const attempt = async (POST: typeof assets.POST, body: unknown) => {
+    const { inserts } = fakeDb();
+    const { status } = await POST(post(body));
+    return { status, inserts: inserts.map((row) => [row.user_id, row.team_id]) };
+  };
+
+  it("lets only an owner add an asset for another member", async () => {
+    expect(await attempt(assets.POST, { team_id: "mine", target_user_id: "friend" })).toEqual({ status: 201, inserts: [["friend", "mine"]] });
+    expect(await attempt(assets.POST, { team_id: "joined", target_user_id: "friend" })).toEqual({ status: 403, inserts: [] });
+    expect(await attempt(assets.POST, { target_user_id: "friend" })).toEqual({ status: 400, inserts: [] });
   });
 
-  it("refuses an owner adding for someone outside the team", async () => {
-    expect(await attempt({ team_id: "mine", target_user_id: "stranger" })).toEqual({ status: 403, inserts: [] });
+  it("refuses an owner adding an asset for someone outside the team", async () => {
+    expect(await attempt(assets.POST, { team_id: "mine", target_user_id: "stranger" })).toEqual({ status: 403, inserts: [] });
+  });
+
+  it.each([
+    ["payments", payments.POST],
+    ["recurring", recurring.POST],
+  ])("refuses POST /api/%s for anyone else, from an owner of the team too", async (_name, POST) => {
+    expect(await attempt(POST, { team_id: "mine", target_user_id: "friend" })).toEqual({ status: 403, inserts: [] });
+    expect(await attempt(POST, { team_id: "mine", target_user_id: "me" })).toEqual({ status: 201, inserts: [["me", "mine"]] });
   });
 });
 

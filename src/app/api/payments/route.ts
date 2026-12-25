@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
+import { refuseAddingForOther } from "@/lib/payment-access";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,9 @@ export async function POST(req: NextRequest) {
 
   const bank = readBank(body.bank);
   if (bank === false) return NextResponse.json({ error: "Unknown bank" }, { status: 400 });
+
+  const refused = refuseAddingForOther(body, userId);
+  if (refused) return refused;
 
   const target = await addTarget(db, userId, body);
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status });

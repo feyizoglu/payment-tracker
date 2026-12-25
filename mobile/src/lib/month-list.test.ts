@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
-import type { Occurrence, Team } from "@ptracker/shared/types";
+import type { Occurrence } from "@ptracker/shared/types";
 
 const state = vi.hoisted(() => ({
   texts: [] as { className?: string; children?: unknown }[],
@@ -71,7 +71,7 @@ async function render(
   occurrences: Occurrence[],
   month = 11,
   busyKeys: string[] = [],
-  access: { meId?: string; teams: Team[] } = { teams: [] }
+  access: { meId?: string } = {}
 ) {
   state.texts = [];
   state.rows = [];
@@ -153,24 +153,19 @@ describe("MonthList busy rows", () => {
 });
 
 describe("MonthList row access", () => {
-  const team = (id: string, role: "owner" | "member"): Team => ({
-    id, name: id, created_by: "u2", created_at: "2026-01-01",
-    members: [{ team_id: id, user_id: "me", role, joined_at: "2026-01-01" }],
-  });
-
-  it("lets the user manage their own rows and the rows of teams they own, not those of teams they only joined", async () => {
+  it("lets the user manage only their own rows, also in a team", async () => {
     await render(
       [
         occ("Mine", 26, { user_id: "me" }),
-        occ("Joined", 27, { user_id: "u2", team_id: "t-member" }),
-        occ("Owned", 28, { user_id: "u2", team_id: "t-owner" }),
+        occ("Mine at home", 27, { user_id: "me", team_id: "t-1" }),
+        occ("Theirs", 28, { user_id: "u2", team_id: "t-1" }),
       ],
       11,
       [],
-      { meId: "me", teams: [team("t-member", "member"), team("t-owner", "owner")] }
+      { meId: "me" }
     );
-    expect(state.rows).toEqual(["Mine", "Joined", "Owned"]);
-    expect(state.canManage).toEqual([true, false, true]);
+    expect(state.rows).toEqual(["Mine", "Mine at home", "Theirs"]);
+    expect(state.canManage).toEqual([true, true, false]);
   });
 });
 

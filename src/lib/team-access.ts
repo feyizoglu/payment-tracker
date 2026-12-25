@@ -18,8 +18,8 @@ export async function teamIdsOf(db: Db, userId: string): Promise<string[] | null
 
 export type AddTarget = { userId: string } | { error: string; status: 400 | 403 | 500 };
 
-// Whose row a new payment, reminder or asset becomes: the caller's own, or, for a team owner,
-// another member's.
+// Whose row a new payment, reminder or asset becomes: the caller's own, or, for a team owner
+// adding an asset, another member's.
 export async function addTarget(
   db: Db,
   callerId: string,

@@ -1,29 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
-
-async function canManagePayment(db: ReturnType<typeof supabaseAdmin>, paymentId: string, userId: string) {
-  const { data: payment } = await db
-    .from("payments")
-    .select("user_id, team_id")
-    .eq("id", paymentId)
-    .single();
-  if (!payment) return false;
-  if (payment.user_id === userId) return true;
-  if (payment.team_id) {
-    const { data: membership } = await db
-      .from("team_members")
-      .select("role")
-      .eq("team_id", payment.team_id)
-      .eq("user_id", userId)
-      .single();
-    return membership?.role === "owner";
-  }
-  return false;
-}
 
 export async function PUT(
   req: NextRequest,
@@ -37,9 +18,8 @@ export async function PUT(
   const db = supabaseAdmin();
   const userId = user.id;
 
-  if (!(await canManagePayment(db, id, userId))) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const refused = await refuseUnlessOwn(db, "payments", id, userId);
+  if (refused) return refused;
 
   const body = await req.json(); // { installment_index, due_date, amount?, amounts? }
   if (body.installment_index == null) {

@@ -61,6 +61,12 @@ describe("OccurrenceRow", () => {
     expect(texts(row({ ...bill, amount: null }))).toContain("Tutar gir");
   });
 
+  it("does not ask for the amount of someone else's payment", () => {
+    const shown = texts(row({ ...bill, amount: null }, false, false));
+    expect(shown).toContain("Tutar yok");
+    expect(shown).not.toContain("Tutar gir");
+  });
+
   it("ticks from the circle and opens from the rest of the row", () => {
     const [circle, rest] = buttons(row(bill));
     (circle.props.onPress as () => void)();

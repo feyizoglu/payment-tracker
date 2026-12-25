@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { PATCH } from "./route";
+import { DELETE, PATCH } from "./route";
 
 const update = vi.fn();
 const eq = vi.fn();
@@ -143,9 +143,46 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(await res.json()).toEqual({ error: "entry write failed" });
   });
 
-  it("refuses someone who may not change the series", async () => {
-    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-2", email: "b@b.com" });
-    expect((await save({ day_of_month: 15 })).status).toBe(403);
+  it("refuses the owner of its team, who does not own the reminder", async () => {
+    const reads = [{ user_id: "u-2", team_id: "t-1" }, { role: "owner" }].map((data) => ({ data, error: null }));
+    expect((await save({ day_of_month: 15 }, reads)).status).toBe(403);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/recurring/[id]", () => {
+  const deleted = vi.fn();
+
+  function remove(reminder: { user_id: string; team_id: string | null }) {
+    const rows: Record<string, unknown> = { recurring_payments: reminder, team_members: { role: "owner" } };
+    const from = (table: string) => {
+      const read = async () => ({ data: rows[table] ?? null, error: null });
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        single: read,
+        maybeSingle: read,
+        delete: () => ({
+          eq: async (column: string, value: unknown) => {
+            deleted(table, column, value);
+            return { error: null };
+          },
+        }),
+      };
+      return chain;
+    };
+    vi.mocked(supabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof supabaseAdmin>);
+    const req = new Request("http://localhost/api/recurring/r-1", { method: "DELETE" });
+    return DELETE(req as unknown as Parameters<typeof DELETE>[0], { params: Promise.resolve({ id: "r-1" }) });
+  }
+
+  it("deletes the person's own reminder", async () => {
+    expect((await remove({ user_id: "u-1", team_id: null })).status).toBe(200);
+    expect(deleted.mock.calls).toEqual([["recurring_payments", "id", "r-1"]]);
+  });
+
+  it("403s the owner of its team, who does not own the reminder, and deletes nothing", async () => {
+    expect((await remove({ user_id: "u-2", team_id: "t-1" })).status).toBe(403);
+    expect(deleted).not.toHaveBeenCalled();
   });
 });

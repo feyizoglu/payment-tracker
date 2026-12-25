@@ -5,19 +5,22 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { PATCH } from "./route";
+import { DELETE, PATCH } from "./route";
 
 type Result = { data?: unknown; error?: unknown };
 
 // Stub of the Supabase chains this handler uses. Every `.update(...)` is recorded with
 // its `.eq` filters and resolves (via maybeSingle/single) to the next queued update
-// result; reads resolve `.single()` to the next queued read for that table.
+// result; reads resolve `.single()` to the next queued read for that table. Every
+// `.delete()` is recorded with its table and `.eq` filter.
 function makeDb(opts: { updates?: Result[]; reads?: Record<string, Result[]> } = {}) {
   const updates = opts.updates ?? [];
   const reads = opts.reads ?? {};
   const calls: Array<{ patch: unknown; filters: Array<[string, unknown]> }> = [];
+  const deletes: Array<{ table: string; filter: [string, unknown] }> = [];
   return {
     _updates: calls,
+    _deletes: deletes,
     from(table: string) {
       let call: (typeof calls)[number] | null = null;
       const next = () =>
@@ -28,6 +31,12 @@ function makeDb(opts: { updates?: Result[]; reads?: Record<string, Result[]> } =
           calls.push(call);
           return builder;
         },
+        delete: () => ({
+          eq(col: string, val: unknown) {
+            deletes.push({ table, filter: [col, val] });
+            return Promise.resolve({ error: null });
+          },
+        }),
         select: () => builder,
         eq(col: string, val: unknown) {
           call?.filters.push([col, val]);
@@ -115,7 +124,7 @@ describe("PATCH /api/payments/[id]", () => {
     expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 
-  it("lets the team owner update a member's payment", async () => {
+  it("403s and tries nothing else when the payment is someone else's, also for the owner of its team", async () => {
     const db = makeDb({
       updates: [{ data: null, error: null }, { data: { ...row, user_id: "u-2" }, error: null }],
       reads: {
@@ -127,24 +136,8 @@ describe("PATCH /api/payments/[id]", () => {
 
     const res = await PATCH(patch({ paid_installments: 3 }) as never, params);
 
-    expect(res.status).toBe(200);
-    expect(db._updates[1]).toEqual({ patch: { paid_installments: 3 }, filters: [["id", "p-1"]] });
-  });
-
-  it("403s and writes nothing for someone who neither created it nor owns its team", async () => {
-    const db = makeDb({
-      updates: [{ data: null, error: null }],
-      reads: {
-        payments: [{ data: { user_id: "u-2", team_id: "t-1" }, error: null }],
-        team_members: [{ data: { role: "member" }, error: null }],
-      },
-    });
-    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
-
-    const res = await PATCH(patch({ paid_installments: 3 }) as never, params);
-
     expect(res.status).toBe(403);
-    expect(db._updates).toHaveLength(1);
+    expect(db._updates).toEqual([{ patch: { paid_installments: 3 }, filters: [["id", "p-1"], ["user_id", "u-1"]] }]);
   });
 
   it("500s when the update fails", async () => {
@@ -152,5 +145,30 @@ describe("PATCH /api/payments/[id]", () => {
     const res = await PATCH(patch({ paid_installments: -1 }) as never, params);
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "boom" });
+  });
+});
+
+describe("DELETE /api/payments/[id]", () => {
+  const remove = () => DELETE(new Request("http://localhost/api/payments/p-1", { method: "DELETE" }) as never, params);
+
+  it("deletes the person's own payment", async () => {
+    const db = makeDb({ reads: { payments: [{ data: { user_id: "u-1", team_id: null }, error: null }] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+
+    expect((await remove()).status).toBe(200);
+    expect(db._deletes).toEqual([{ table: "payments", filter: ["id", "p-1"] }]);
+  });
+
+  it("403s the owner of its team, who does not own the payment, and deletes nothing", async () => {
+    const db = makeDb({
+      reads: {
+        payments: [{ data: { user_id: "u-2", team_id: "t-1" }, error: null }],
+        team_members: [{ data: { role: "owner" }, error: null }],
+      },
+    });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+
+    expect((await remove()).status).toBe(403);
+    expect(db._deletes).toEqual([]);
   });
 });

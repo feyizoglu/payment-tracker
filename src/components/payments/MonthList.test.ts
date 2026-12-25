@@ -24,7 +24,7 @@ const render = (busyKeys: string[]) =>
       LanguageProvider,
       { initialLang: "en" },
       createElement(MonthList, {
-        year: 2026, month: 2, occurrences: [loan, loanUsd, car], people: {}, meId: "u-1", busyKeys, teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+        year: 2026, month: 2, occurrences: [loan, loanUsd, car], people: {}, meId: "u-1", busyKeys, onTogglePaid: vi.fn(), onOpen: vi.fn(),
       })
     )
   );
@@ -39,11 +39,29 @@ describe("MonthList", () => {
         LanguageProvider,
         { initialLang: "en" },
         createElement(MonthList, {
-          year: 2026, month: 2, occurrences: [loan, { ...car, user_id: "u-2" }], people: {}, meId: "u-1", busyKeys: [], teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          year: 2026, month: 2, occurrences: [loan, { ...car, user_id: "u-2" }], people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
         })
       )
     );
     expect([disabled("Loan"), disabled("Car")]).toEqual([false, true]);
+  });
+
+  it("asks for a missing amount only on the reader's own payment", async () => {
+    const shown = async (user_id: string) => {
+      await mount(
+        createElement(
+          LanguageProvider,
+          { initialLang: "en" },
+          createElement(MonthList, {
+            year: 2026, month: 2, occurrences: [{ ...loan, amount: null, user_id }], people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          })
+        )
+      );
+      return [shows("Enter amount"), shows("No amount")];
+    };
+    expect(await shown("u-1")).toEqual([true, false]);
+    await unmount();
+    expect(await shown("u-2")).toEqual([false, true]);
   });
 
   it("holds every row of the plan being saved and leaves the other plans free", async () => {
@@ -58,7 +76,7 @@ describe("MonthList", () => {
         LanguageProvider,
         { initialLang: "en" },
         createElement(MonthList, {
-          year: 2026, month: 2, occurrences: paid, people: {}, meId: "u-1", busyKeys: [], teams: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
+          year: 2026, month: 2, occurrences: paid, people: {}, meId: "u-1", busyKeys: [], onTogglePaid: vi.fn(), onOpen: vi.fn(),
         })
       )
     );

@@ -32,7 +32,7 @@ import { filterByTeam, summarizePaid } from "@/lib/month-view";
 import { savingKey } from "@/lib/occurrences";
 import { getOccurrencesForMonth } from "@/lib/payments";
 import { buildPeople } from "@/lib/people";
-import { canManage, myColorFromTeams } from "@/lib/teams";
+import { canManagePayment, myColorFromTeams } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
 import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
 
@@ -122,8 +122,7 @@ function Dashboard() {
     setReady(true);
   }, [t.loadFailed]);
 
-  // Teams name the rows and decide what may be changed; a failure here keeps the known ones and must
-  // not hide the payments.
+  // Teams name the rows; a failure here keeps the known ones and must not hide the payments.
   const loadTeams = useCallback(async () => {
     const res = await fetch("/api/teams").catch(() => null);
     if (res?.ok) setTeams(await res.json());
@@ -319,7 +318,6 @@ function Dashboard() {
             <SeriesList
               payments={shownPayments}
               recurrings={shownRecurrings}
-              teams={teams}
               people={people}
               meId={meId}
               busyKeys={busyKeys}
@@ -351,14 +349,13 @@ function Dashboard() {
                   people={people}
                   meId={meId}
                   busyKeys={busyKeys}
-                  teams={teams}
                   onTogglePaid={togglePaid}
                   onOpen={openPayment}
                 />
               </div>
             </div>
             <div className={`flex-col gap-5 lg:flex lg:w-80 lg:shrink-0 ${view === "calendar" ? "flex" : "hidden"}`}>
-              <MonthCalendar year={year} month={month} occurrences={occurrences} day={day} onSelectDay={selectDay} onOpen={openPayment} />
+              <MonthCalendar year={year} month={month} meId={meId} occurrences={occurrences} day={day} onSelectDay={selectDay} onOpen={openPayment} />
               <PayUntil payments={shownPayments} recurrings={shownRecurrings} />
             </div>
           </div>
@@ -379,7 +376,6 @@ function Dashboard() {
       {open?.kind === "add" ? (
         <PaymentForm
           teams={teams}
-          currentUserId={meId}
           defaultTeamId={activeFilter === "all" || activeFilter === "personal" ? "" : activeFilter}
           defaultDate={toIsoDate(newPaymentDay())}
           onClose={close}
@@ -397,7 +393,7 @@ function Dashboard() {
           target={withPaidState(open.target, payments, recurrings)}
           place={placeOf(open.target.occurrence)}
           toggling={busyKeys.length > 0}
-          canManage={canManage(open.target.occurrence, meId, teams)}
+          canManage={canManagePayment(open.target.occurrence, meId)}
           onClose={close}
           onTogglePaid={togglePaid}
           onChanged={() => void reload()}

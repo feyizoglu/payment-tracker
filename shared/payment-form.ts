@@ -21,7 +21,6 @@ export interface PaymentFormState {
   totalInstallments: string;
   endMonth: string; // 'yyyy-MM' | ''
   teamId: string; // '' = personal
-  targetUserId: string; // '' = myself
 }
 
 // Validation messages the screen must supply, so the copy stays in the shared
@@ -46,7 +45,6 @@ export function emptyPaymentForm(overrides: Partial<PaymentFormState> = {}): Pay
     totalInstallments: "1",
     endMonth: "",
     teamId: "",
-    targetUserId: "",
     ...overrides,
   };
 }
@@ -113,14 +111,12 @@ export function validatePaymentForm(state: PaymentFormState, messages: FormMessa
   return null;
 }
 
-// The POST the screen sends. `team_id: null` means personal; `target_user_id` is only
-// meaningful with a team, and the API rejects it otherwise.
+// The POST the screen sends. `team_id: null` means personal.
 export function paymentFormToRequest(state: PaymentFormState): {
   url: string;
   body: Record<string, unknown>;
 } {
   const teamId = state.teamId || null;
-  const targetUserId = teamId && state.targetUserId ? state.targetUserId : undefined;
   const bank = state.bank || undefined;
 
   if (state.entryKind === "recurring") {
@@ -134,7 +130,6 @@ export function paymentFormToRequest(state: PaymentFormState): {
         start_date: state.startDate,
         end_month: state.endMonth || undefined,
         team_id: teamId,
-        target_user_id: targetUserId,
       },
     };
   }
@@ -155,12 +150,11 @@ export function paymentFormToRequest(state: PaymentFormState): {
       start_date: state.startDate,
       total_installments: count,
       team_id: teamId,
-      target_user_id: targetUserId,
     },
   };
 }
 
-// "Add for <member>" is offered only when the signed-in user owns the selected team —
+// "Add for <member>" is for assets, and offered only when the signed-in user owns the selected team —
 // the API enforces the same rule and 403s otherwise.
 export function assignableMembers(
   teams: Team[],

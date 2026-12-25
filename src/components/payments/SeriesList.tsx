@@ -18,9 +18,9 @@ import type { People } from "@/lib/people";
 import { sumByCurrency } from "@/lib/reports";
 import { sendJson } from "@/lib/send-json";
 import { recurringAmount, recurringDay } from "@/lib/series-form";
-import { canManage } from "@/lib/teams";
+import { canManagePayment } from "@/lib/teams";
 import { fillTemplate } from "@/lib/word-game";
-import type { Occurrence, Payment, RecurringPayment, Team } from "@/types";
+import type { Occurrence, Payment, RecurringPayment } from "@/types";
 
 type Pending = { kind: "edit" | "delete"; payment: Payment } | { kind: "edit" | "delete"; recurring: RecurringPayment };
 
@@ -174,7 +174,6 @@ function RecurringRow({
 export default function SeriesList({
   payments,
   recurrings,
-  teams,
   people,
   meId,
   busyKeys,
@@ -183,7 +182,6 @@ export default function SeriesList({
 }: {
   payments: Payment[];
   recurrings: RecurringPayment[];
-  teams: Team[];
   people: People;
   meId?: string;
   busyKeys: string[];
@@ -222,7 +220,7 @@ export default function SeriesList({
               payment={p}
               people={people}
               meId={meId}
-              manage={canManage(p, meId, teams)}
+              manage={canManagePayment(p, meId)}
               onAsk={setPending}
               busyKeys={busyKeys}
               onTogglePaid={onTogglePaid}
@@ -234,7 +232,7 @@ export default function SeriesList({
         <section className={card}>
           <h2 className="border-b border-gray-100 px-4 pb-3 pt-3.5 font-semibold text-gray-900 sm:px-5">{t.recurringType}</h2>
           {recurrings.map((r) => (
-            <RecurringRow key={r.id} recurring={r} people={people} meId={meId} manage={canManage(r, meId, teams)} onAsk={setPending} />
+            <RecurringRow key={r.id} recurring={r} people={people} meId={meId} manage={canManagePayment(r, meId)} onAsk={setPending} />
           ))}
         </section>
       ) : null}

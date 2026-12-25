@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Team, TeamMember, User } from "@/types";
-import { isTeamOwner, memberDisplayName, myColorFromTeams, COLOR_OPTIONS } from "@/lib/teams";
+import { canManagePayment, isTeamOwner, memberDisplayName, myColorFromTeams, COLOR_OPTIONS } from "@/lib/teams";
 
 // shared/teams.ts owns the colour-recovery loop that used to be inlined in the web
 // dashboard and economy pages and is also used by mobile Settings, so a regression here
@@ -60,6 +60,12 @@ describe("isTeamOwner", () => {
 
   it("is false when the team was fetched without its members", () => {
     expect(isTeamOwner(team(), "u1")).toBe(false);
+  });
+});
+
+describe("canManagePayment", () => {
+  it("is only for the person the payment belongs to", () => {
+    expect(["u1", "u2", undefined].map((id) => canManagePayment({ user_id: "u1" }, id))).toEqual([true, false, false]);
   });
 });
 
