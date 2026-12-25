@@ -165,6 +165,14 @@ describe("request bodies", () => {
     expect(recurringSeriesToBody({ ...state, name: "New" }, { ...dues, currency: "USD" }).currency).toBe("USD");
   });
 
+  it("opens on the currency of the month's amount, not the series' own, and sends a new amount in it", () => {
+    const amount_changes = [{ from: "2026-01-01", amount: 1000, currency: "TRY" }, { from: "2026-12-01", amount: 30, currency: "USD" }];
+    const moved = { ...recurring, currency: "USD", amount_changes };
+    const november = recurringSeriesState(moved, "2026-11-01");
+    expect(november).toMatchObject({ amount: "1000", currency: "TRY" });
+    expect(recurringSeriesToBody({ ...november, amount: "1200" }, moved)).toMatchObject({ currency: "USD", amount: 1200, amount_currency: "TRY", amount_from: "2026-11-01" });
+  });
+
   it("keeps the earlier day changes unless the day itself is edited", () => {
     const moved = { ...recurring, day_of_month: 5, day_changes: [{ from: "2020-01-01", day: 10 }] };
     const state = recurringSeriesState(moved);

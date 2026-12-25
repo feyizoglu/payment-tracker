@@ -10,9 +10,9 @@ import { PATCH } from "./route";
 const update = vi.fn();
 const eq = vi.fn();
 
-function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = []) {
+function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = [], entryError: { message: string } | null = null) {
   const row = { id: "r-1", user_id: "u-1", team_id: null, start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }] };
-  const chain = { select: () => chain, eq, single: async () => reads.shift() ?? { data: row, error: null }, update };
+  const chain = { select: () => chain, eq, single: async () => reads.shift() ?? { data: row, error: null }, update, error: entryError };
   eq.mockReturnValue(chain);
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
@@ -88,6 +88,12 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "read failed" });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("reports it when the first month's own amount cannot be dropped", async () => {
+    const res = await save({ amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" }, [], { message: "entry write failed" });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "entry write failed" });
   });
 
   it("refuses someone who may not change the series", async () => {
