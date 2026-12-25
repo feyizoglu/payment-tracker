@@ -2,11 +2,12 @@ import type { Occurrence, CurrencyAmount, Payment } from "./types";
 import { isPureDayChange } from "./payments";
 
 // The new amount of a month whose series has a monthly one, when that could take the new amount over:
-// null for an amount left alone, or one the series cannot hold (other or several currencies).
+// null for an amount left alone, the monthly one itself, or one the series cannot hold (other or several currencies).
 function changedMonthlyAmount(o: Occurrence, amounts: CurrencyAmount[] | null): number | null {
   if (!o.seriesAmount || amounts?.length !== 1) return null;
   const [{ currency, amount }] = amounts;
-  return currency === o.seriesAmount.currency && (amount !== o.amount || currency !== o.currency) ? amount : null;
+  if (currency !== o.seriesAmount.currency || amount === o.seriesAmount.amount) return null;
+  return amount !== o.amount || currency !== o.currency ? amount : null;
 }
 
 // Whether the amount goes along when the edit holds for the following occurrences too; else only the day does.

@@ -149,6 +149,19 @@ describe("editing a month of a series with a monthly amount", () => {
     expect(formAmounts({ occurrence: month(own), lines: [{ currency: "USD", amount: "1000" }], initialLines })).toEqual([{ currency: "USD", amount: 1000 }]);
   });
 
+  it("stores the monthly amount itself when it is typed into a month paid without one", () => {
+    const blank = { ...dues, entries: [entry({ is_paid: true, amounts: [] })] };
+    const own = [{ currency: "TRY", amount: 1000 }];
+    expect(quick("1000", DAY, blank)).toEqual(own);
+    const initialLines = initialAmountLines(month(blank), [], [blank]);
+    expect(formAmounts({ occurrence: month(blank), lines: [{ currency: "TRY", amount: "1000" }], initialLines })).toEqual(own);
+    expect(save("1000", "one", DAY, blank).body).toEqual({ period: DAY, amounts: own });
+    expect(save("1000", "forward", "2026-12-05", blank).body).toEqual({ period: DAY, day: 5, amounts: own });
+    // The later months have it already, so there is nothing to ask.
+    expect(canApplyForward(month(blank), DAY, DAY, own)).toBe(false);
+    expect(canApplyForward(month(blank), DAY, DAY, [{ currency: "TRY", amount: 1200 }])).toBe(true);
+  });
+
   it("still sends the empty list that drops a month's own amount", () => {
     const own = { ...dues, entries: [entry({ amount: 900 })] };
     expect(decideEditSubmit({ occurrence: month(own), reset: false, scope: "one", date: DAY, initialDate: DAY, amounts: [] }).body).toEqual({ period: DAY, amounts: [] });

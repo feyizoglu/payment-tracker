@@ -11,7 +11,7 @@ export async function keepPaidAmounts(db: ReturnType<typeof supabaseAdmin>, id: 
     .eq("recurring_id", id)
     .eq("is_paid", true)
     .gte("period", from);
-  if (error) return error.message;
+  if (error) return error.message || "Could not read the paid months";
   const rows = ((data ?? []) as RecurringEntry[]).flatMap(({ period, amount, amounts }) => {
     const [year, month] = period.split("-").map(Number);
     if (amount != null || amounts != null) return [];
@@ -20,5 +20,5 @@ export async function keepPaidAmounts(db: ReturnType<typeof supabaseAdmin>, id: 
   });
   if (rows.length === 0) return null;
   const { error: writeErr } = await db.from("recurring_entries").upsert(rows, { onConflict: "recurring_id,period" });
-  return writeErr?.message ?? null;
+  return writeErr ? writeErr.message || "Could not keep the paid months" : null;
 }

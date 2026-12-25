@@ -110,7 +110,7 @@ describe("AmountLinesDialog", () => {
     );
     expect(nodes("fieldset")).toHaveLength(0);
     await type(AMOUNT, "1200");
-    expect(nodes("fieldset")).toHaveLength(1);
+    expect(shows("Apply the change to")).toBe(true);
     await type({ type: "radio" }, "on", 1);
     await submit();
     expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/day-forward", method: "PUT", body: { period: "2026-03-01", amount: 1200 } });

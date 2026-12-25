@@ -86,9 +86,10 @@ function hasOwnAmount(occurrence: Occurrence, payment?: Payment): boolean {
   return !!override?.amounts?.length || override?.amount != null;
 }
 
-// An amount equal to the series' own is not stored on the month, or a later raise would skip it.
-function followsSeries({ seriesAmount: series }: Occurrence, amounts: CurrencyAmount[] | null): boolean {
-  return !!series && amounts?.length === 1 && amounts[0].amount === series.amount && amounts[0].currency === series.currency;
+// An amount equal to the series' own is not stored on the month, or a later raise would skip it. A month
+// that is blank although the series has an amount was paid without one: there it is stored as typed.
+function followsSeries({ amount, seriesAmount: series }: Occurrence, amounts: CurrencyAmount[] | null): boolean {
+  return !!series && amount != null && amounts?.length === 1 && amounts[0].amount === series.amount && amounts[0].currency === series.currency;
 }
 
 // What the full form saves. The amount of the plan or series it was filled with is only stored once it

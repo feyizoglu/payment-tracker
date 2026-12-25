@@ -9,12 +9,12 @@ const dues: RecurringPayment = {
 const upsert = vi.fn();
 
 function keep(entries: unknown[], fail: { read?: string; write?: string } = {}) {
-  upsert.mockReset().mockResolvedValue({ error: fail.write ? { message: fail.write } : null });
+  upsert.mockReset().mockResolvedValue({ error: fail.write !== undefined ? { message: fail.write } : null });
   const filters: unknown[] = [];
   const chain = {
     select: () => chain,
     eq: (...args: unknown[]) => (filters.push(args), chain),
-    gte: async (...args: unknown[]) => (filters.push(args), fail.read ? { data: null, error: { message: fail.read } } : { data: entries, error: null }),
+    gte: async (...args: unknown[]) => (filters.push(args), fail.read !== undefined ? { data: null, error: { message: fail.read } } : { data: entries, error: null }),
     upsert,
   };
   const db = { from: () => chain } as unknown as Parameters<typeof keepPaidAmounts>[0];
@@ -45,5 +45,8 @@ describe("keepPaidAmounts", () => {
     expect(upsert).not.toHaveBeenCalled();
     expect((await keep([], { read: "no read" })).problem).toBe("no read");
     expect((await keep([{ period: "2026-11-01", amount: null, amounts: null }], { write: "no write" })).problem).toBe("no write");
+    // An error without a text is still an error.
+    expect((await keep([], { read: "" })).problem).toBeTruthy();
+    expect((await keep([{ period: "2026-11-01", amount: null, amounts: null }], { write: "" })).problem).toBeTruthy();
   });
 });

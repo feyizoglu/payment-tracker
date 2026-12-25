@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   presses: [] as Press[],
   amount: null as null | { value: string; onChangeText: (v: string) => void },
   date: null as null | { value: string; onChange: (v: string) => void },
-  scope: null as null | { onChange: (v: string) => void },
+  scope: null as null | { label?: string; onChange: (v: string) => void },
   dismissed: () => undefined as void,
   locked: false,
   api: {
@@ -213,6 +213,7 @@ describe("PaymentSheet", () => {
     await press("Edit this month");
     expect(state.scope).toBeNull();
     await act(async () => state.amount!.onChangeText("1200"));
+    expect(state.scope!.label).toBe("Apply the change to");
     await act(async () => state.scope!.onChange("forward"));
     await press("Save");
     expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/day-forward", { period: "2026-03-01", amount: 1200 });
