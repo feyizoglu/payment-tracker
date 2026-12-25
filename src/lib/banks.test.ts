@@ -25,6 +25,7 @@ describe("banks", () => {
   it("falls back to the store page on an iPhone", () => {
     expect(iosBankUrl(bankById("ziraat")!)).toBe("https://www.ziraatbank.com.tr/ziraatmobil");
     expect(iosBankUrl(bankById("isbank")!)).toBe("https://apps.apple.com/tr/app/id308261752");
+    expect(iosBankUrl(bankById("yapikredi")!)).toBe("https://apps.apple.com/tr/app/id458627086");
   });
 
   it("knows the store page on Android", () => {

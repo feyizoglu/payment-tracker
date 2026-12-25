@@ -47,6 +47,13 @@ export const BANKS: Bank[] = [
     iosLink: "https://www.teb.com.tr/cepteteb-mobil",
   },
   {
+    id: "yapikredi",
+    name: "Yapı Kredi",
+    site: "https://www.yapikredi.com.tr",
+    android: "com.ykb.android",
+    appStoreId: "458627086",
+  },
+  {
     id: "ziraat",
     name: "Ziraat Bankası",
     site: "https://www.ziraatbank.com.tr",

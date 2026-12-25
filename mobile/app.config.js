@@ -7,6 +7,7 @@ const BANK_APPS = [
   "com.garanti.cepsubesi",
   "com.pozitron.iscep",
   "com.teb",
+  "com.ykb.android",
   "com.ziraat.ziraatmobil",
 ];
 
