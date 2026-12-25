@@ -44,7 +44,9 @@ After step 4 the previous version of the code cannot read new rows, so problems 
 
 - A lost key loses the data. The owner keeps a copy in a password manager.
 - Supabase backups from before `clear` hold plain text until they expire.
-- Reminder emails and pushes carry payment names and amounts through Resend and Expo; sent emails can be read in Resend.
+- Reminder pushes carry payment names and amounts through Expo and the browsers' push services.
+- Reminder emails are gone (owner, 2026-12-25): Resend kept them readable, and the app sends notifications. Someone
+  with notifications off gets no reminder.
 
 ## Approaches
 

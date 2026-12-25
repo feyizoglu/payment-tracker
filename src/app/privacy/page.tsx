@@ -41,7 +41,7 @@ const POLICIES: Policy[] = [
         items: [
           "To sign you in, show your records and send the payment, word and asset reminders.",
           "We do not sell your data, show ads, use analytics trackers or use your data to train AI models.",
-          "Data from your Google account is used only for signing you in, emailing you payment reminders, letting people find you by email when they invite you, and showing who you are to the people you share with.",
+          "Data from your Google account is used only for signing you in, letting people find you by email when they invite you, and showing who you are to the people you share with.",
         ],
       },
       {
@@ -50,8 +50,8 @@ const POLICIES: Policy[] = [
           "People in your teams see your name, email address, profile picture and the records shared there. People in your events see your name, email address and the expenses there.",
           "Names, amounts and banks of payments, assets and shared expenses are stored encrypted, so they cannot be read in the database. The key is kept on our server, not in the database. This is not end-to-end encryption: the developer runs the server and could technically decrypt them.",
           "Your name, email address, teams, dates, currencies and vocabulary words are not encrypted. The developer runs the database and can access them to maintain the app.",
-          "Reminder emails and notifications contain the names and amounts of the payments that are due, and pass through the services below.",
-          "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Resend (reminder emails), Expo (notifications and app updates), and Apple and your browser's push service (notifications).",
+          "Reminder notifications contain the names and amounts of the payments that are due, and pass through the services below.",
+          "Service providers process data for us: Google (sign-in and notifications), Vercel (hosting), Supabase (database), Expo (notifications and app updates), and Apple and your browser's push service (notifications).",
           "Your device, or our server if that fails, looks up the words you add in a public dictionary service (dictionaryapi.dev). That service sees the word and the IP address the request comes from, not your name or email address.",
         ],
       },
@@ -89,7 +89,7 @@ const POLICIES: Policy[] = [
         items: [
           "Giriş yapman, kayıtlarını görmen ve ödeme, kelime ve varlık hatırlatmalarını alman için.",
           "Verilerini satmayız, reklam göstermeyiz, analiz takipçisi kullanmayız ve verilerinle yapay zekâ modeli eğitmeyiz.",
-          "Google hesabından gelen veriler yalnızca giriş yapman, sana ödeme hatırlatma e-postası göndermek, seni davet edenlerin e-posta adresinle bulabilmesi ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
+          "Google hesabından gelen veriler yalnızca giriş yapman, seni davet edenlerin e-posta adresinle bulabilmesi ve paylaşım yaptığın kişilere kim olduğunu göstermek için kullanılır.",
         ],
       },
       {
@@ -98,8 +98,8 @@ const POLICIES: Policy[] = [
           "Takımlarındaki kişiler adını, e-posta adresini, profil fotoğrafını ve orada paylaşılan kayıtları görür. Etkinliklerindeki kişiler adını, e-posta adresini ve oradaki harcamaları görür.",
           "Ödemelerin, varlıkların ve ortak harcamaların adları, tutarları ve bankaları şifreli saklanır; veritabanında okunamaz. Anahtar veritabanında değil, sunucumuzda durur. Bu uçtan uca şifreleme değildir: sunucuyu geliştirici yönetir ve teknik olarak bunları çözebilir.",
           "Adın, e-posta adresin, takımların, tarihler, para birimleri ve kelimelerin şifreli değildir. Veritabanını geliştirici yönetir ve uygulamanın bakımı için bunlara erişebilir.",
-          "Hatırlatma e-postaları ve bildirimleri, günü gelen ödemelerin adını ve tutarını içerir ve aşağıdaki hizmetlerden geçer.",
-          "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Resend (hatırlatma e-postaları), Expo (bildirimler ve uygulama güncellemeleri), Apple ve tarayıcının bildirim hizmeti (bildirimler).",
+          "Hatırlatma bildirimleri, günü gelen ödemelerin adını ve tutarını içerir ve aşağıdaki hizmetlerden geçer.",
+          "Verileri bizim için işleyen hizmetler: Google (giriş ve bildirimler), Vercel (barındırma), Supabase (veritabanı), Expo (bildirimler ve uygulama güncellemeleri), Apple ve tarayıcının bildirim hizmeti (bildirimler).",
           "Eklediğin kelimeleri cihazın, bu olmazsa sunucumuz, herkese açık bir sözlük hizmetinde (dictionaryapi.dev) arar. Bu hizmet kelimeyi ve isteğin geldiği IP adresini görür; adını ve e-posta adresini görmez.",
         ],
       },

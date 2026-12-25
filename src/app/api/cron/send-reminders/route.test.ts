@@ -12,10 +12,8 @@ vi.mock("@/lib/payments", () => ({
   recurringOccurrencesInRange: vi.fn(() => []),
   getCurrencySymbol: vi.fn(() => "₺"),
 }));
-vi.mock("resend", () => ({
-  Resend: vi.fn(() => ({ emails: { send: vi.fn().mockResolvedValue({ error: null }) } })),
-}));
 
+import { seal } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendExpoPush } from "@/lib/push";
 import { sendWebPush } from "@/lib/web-push";
@@ -124,7 +122,6 @@ describe("GET /api/cron/send-reminders", () => {
           currency: "TRY",
           paid_installments: 0,
           total_installments: 3,
-          user: { id: "u-1", name: "Test", email: "t@example.com" },
         },
       ],
       recurring_payments: [],
@@ -156,6 +153,22 @@ describe("GET /api/cron/send-reminders", () => {
     expect(json.push.invalidTokens).toContain("ExponentPushToken[dead]");
   });
 
+  it("names an encrypted payment and a reminder in one push, and gives no email address away", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    vi.mocked(getInstallments).mockReturnValue([{ index: 0, dueDate: addDays(new Date(), 1), amount: 100, isPaid: false } as never]);
+    vi.mocked(recurringOccurrencesInRange).mockReturnValueOnce([{ isPaid: false, amount: null, currency: "TRY" } as never]);
+    vi.mocked(sendExpoPush).mockResolvedValue({ sent: 1, invalidTokens: [], errors: [] });
+    const db = makeDb({
+      payments: [{ user_id: "u-1", paid_installments: 0, total_installments: 3, ...seal("payments", { name: "Kredi" }) }],
+      recurring_payments: [{ user_id: "u-1", ...seal("recurring_payments", { name: "Aidat" }) }],
+      devices: [{ user_id: "u-1", expo_push_token: "t" }],
+    });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    const json = await (await GET(req("Bearer s3cret") as never)).json();
+    expect(vi.mocked(sendExpoPush).mock.calls[0][0]).toMatchObject([{ body: expect.stringMatching(/: Kredi — ₺100,00, Aidat$/) }]);
+    expect(Object.keys(json).sort()).toEqual(["date", "push", "webPush"]);
+  });
+
   it("surfaces a devices-query failure in push.errors instead of swallowing it", async () => {
     process.env.CRON_SECRET = "s3cret";
 
@@ -174,7 +187,6 @@ describe("GET /api/cron/send-reminders", () => {
             currency: "TRY",
             paid_installments: 0,
             total_installments: 3,
-            user: { id: "u-1", name: "Test", email: "t@example.com" },
           },
         ],
         recurring_payments: [],
@@ -210,7 +222,6 @@ describe("GET /api/cron/send-reminders", () => {
             currency: "TRY",
             paid_installments: 0,
             total_installments: 3,
-            user: { id: "u-1", name: "Test", email: "t@example.com" },
           },
         ],
         recurring_payments: [],
@@ -241,7 +252,6 @@ describe("GET /api/cron/send-reminders web push", () => {
     currency: "TRY",
     paid_installments: 0,
     total_installments: 3,
-    user: { id: "u-1", name: "Test", email: "t@example.com" },
   };
 
   beforeEach(() => {
@@ -370,7 +380,6 @@ describe("GET /api/cron/send-reminders web push aggregation", () => {
     currency: "TRY",
     paid_installments: 0,
     total_installments: 3,
-    user: { id: userId, name, email: `${userId}@example.com` },
   });
 
   beforeEach(() => {
