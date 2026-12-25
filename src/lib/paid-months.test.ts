@@ -22,7 +22,7 @@ function keep(entries: unknown[], fail: { read?: string; write?: string } = {}) 
 }
 
 describe("keepPaidAmounts", () => {
-  it("stores what a paid month shows, and leaves its own amount and a blank month alone", async () => {
+  it("stores what a paid month shows, also that it was blank, and leaves its own amount alone", async () => {
     const { problem, filters } = await keep([
       { period: "2026-10-01", amount: null, amounts: null },
       { period: "2026-11-01", amount: null, amounts: null },
@@ -32,7 +32,10 @@ describe("keepPaidAmounts", () => {
     expect(problem).toBeNull();
     expect(filters).toEqual([["recurring_id", "r1"], ["is_paid", true], ["period", "2026-10-01"]]);
     expect(upsert).toHaveBeenCalledWith(
-      [{ recurring_id: "r1", period: "2026-11-01", amounts: [{ currency: "TRY", amount: 1000 }] }],
+      [
+        { recurring_id: "r1", period: "2026-10-01", amounts: [] },
+        { recurring_id: "r1", period: "2026-11-01", amounts: [{ currency: "TRY", amount: 1000 }] },
+      ],
       { onConflict: "recurring_id,period" }
     );
   });

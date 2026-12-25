@@ -38,6 +38,14 @@ describe("the monthly amount of a series", () => {
     expect(lines.map((o) => [o.currency, o.amount])).toEqual([["USD", 5], ["TRY", 7]]);
   });
 
+  it("stays out of a month that was paid without an amount, until one is typed there", () => {
+    const blank = { ...dues, entries: [entry({ is_paid: true, amounts: [] })] };
+    expect(month(blank)).toMatchObject({ amount: null, currency: "TRY", amountFromSeries: false, isPaid: true });
+    expect(getOccurrencesInRange([], [blank], new Date(2026, 11, 1), new Date(2026, 11, 31)).map((o) => o.amount)).toEqual([null]);
+    expect(initialAmountLines(month(blank), [], [blank])).toEqual([{ currency: "TRY", amount: "" }]);
+    expect(quickEditAmounts({ occurrence: month(blank), text: "900", initialText: "", moved: false })).toEqual([{ currency: "TRY", amount: 900 }]);
+  });
+
   it("is the first one for a series that has not started", () => {
     expect(recurringAmount(dues, new Date(2026, 5, 1))?.amount).toBe(1000);
     expect(recurringAmount(dues, new Date(2027, 5, 1))?.amount).toBe(1200);

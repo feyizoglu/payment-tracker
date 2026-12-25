@@ -264,18 +264,19 @@ export function recurringOccurrenceForMonth(
   const lines = entry?.amounts && entry.amounts.length > 0 ? entry.amounts : null;
   const ownAmount = lines ? lines[0].amount : (entry?.amount ?? null);
   const monthly = effectiveAmountForMonth(r, year, month);
+  const fromSeries = !!monthly && ownAmount === null && !entry?.amounts;
 
   return {
     kind: "recurring",
     sourceId: r.id,
     name: r.name,
     bank: r.bank,
-    currency: lines ? (lines[0].currency ?? "TRY") : ownAmount === null && monthly ? monthly.currency : (r.currency ?? "TRY"),
+    currency: lines ? (lines[0].currency ?? "TRY") : fromSeries ? monthly.currency : (r.currency ?? "TRY"),
     user_id: r.user_id,
     team_id: r.team_id,
     dueDate,
-    amount: ownAmount ?? monthly?.amount ?? null,
-    ...(monthly ? { seriesAmount: monthly, amountFromSeries: ownAmount === null } : {}),
+    amount: fromSeries ? monthly.amount : ownAmount,
+    ...(monthly ? { seriesAmount: monthly, amountFromSeries: fromSeries } : {}),
     isPaid: entry?.is_paid ?? false,
     overridden,
     period,

@@ -105,7 +105,8 @@ export interface RecurringEntry {
   recurring_id: string;
   period: string;            // 'yyyy-MM-01'
   amount: number | null;     // legacy single-currency amount (still honored)
-  amounts?: CurrencyAmount[] | null; // multi-currency lines; takes precedence over `amount`
+  // Multi-currency lines; takes precedence over `amount`. Empty: paid without an amount, so the monthly one is not shown.
+  amounts?: CurrencyAmount[] | null;
   is_paid: boolean;
   paid_at: string | null;
   due_date: string | null;   // 'yyyy-MM-dd' | null
