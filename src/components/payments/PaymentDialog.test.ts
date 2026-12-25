@@ -144,7 +144,7 @@ describe("PaymentDialog", () => {
     await open({ occurrence: bill, lines: [bill] });
     await type({ type: "date" }, "2026-03-28");
     await submit();
-    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/entry", method: "PUT", body: { period: "2026-03-01", due_date: "2026-03-28", amounts: [] } });
+    expect(sent(fetch)).toEqual({ url: "/api/recurring/r-1/entry", method: "PUT", body: { period: "2026-03-01", due_date: "2026-03-28" } });
   });
 
   it("keeps the exact amount of a month when only its date is changed", async () => {

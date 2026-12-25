@@ -318,7 +318,7 @@ describe("PaymentSheet", () => {
     await show({ occurrence: bill, lines: [bill] });
     await act(async () => state.date!.onChange("2026-03-28"));
     await press("Save");
-    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", due_date: "2026-03-28", amounts: [] });
+    expect(state.api.put).toHaveBeenCalledWith("/api/recurring/r-1/entry", { period: "2026-03-01", due_date: "2026-03-28" });
   });
 
   it("marks a month without an amount paid", async () => {

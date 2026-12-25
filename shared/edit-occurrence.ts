@@ -41,6 +41,9 @@ export function decideEditSubmit(params: {
 }): { url: string; body: Record<string, unknown> } {
   const { occurrence, payment, reset, scope, date, initialDate, amounts } = params;
   const isRecurring = occurrence.kind === "recurring";
+  // A blank month left blank has no amount to change. An empty list would drop the mark of a month that
+  // was paid without one, and the monthly amount would show there.
+  const amountPart = isRecurring && occurrence.amount == null && amounts.length === 0 ? {} : { amounts };
   const forward = !reset && scope === "forward" && canApplyForward(occurrence, date, initialDate, amounts);
 
   let body: Record<string, unknown>;
@@ -54,12 +57,12 @@ export function decideEditSubmit(params: {
     const day = Number(date.slice(8, 10)); // day-of-month from the picked date
     const amount = changedMonthlyAmount(occurrence, amounts);
     body = isRecurring
-      ? { period: occurrence.period, ...(date === initialDate ? {} : { day }), ...(amount === null ? { amounts } : { amount }) }
+      ? { period: occurrence.period, ...(date === initialDate ? {} : { day }), ...(amount === null ? amountPart : { amount }) }
       : { from_installment_index: occurrence.installmentIndex, day, amounts };
   } else {
     const moved = date !== initialDate;
     if (isRecurring) {
-      body = { period: occurrence.period, ...(moved ? { due_date: date || null } : {}), amounts };
+      body = { period: occurrence.period, ...(moved ? { due_date: date || null } : {}), ...amountPart };
     } else {
       const stored = payment?.overrides?.find((ov) => ov.installment_index === occurrence.installmentIndex);
       const due_date = moved || !payment ? date || null : (stored?.due_date ?? null);

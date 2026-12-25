@@ -44,6 +44,18 @@ describe("the monthly amount of a series", () => {
     expect(getOccurrencesInRange([], [blank], new Date(2026, 11, 1), new Date(2026, 11, 31)).map((o) => o.amount)).toEqual([null]);
     expect(initialAmountLines(month(blank), [], [blank])).toEqual([{ currency: "TRY", amount: "" }]);
     expect(quickEditAmounts({ occurrence: month(blank), text: "900", initialText: "", moved: false })).toEqual([{ currency: "TRY", amount: 900 }]);
+    // Moving its date, in either form, says nothing about the amount: an empty list would end the mark.
+    const initialLines = initialAmountLines(month(blank), [], [blank]);
+    const untouched = [
+      quickEditAmounts({ occurrence: month(blank), text: "", initialText: "", moved: true }),
+      formAmounts({ occurrence: month(blank), lines: initialLines, initialLines }),
+    ];
+    for (const amounts of untouched) {
+      const move = (scope: "one" | "forward") =>
+        decideEditSubmit({ occurrence: month(blank), reset: false, scope, date: "2026-12-05", initialDate: "2026-12-01", amounts: amounts! }).body;
+      expect(move("one")).toEqual({ period: "2026-12-01", due_date: "2026-12-05" });
+      expect(move("forward")).toEqual({ period: "2026-12-01", day: 5 });
+    }
   });
 
   it("is the first one for a series that has not started", () => {
@@ -135,6 +147,11 @@ describe("editing a month of a series with a monthly amount", () => {
     const initialLines = initialAmountLines(month(own), [], [own]);
     expect(formAmounts({ occurrence: month(own), lines: [{ currency: "TRY", amount: "1000" }], initialLines })).toEqual([]);
     expect(formAmounts({ occurrence: month(own), lines: [{ currency: "USD", amount: "1000" }], initialLines })).toEqual([{ currency: "USD", amount: 1000 }]);
+  });
+
+  it("still sends the empty list that drops a month's own amount", () => {
+    const own = { ...dues, entries: [entry({ amount: 900 })] };
+    expect(decideEditSubmit({ occurrence: month(own), reset: false, scope: "one", date: DAY, initialDate: DAY, amounts: [] }).body).toEqual({ period: DAY, amounts: [] });
   });
 
   it("says whether the amount goes along with a moved day", () => {

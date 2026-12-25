@@ -31,6 +31,6 @@ describe("shared/edit-occurrence wiring (mobile)", () => {
     });
 
     expect(url).toBe("/api/recurring/r1/day-forward");
-    expect(body).toEqual({ period: "2026-07-01", day: 20, amounts: [] });
+    expect(body).toEqual({ period: "2026-07-01", day: 20 });
   });
 });
