@@ -174,6 +174,12 @@ describe("request bodies", () => {
     expect(recurringSeriesToBody({ ...state, name: "New" }, { ...dues, currency: "USD" }).currency).toBe("USD");
   });
 
+  it("sends a changed currency of a series without a monthly amount, and no amount with it", () => {
+    const body = recurringSeriesToBody({ ...recurringSeriesState(recurring), currency: "USD" }, recurring);
+    expect(body.currency).toBe("USD");
+    expect(body).not.toHaveProperty("amount");
+  });
+
   it("opens on the currency of the month's amount, not the series' own, and sends a new amount in it", () => {
     const amount_changes = [{ from: "2026-01-01", amount: 1000, currency: "TRY" }, { from: "2026-12-01", amount: 30, currency: "USD" }];
     const moved = { ...recurring, currency: "USD", amount_changes };
