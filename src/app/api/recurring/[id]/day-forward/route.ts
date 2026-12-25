@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { readMonthlyAmount } from "@/lib/monthly-amount";
-import { cleanCurrencyAmounts, setAmountFrom, upsertDayChange } from "@/lib/payments";
-import type { AmountChange, DayChange } from "@/types";
+import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
+import { cleanCurrencyAmounts, effectiveAmountForMonth, setAmountFrom, upsertDayChange } from "@/lib/payments";
+import type { RecurringPayment } from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +27,6 @@ async function canManage(db: ReturnType<typeof supabaseAdmin>, id: string, userI
   return false;
 }
 
-function normalizePeriod(v: string): string {
-  const [y, m] = v.split("-").map(Number);
-  return `${y}-${String(m).padStart(2, "0")}-01`;
-}
-
 // Change the recurring series' day-of-month, its monthly amount, or both, for `period` and every
 // later month, without rewriting past months. Records the change in recurring_payments.day_changes
 // and amount_changes, and clears what this month had of its own so the new values show.
@@ -53,7 +48,8 @@ export async function PUT(
   }
 
   const body = await req.json(); // { period, day?, amount?, amounts? }
-  if (!body.period) {
+  const period = readMonth(body.period);
+  if (!period) {
     return NextResponse.json({ error: "period is required" }, { status: 400 });
   }
   const amount = readMonthlyAmount(body.amount) ?? undefined;
@@ -64,7 +60,6 @@ export async function PUT(
   if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) {
     return NextResponse.json({ error: "day must be an integer between 1 and 31" }, { status: 400 });
   }
-  const period = normalizePeriod(String(body.period));
 
   // Validate amounts BEFORE any write so a bad payload cannot leave the day-change
   // persisted while the caller receives a 400 (non-atomic partial write).
@@ -76,16 +71,34 @@ export async function PUT(
   // Append/replace the forward changes on the series. The amount column is only named when it is used.
   const { data: row, error: readErr } = await db
     .from("recurring_payments")
-    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes")
+    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes, currency")
     .eq("id", id)
     .single();
   if (readErr || !row) {
     return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 404 });
   }
-  const stored = row as { day_changes?: DayChange[] | null; amount_changes?: AmountChange[] | null };
+  // Read before the first write, so a failed read changes nothing.
+  const { data: entry, error: entryReadErr } = await db
+    .from("recurring_entries")
+    .select("id, due_date, amount, amounts")
+    .eq("recurring_id", id)
+    .eq("period", period)
+    .maybeSingle();
+  if (entryReadErr) return NextResponse.json({ error: entryReadErr.message }, { status: 500 });
+
+  const stored = row as unknown as RecurringPayment;
+  const [year, month] = period.split("-").map(Number);
   const changes = {
     ...(day === undefined ? {} : { day_changes: upsertDayChange(stored.day_changes ?? null, period, day) }),
-    ...(amount === undefined ? {} : { amount_changes: setAmountFrom(stored.amount_changes, period, amount) }),
+    ...(amount === undefined
+      ? {}
+      : {
+          amount_changes: setAmountFrom(stored.amount_changes, {
+            from: period,
+            amount,
+            currency: effectiveAmountForMonth(stored, year, month - 1)?.currency ?? stored.currency,
+          }),
+        }),
   };
   const { error: updErr } = await db
     .from("recurring_payments")
@@ -96,13 +109,6 @@ export async function PUT(
   // This month must follow the new values, so drop the date or amount it had of its
   // own; persist edited amounts if provided. Only write an entry when
   // there is something to change, to avoid creating empty rows.
-  const { data: entry } = await db
-    .from("recurring_entries")
-    .select("id, due_date, amount, amounts")
-    .eq("recurring_id", id)
-    .eq("period", period)
-    .maybeSingle();
-
   const needsClear = day !== undefined && !!entry?.due_date;
   const writesAmounts = amount === undefined ? cleaned.amounts != null : entry?.amount != null || entry?.amounts != null;
   if (needsClear || writesAmounts) {

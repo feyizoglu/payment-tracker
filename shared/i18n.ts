@@ -157,7 +157,8 @@ const translations = {
     amounts: "Amounts",
     // Scope of a change (asked when the day or the monthly amount changes)
     monthlyAmountFrom: "A new amount counts from {month}. Earlier months stay as they are.",
-    editScopeLabel: "Apply the change to",
+    editScopeLabel: "Apply the day change to",
+    editScopeLabelAmount: "Apply the change to",
     scopeThisOnly: "Only this payment",
     scopeForwardRecurring: "This and following months",
     scopeForwardInstallment: "This and following installments",
@@ -1075,7 +1076,8 @@ const translations = {
     amounts: "Tutarlar",
     // Değişikliğin kapsamı (gün ya da aylık tutar değiştiğinde sorulur)
     monthlyAmountFrom: "Yeni tutar {month} ayından itibaren geçerli olur. Önceki aylar değişmez.",
-    editScopeLabel: "Değişikliği uygula",
+    editScopeLabel: "Gün değişikliğini uygula",
+    editScopeLabelAmount: "Değişikliği uygula",
     scopeThisOnly: "Sadece bu ödeme",
     scopeForwardRecurring: "Bu ay ve sonraki aylar",
     scopeForwardInstallment: "Bu ve sonraki taksitler",

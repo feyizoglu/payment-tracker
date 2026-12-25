@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
         installmentNumber: 0,
         totalInstallments: 0,
         amount: occ.amount,
-        currency: r.currency ?? "TRY",
+        currency: occ.currency,
         isRecurring: true,
       });
     }

@@ -36,7 +36,7 @@ export function recurringInitialAmounts(
   if (entry?.amount != null) {
     return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: entry.amount }];
   }
-  return [{ currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: occurrence.seriesAmount?.amount ?? 0 }];
+  return [occurrence.seriesAmount ?? { currency: recurring?.currency ?? occurrence.currency ?? "TRY", amount: 0 }];
 }
 
 export function initialAmountLines(
@@ -98,7 +98,9 @@ export function formAmounts(params: {
   const before = filled(initialLines);
   const after = filled(lines);
   const untouched =
-    after.length === before.length && after.every((line, i) => line.amount === before[i].amount && line.currency === before[i].currency);
+    after.length === before.length && after.every((line, i) => parseAmount(line.amount) === parseAmount(before[i].amount) && line.currency === before[i].currency);
+  // A blank month would silently show the series' amount again.
+  if (occurrence.amountFromSeries && after.length === 0) return null;
   return untouched && !hasOwnAmount(occurrence, payment) ? [] : parseAmountLines(lines);
 }
 
@@ -115,7 +117,7 @@ export function quickEditAmounts(params: {
 }): CurrencyAmount[] | null {
   const { occurrence, payment, text, initialText, moved } = params;
   if (occurrence.amount == null && text.trim() === "") return moved ? [] : null;
-  if (occurrence.amount != null && text === initialText) {
+  if (occurrence.amount != null && (text === initialText || parseAmount(text) === occurrence.amount)) {
     return hasOwnAmount(occurrence, payment) ? [{ currency: occurrence.currency, amount: occurrence.amount }] : [];
   }
   const amount = parseAmount(text);

@@ -75,10 +75,12 @@ export interface DayChange {
   day: number;
 }
 
-// A forward-effective monthly amount of a recurring series, in its currency; null: typed in every month.
+// A forward-effective monthly amount of a recurring series; null: typed in every month. It names its
+// currency, so a later currency change of the series does not relabel the months before it.
 export interface AmountChange {
   from: string; // 'yyyy-MM-01'
   amount: number | null;
+  currency: string;
 }
 
 export interface RecurringPayment {

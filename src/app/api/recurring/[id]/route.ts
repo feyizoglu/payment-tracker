@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBank } from "@/lib/banks";
-import { readMonthlyAmount } from "@/lib/monthly-amount";
-import { setAmountFrom } from "@/lib/payments";
+import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
+import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -60,9 +60,10 @@ export async function PATCH(
   if (Array.isArray(body.day_changes) && body.day_changes.length === 0) patch.day_changes = null;
   const amount = readMonthlyAmount(body.amount);
   if (amount === false) return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
+  let amountFrom = readMonth(body.amount_from);
   if (amount !== undefined) {
-    if (!/^\d{4}-\d{2}/.test(String(body.amount_from))) {
-      return NextResponse.json({ error: "amount_from is required" }, { status: 400 });
+    if (!amountFrom || !ALLOWED_CURRENCIES.includes(body.amount_currency)) {
+      return NextResponse.json({ error: "amount_from and amount_currency are required" }, { status: 400 });
     }
     const { data: row, error: readErr } = await db
       .from("recurring_payments")
@@ -70,8 +71,8 @@ export async function PATCH(
       .eq("id", id)
       .single();
     if (readErr || !row) return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 500 });
-    const from = normalizeMonth(String(body.amount_from));
-    patch.amount_changes = setAmountFrom(row.amount_changes, from < row.start_month ? row.start_month : from, amount);
+    if (amountFrom < row.start_month) amountFrom = row.start_month as string;
+    patch.amount_changes = setAmountFrom(row.amount_changes, { from: amountFrom, amount, currency: body.amount_currency });
   }
   if (body.end_month !== undefined) {
     patch.end_month = body.end_month ? normalizeMonth(String(body.end_month)) : null;
@@ -85,6 +86,17 @@ export async function PATCH(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // The first month must show the new amount, so what it had of its own goes, unless it was paid.
+  if (amount) {
+    const { error: entryErr } = await db
+      .from("recurring_entries")
+      .update({ amount: null, amounts: null })
+      .eq("recurring_id", id)
+      .eq("period", amountFrom)
+      .eq("is_paid", false);
+    if (entryErr) return NextResponse.json({ error: entryErr.message }, { status: 500 });
+  }
   return NextResponse.json(data);
 }
 

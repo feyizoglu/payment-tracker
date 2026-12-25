@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
       name: body.name,
       currency: body.currency || "TRY",
       ...(bank && { bank }),
-      ...(amount && { amount_changes: [{ from: start_month, amount }] }),
+      ...(amount && { amount_changes: [{ from: start_month, amount, currency: body.currency || "TRY" }] }),
       day_of_month,
       start_month,
       end_month,

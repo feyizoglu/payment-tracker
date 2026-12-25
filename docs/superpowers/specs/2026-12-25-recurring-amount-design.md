@@ -15,7 +15,8 @@ A monthly payment can have a monthly amount. It is used for every month until it
 - The amount is optional. Without one nothing changes: each month is typed in, and the reminder for a blank
   amount is sent. This is what a card bill needs.
 - It is set in the add form and in "Edit the whole series". There a change counts from the month the form was
-  opened from, or the current one. Earlier months keep their amount.
+  opened from, or the current one, and the form names that month. A month that is already paid is skipped.
+  Earlier months keep their amount and currency. An amount the first month had of its own is dropped.
 - When one month of such a series gets another amount, the app asks: only this one, or this and following months.
   The question is not asked for a series without a monthly amount, or a card bill would become a fixed one.
 - "This and following months" replaces changes planned for later months. A later month with an amount of its own keeps it.
@@ -23,11 +24,11 @@ A monthly payment can have a monthly amount. It is used for every month until it
 
 ## Design
 
-- `recurring_payments.amount_changes`: `[{"from":"yyyy-MM-01","amount":N|null}]`, like `day_changes`. The latest one on or
+- `recurring_payments.amount_changes`: `[{"from":"yyyy-MM-01","amount":N|null,"currency":"TRY"}]`, like `day_changes`. The latest one on or
   before a month wins; null goes back to typing. A request names the column only when an amount is set, so
   everything else works before the column exists.
 - `recurringOccurrenceForMonth` falls back to it, so the calendar, reports, widget and reminders follow.
-- `PUT /api/recurring/[id]/day-forward` also takes `amount`; `PATCH /api/recurring/[id]` takes `amount` and `amount_from`.
+- `PUT /api/recurring/[id]/day-forward` also takes `amount`; `PATCH /api/recurring/[id]` takes `amount`, `amount_currency` and `amount_from`.
 
 ## Approaches
 

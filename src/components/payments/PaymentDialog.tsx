@@ -11,7 +11,7 @@ import { quickEditAmounts, type EditDraft } from "@/lib/amount-lines";
 import { bankById } from "@/lib/banks";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
-import { canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
 import { useLang } from "@/lib/i18n";
 import { formatMoneyTotals } from "@/lib/money";
 import { installmentOccurrences } from "@/lib/payments";
@@ -197,7 +197,7 @@ export default function PaymentDialog({
             {t.installmentDate}
             <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
           </label>
-          {canApplyForward(o, date, initialDate, amounts) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
+          {canApplyForward(o, date, initialDate, amounts) ? <DayScope value={scope} recurring={recurring} withAmount={amountGoesForward(o, amounts)} onChange={setScope} /> : null}
           <button type="submit" disabled={busy} className={`${button.primary} ${dialogSize}`}>
             {busy ? t.saving : t.save}
           </button>

@@ -6,13 +6,18 @@ import { isPureDayChange } from "./payments";
 function changedMonthlyAmount(o: Occurrence, amounts: CurrencyAmount[] | null): number | null {
   if (!o.seriesAmount || amounts?.length !== 1) return null;
   const [{ currency, amount }] = amounts;
-  return currency === o.seriesAmount.currency && amount !== o.amount ? amount : null;
+  return currency === o.seriesAmount.currency && (amount !== o.amount || currency !== o.currency) ? amount : null;
+}
+
+// Whether the amount goes along when the edit holds for the following occurrences too; else only the day does.
+export function amountGoesForward(o: Occurrence, amounts: CurrencyAmount[] | null): boolean {
+  return changedMonthlyAmount(o, amounts) !== null;
 }
 
 // Whether an edit can also hold for the following occurrences. A date moved to another month cannot.
 // `amounts` is what would be saved, null while it cannot be.
 export function canApplyForward(o: Occurrence, date: string, initialDate: string, amounts: CurrencyAmount[] | null): boolean {
-  return isPureDayChange(date, initialDate) || (date === initialDate && changedMonthlyAmount(o, amounts) !== null);
+  return isPureDayChange(date, initialDate) || (date === initialDate && amountGoesForward(o, amounts));
 }
 
 // Transport builder for the occurrence edit modal. It maps an occurrence edit to the

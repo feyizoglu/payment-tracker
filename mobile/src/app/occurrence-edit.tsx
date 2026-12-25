@@ -1,4 +1,4 @@
-import { canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { ALLOWED_CURRENCIES, getCurrencySymbol, getOccurrencesForMonth, recurringOccurrenceForMonth } from "@ptracker/shared/payments";
 import type { Occurrence, Payment, RecurringPayment } from "@ptracker/shared/types";
@@ -163,7 +163,7 @@ export default function OccurrenceEditScreen() {
 
           {showScope ? (
             <RadioGroup
-              label={t.editScopeLabel}
+              label={amountGoesForward(occurrence, typed) ? t.editScopeLabelAmount : t.editScopeLabel}
               value={scope}
               options={[
                 { value: "one", label: t.scopeThisOnly },

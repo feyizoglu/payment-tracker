@@ -154,9 +154,7 @@ export function EditRecurringDialog({ recurring, period, ...actions }: Props & {
             className={amountInput}
           />
           <span className="text-[13px] font-normal text-gray-600">
-            {form.shownAmount
-              ? fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) })
-              : t.recurringAmountHint}
+            {fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) })}
           </span>
         </label>
         <div className="flex gap-2">

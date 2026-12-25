@@ -1,6 +1,6 @@
 import { quickEditAmounts, type EditDraft } from "@ptracker/shared/amount-lines";
 import { bankById } from "@ptracker/shared/banks";
-import { canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@ptracker/shared/edit-occurrence";
 import { useLang } from "@ptracker/shared/i18n";
 import { formatMoneyTotals } from "@ptracker/shared/money";
 import { installmentOccurrences } from "@ptracker/shared/payments";
@@ -216,7 +216,7 @@ function SheetBody({
           />
           {canApplyForward(o, date, initialDate, amounts) ? (
             <RadioGroup
-              label={t.editScopeLabel}
+              label={amountGoesForward(o, amounts) ? t.editScopeLabelAmount : t.editScopeLabel}
               value={scope}
               options={[
                 { value: "one", label: t.scopeThisOnly },

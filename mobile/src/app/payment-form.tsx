@@ -176,7 +176,7 @@ export default function PaymentFormScreen() {
 
       {isRecurring ? (
         <>
-          <Field label={t.monthlyAmountOptional}>
+          <Field label={t.monthlyAmountOptional} hint={t.recurringAmountHint}>
             <View className="flex-row items-center gap-2">
               <View className="flex-1">
                 <TextField
@@ -192,7 +192,6 @@ export default function PaymentFormScreen() {
                 <SelectField value={form.currency} options={currencyOptions} onChange={(next) => set("currency", next)} large />
               </View>
             </View>
-            <Text className="text-xs text-gray-600">{t.recurringAmountHint}</Text>
           </Field>
           <MonthField
             label={t.endMonthOptional}

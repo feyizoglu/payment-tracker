@@ -102,7 +102,7 @@ describe("AmountLinesDialog", () => {
   });
 
   it("asks about the later months once the monthly amount is changed, and sends it from this month on", async () => {
-    const dues: RecurringPayment = { ...rent, entries: [], amount_changes: [{ from: "2026-01-01", amount: 1000 }] };
+    const dues: RecurringPayment = { ...rent, entries: [], amount_changes: [{ from: "2026-01-01", amount: 1000, currency: "TRY" }] };
     const month: Occurrence = { ...occurrence, amount: 1000, seriesAmount: { currency: "TRY", amount: 1000 }, amountFromSeries: true };
     const fetch = stubFetch(() => ({}));
     await mount(

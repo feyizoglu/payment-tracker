@@ -10,7 +10,7 @@ import { button, dialogSize, input, label } from "@/components/ui/styles";
 import { formAmounts, initialAmountLines, withDraft, type AmountLine, type EditDraft } from "@/lib/amount-lines";
 import { formatDayLong } from "@/lib/calendar";
 import { toIsoDate } from "@/lib/dates";
-import { canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
+import { amountGoesForward, canApplyForward, decideEditSubmit } from "@/lib/edit-occurrence";
 import { useLang } from "@/lib/i18n";
 import { sendJson } from "@/lib/send-json";
 import type { Occurrence, Payment, RecurringPayment } from "@/types";
@@ -74,7 +74,7 @@ export default function AmountLinesDialog({
           {t.installmentDate}
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
-        {canApplyForward(o, date, initialDate, typed) ? <DayScope value={scope} recurring={recurring} onChange={setScope} /> : null}
+        {canApplyForward(o, date, initialDate, typed) ? <DayScope value={scope} recurring={recurring} withAmount={amountGoesForward(o, typed)} onChange={setScope} /> : null}
         <div className="space-y-2">
           <p className="text-sm font-medium text-gray-700">{t.amounts}</p>
           {lines.map((line, i) => (

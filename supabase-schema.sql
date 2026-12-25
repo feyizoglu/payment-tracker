@@ -500,8 +500,8 @@ revoke all on function assets_check(uuid, jsonb) from public, anon, authenticate
 alter table payments add column if not exists bank text;
 alter table recurring_payments add column if not exists bank text;
 
--- The monthly amount of a recurring series over time: [{"from":"yyyy-MM-01","amount":N|null}, ...]. The latest
--- entry with from<=period wins, a month's own amount in recurring_entries goes before it, and null
+-- The monthly amount of a recurring series over time: [{"from":"yyyy-MM-01","amount":N|null,
+-- "currency":"TRY"}, ...]. The latest entry with from<=period wins, a month's own amount in recurring_entries goes before it, and null
 -- means that the amount is typed in every month.
 alter table recurring_payments add column if not exists amount_changes jsonb;
 

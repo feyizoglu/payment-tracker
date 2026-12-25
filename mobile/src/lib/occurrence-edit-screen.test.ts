@@ -169,7 +169,7 @@ describe("OccurrenceEditScreen submit", () => {
 
   it("asks about the later months once the monthly amount is changed, and sends it from this month on", async () => {
     state.recurrings = [
-      { id: "r1", team_id: null, user_id: "u1", name: "Dues", currency: "TRY", day_of_month: 1, start_month: "2026-01-01", end_month: null, created_at: "", amount_changes: [{ from: "2026-01-01", amount: 1000 }], entries: [] },
+      { id: "r1", team_id: null, user_id: "u1", name: "Dues", currency: "TRY", day_of_month: 1, start_month: "2026-01-01", end_month: null, created_at: "", amount_changes: [{ from: "2026-01-01", amount: 1000, currency: "TRY" }], entries: [] },
     ];
     state.draft = { kind: "recurring", sourceId: "r1", installmentIndex: "", period: "2027-01-01", dueDate: "2027-01-01" };
     root = createRoot(container());

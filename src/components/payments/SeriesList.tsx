@@ -157,7 +157,7 @@ function RecurringRow({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-gray-600">
           <span>{fillTemplate(t.planDay, { day: String(recurringDay(recurring)) })}</span>
           <span className="tabular-nums">
-            {monthly === null ? recurring.currency : `${formatMoney(monthly, recurring.currency, t.numberLocale)}${t.perMonth}`}
+            {monthly ? `${formatMoney(monthly.amount, monthly.currency, t.numberLocale)}${t.perMonth}` : recurring.currency}
           </span>
           <span>{end ? fillTemplate(t.planEnds, { month: formatMonthYear(end.year, end.month - 1, lang) }) : t.planNoEnd}</span>
           <PersonTag people={people} userId={recurring.user_id} meId={meId} you={t.you} />

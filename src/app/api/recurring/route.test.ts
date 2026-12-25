@@ -25,7 +25,7 @@ beforeEach(() => {
 describe("POST /api/recurring", () => {
   it("stores the monthly amount from the first month on", async () => {
     expect((await add({ amount: 1000 })).status).toBe(201);
-    expect(insert.mock.lastCall![0]).toMatchObject({ day_of_month: 5, start_month: "2026-12-01", amount_changes: [{ from: "2026-12-01", amount: 1000 }] });
+    expect(insert.mock.lastCall![0]).toMatchObject({ day_of_month: 5, start_month: "2026-12-01", amount_changes: [{ from: "2026-12-01", amount: 1000, currency: "TRY" }] });
   });
 
   it("does not name the column without an amount", async () => {

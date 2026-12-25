@@ -134,11 +134,7 @@ export default function EditRecurringScreen() {
             onChangeText={(next) => set("amount", next)}
             placeholder="0,00"
             numeric
-            hint={
-              form.shownAmount && from
-                ? fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) })
-                : t.recurringAmountHint
-            }
+            hint={from ? fillTemplate(t.monthlyAmountFrom, { month: formatMonthYear(from.year, from.month - 1, lang) }) : undefined}
           />
 
           <TextField

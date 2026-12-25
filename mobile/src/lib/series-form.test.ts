@@ -152,12 +152,17 @@ describe("request bodies", () => {
   });
 
   it("sends the monthly amount only when it was changed, never from before the start, and null when it was cleared", () => {
-    const dues = { ...recurring, start_month: "2030-01-01", amount_changes: [{ from: "2030-01-01", amount: 1000 }] };
+    const dues = { ...recurring, start_month: "2030-01-01", amount_changes: [{ from: "2030-01-01", amount: 1000, currency: "TRY" }] };
     const state = recurringSeriesState(dues);
     expect(state.amount).toBe("1000");
     expect(recurringSeriesToBody(state, dues)).not.toHaveProperty("amount");
     expect(recurringSeriesToBody({ ...state, amount: "1.200,50" }, dues)).toMatchObject({ amount: 1200.5, amount_from: "2030-01-01" });
     expect(recurringSeriesToBody({ ...state, amount: "" }, dues).amount).toBeNull();
+    expect(recurringSeriesToBody({ ...state, amount: "1.000,00" }, dues)).not.toHaveProperty("amount");
+    // The new currency counts from the same month as an amount would.
+    expect(recurringSeriesToBody({ ...state, currency: "USD" }, dues)).toMatchObject({ currency: "USD", amount: 1000, amount_currency: "USD", amount_from: "2030-01-01" });
+    // Opened from a month in the earlier currency, saving something else leaves the series' currency.
+    expect(recurringSeriesToBody({ ...state, name: "New" }, { ...dues, currency: "USD" }).currency).toBe("USD");
   });
 
   it("keeps the earlier day changes unless the day itself is edited", () => {

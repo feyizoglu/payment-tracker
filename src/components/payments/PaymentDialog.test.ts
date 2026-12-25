@@ -107,6 +107,8 @@ describe("PaymentDialog", () => {
     await click("Edit this installment");
     expect(nodes("fieldset")).toHaveLength(0);
     await type({ type: "date" }, "2026-03-20");
+    await type(AMOUNT, "120");
+    expect(shows("Apply the day change to")).toBe(true);
     await type({ type: "radio" }, "on", 1);
     await submit();
     expect(sent(fetch)).toMatchObject({ url: "/api/payments/p-1/day-forward", body: { day: 20 } });
@@ -123,6 +125,7 @@ describe("PaymentDialog", () => {
     await click("Edit this month");
     expect(nodes("fieldset")).toHaveLength(0);
     await type(AMOUNT, "1200");
+    expect(shows("Apply the change to")).toBe(true);
     await type({ type: "radio" }, "on", 1);
     await submit();
     expect(sent(fetch)).toMatchObject({ url: "/api/recurring/r-1/day-forward", body: { period: "2026-03-01", amount: 1200 } });

@@ -4,3 +4,9 @@ export function readMonthlyAmount(value: unknown): number | null | undefined | f
   if (value === undefined || value === null) return value;
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : false;
 }
+
+// 'yyyy-MM' or 'yyyy-MM-dd' as the first day of that month; null when it is not a month.
+export function readMonth(value: unknown): string | null {
+  const match = /^(\d{4}-(?:0[1-9]|1[0-2]))(?:-\d{2})?$/.exec(String(value));
+  return match ? `${match[1]}-01` : null;
+}

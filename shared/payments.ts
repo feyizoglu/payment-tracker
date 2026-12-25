@@ -159,20 +159,17 @@ export function upsertDayChange(
 }
 
 // The monthly amount of a recurring payment in a given month (0-indexed), null when it has none.
-export function effectiveAmountForMonth(r: RecurringPayment, year: number, month: number): number | null {
+export function effectiveAmountForMonth(r: RecurringPayment, year: number, month: number): CurrencyAmount | null {
   const period = `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const applied = (r.amount_changes ?? []).filter((c) => c.from <= period).sort((a, b) => a.from.localeCompare(b.from));
-  return applied.at(-1)?.amount ?? null;
+  const { amount = null, currency = "TRY" } = applied.at(-1) ?? {};
+  return amount === null ? null : { currency, amount };
 }
 
 // Sets the monthly amount from a month on. It holds for every later month, so changes planned for them go.
-export function setAmountFrom(
-  existing: AmountChange[] | null | undefined,
-  from: string,
-  amount: number | null
-): AmountChange[] {
-  const earlier = (existing ?? []).filter((c) => c.from < from).sort((a, b) => a.from.localeCompare(b.from));
-  return amount === null && earlier.length === 0 ? [] : [...earlier, { from, amount }];
+export function setAmountFrom(existing: AmountChange[] | null | undefined, change: AmountChange): AmountChange[] {
+  const earlier = (existing ?? []).filter((c) => c.from < change.from).sort((a, b) => a.from.localeCompare(b.from));
+  return change.amount === null && earlier.length === 0 ? [] : [...earlier, change];
 }
 
 // Forward installment due-date overrides: for indices [fromIndex, total-1], each
@@ -273,14 +270,12 @@ export function recurringOccurrenceForMonth(
     sourceId: r.id,
     name: r.name,
     bank: r.bank,
-    currency: lines ? (lines[0].currency ?? "TRY") : (r.currency ?? "TRY"),
+    currency: lines ? (lines[0].currency ?? "TRY") : ownAmount === null && monthly ? monthly.currency : (r.currency ?? "TRY"),
     user_id: r.user_id,
     team_id: r.team_id,
     dueDate,
-    amount: ownAmount ?? monthly,
-    ...(monthly === null
-      ? {}
-      : { seriesAmount: { currency: r.currency ?? "TRY", amount: monthly }, amountFromSeries: ownAmount === null }),
+    amount: ownAmount ?? monthly?.amount ?? null,
+    ...(monthly ? { seriesAmount: monthly, amountFromSeries: ownAmount === null } : {}),
     isPaid: entry?.is_paid ?? false,
     overridden,
     period,
