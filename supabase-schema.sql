@@ -550,8 +550,9 @@ alter table event_expense_shares add constraint event_expense_shares_filled chec
 alter table event_settlements drop constraint if exists event_settlements_filled;
 alter table event_settlements add constraint event_settlements_filled check (num_nonnulls(amount_minor, amount_minor_enc) > 0);
 
--- Goes up with every change of an event's expenses and settlements, so that a balance computed by the
--- server can be told apart from one that is out of date.
+-- Goes up with every change of a balance, so that one computed by the server can be told apart from one that
+-- is out of date. Other changes must not touch the event: account_delete clears created_by in events the person
+-- has left without locking them, and would deadlock with an edit.
 alter table events add column if not exists ledger_version bigint not null default 0;
 
 create or replace function event_ledger_changed()
@@ -567,10 +568,12 @@ end;
 $$;
 
 drop trigger if exists event_expenses_ledger on event_expenses;
-create trigger event_expenses_ledger after insert or update or delete on event_expenses
+create trigger event_expenses_ledger
+  after insert or delete or update of amount_minor, amount_minor_enc, currency, paid_by on event_expenses
   for each row execute function event_ledger_changed();
 drop trigger if exists event_settlements_ledger on event_settlements;
-create trigger event_settlements_ledger after insert or update or delete on event_settlements
+create trigger event_settlements_ledger
+  after insert or delete or update of amount_minor, amount_minor_enc, currency, from_participant, to_participant on event_settlements
   for each row execute function event_ledger_changed();
 
 -- The encrypted forms of event_expense_insert, event_expense_replace, event_settlement_insert and assets_check.

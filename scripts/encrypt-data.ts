@@ -44,7 +44,9 @@ async function main() {
   failOn(reports, mode === "seal");
   // A row that moved between two pages meanwhile would have been missed.
   if (mode === "clear") {
-    const left = (await run("check")).filter((report) => report.both || report.plainOnly || report.problems.length);
+    const after = await run("check");
+    failOn(after, false);
+    const left = after.filter((report) => report.both);
     if (left.length) throw new Error(`Plain values are left in ${left.map((report) => report.table).join(", ")}: run clear again`);
   }
 }

@@ -76,6 +76,17 @@ describe("the encrypt-data script", () => {
     expect(exit.mock.calls).toEqual([[1]]);
   });
 
+  it("says so when the clear left a value that is not encrypted", async () => {
+    let checks = 0;
+    encryptTable.mockImplementation(async (_db: unknown, table: SealedTable, mode: string) => {
+      if (mode === "check" && table === "assets") checks++;
+      return { table, rows: 1, plainOnly: table === "assets" && checks > 1 ? 1 : 0, both: 0, sealed: 1, written: 0, problems: [] };
+    });
+    await run("clear");
+    expect(console.error).toHaveBeenCalledWith("assets: 1 values are not encrypted");
+    expect(exit.mock.calls).toEqual([[1]]);
+  });
+
   it("says when a plain value is left after a clear", async () => {
     reported = { assets: { both: 1 } };
     await run("clear");

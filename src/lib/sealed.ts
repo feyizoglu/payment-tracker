@@ -31,6 +31,9 @@ const SUFFIX = "_enc";
 /** A value that its column cannot hold. */
 export class SealError extends Error {}
 
+/** A stored value that this key cannot read. A missing key is not one: that is a setup error. */
+export class UnreadableError extends Error {}
+
 function key(): Buffer {
   const bytes = Buffer.from(process.env.DATA_ENCRYPTION_KEY ?? "", "base64");
   if (bytes.length !== 32) throw new Error("DATA_ENCRYPTION_KEY must be 32 bytes in base64");
@@ -45,14 +48,19 @@ function encrypt(field: string, value: unknown): string {
   return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
 }
 
-function decrypt(field: string, sealed: unknown): unknown {
-  const [version, iv, body] = String(sealed).split(".");
-  const bytes = Buffer.from(body ?? "", "base64url");
-  if (version !== "v1" || bytes.length <= 16) throw new Error(`Unreadable ${field}`);
-  const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"), { authTagLength: 16 });
-  decipher.setAAD(Buffer.from(field));
-  decipher.setAuthTag(bytes.subarray(-16));
-  return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]).toString("utf8"));
+function decrypt(field: string, sealed: unknown, id: unknown): unknown {
+  const secret = key();
+  try {
+    const [version, iv, body] = String(sealed).split(".");
+    const bytes = Buffer.from(body, "base64url");
+    if (version !== "v1" || bytes.length <= 16) throw new Error("not a sealed value");
+    const decipher = createDecipheriv("aes-256-gcm", secret, Buffer.from(iv, "base64url"), { authTagLength: 16 });
+    decipher.setAAD(Buffer.from(field));
+    decipher.setAuthTag(bytes.subarray(-16));
+    return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]).toString("utf8"));
+  } catch {
+    throw new UnreadableError(`${field} of row ${id ?? "without id"} cannot be decrypted`);
+  }
 }
 
 // The checks and the rounding a numeric column did.
@@ -60,8 +68,9 @@ function toColumn(field: string, kind: Kind, value: unknown): unknown {
   if (kind.type === "json") return value;
   if (kind.type === "text") return String(value);
   const number = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
-  const shifted = Number(`${number}e${kind.scale}`);
-  const rounded = Number.isNaN(shifted) ? Number(number.toFixed(kind.scale)) : Number(`${Math.round(shifted)}e-${kind.scale}`);
+  // Halves go away from zero, also below it.
+  const shifted = Number(`${Math.abs(number)}e${kind.scale}`);
+  const rounded = Number.isNaN(shifted) ? Number(number.toFixed(kind.scale)) : Number(`${Math.round(shifted)}e-${kind.scale}`) * (number < 0 ? -1 : 1);
   if (!Number.isFinite(rounded) || Math.abs(rounded) >= kind.max || rounded < (kind.min ?? -Infinity)) {
     throw new SealError(`Invalid ${field}`);
   }
@@ -104,7 +113,7 @@ export function open<T>(data: T): T {
       continue;
     }
     const field = name.slice(0, -SUFFIX.length);
-    if (value != null) out[field] = decrypt(field, value);
+    if (value != null) out[field] = decrypt(field, value, row.id);
     else if (!(field in row)) out[field] = null;
   }
   return out as T;
@@ -115,7 +124,8 @@ export function openEach<T extends { id: string }>(table: SealedTable, rows: T[]
   return rows.flatMap((row) => {
     try {
       return [open(row)];
-    } catch {
+    } catch (e) {
+      if (!(e instanceof UnreadableError)) throw e;
       errors.push(`${table} ${row.id}: cannot be decrypted`);
       return [];
     }

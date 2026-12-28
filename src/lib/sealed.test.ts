@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { open, openEach, seal, sealInput, whereEmpty, whereUnchanged } from "./sealed";
+import { open, openEach, seal, sealInput, UnreadableError, whereEmpty, whereUnchanged } from "./sealed";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -58,6 +58,8 @@ describe("numbers", () => {
     ["payments", 1.005, 1.01],
     ["payments", "12.5", 12.5],
     ["payments", 0.0000001, 0],
+    ["payments", -1.005, -1.01],
+    ["payments", -12.344, -12.34],
     ["assets", 5.12345, 5.1235],
     ["assets", 9999999999999, 9999999999999],
   ] as const)("rounds %s %s to %s as the column did", (table, amount, stored) => {
@@ -86,6 +88,23 @@ describe("openEach", () => {
     ];
     expect(openEach("recurring_payments", rows, errors)).toEqual([{ id: "a", name: "Rent" }, { id: "d", name: "Power" }]);
     expect(errors).toEqual(["recurring_payments b: cannot be decrypted", "recurring_payments c: cannot be decrypted"]);
+  });
+});
+
+describe("an unreadable value", () => {
+  it("is named by its field and its row, at any depth", () => {
+    expect(() => open([{ id: "p1", overrides: [{ id: "o1", amount_enc: "v1.bad.bad" }] }])).toThrow(
+      new UnreadableError("amount of row o1 cannot be decrypted")
+    );
+    expect(() => open({ amount_enc: "junk" })).toThrow(UnreadableError);
+  });
+
+  it("is not what a missing key looks like", () => {
+    const row = { id: "a", ...seal("payments", { name: "Rent" }) };
+    vi.stubEnv("DATA_ENCRYPTION_KEY", "");
+    const errors: string[] = [];
+    expect(() => openEach("payments", [row], errors)).toThrow("DATA_ENCRYPTION_KEY must be 32 bytes in base64");
+    expect(errors).toEqual([]);
   });
 });
 

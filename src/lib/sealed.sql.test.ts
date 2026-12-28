@@ -117,6 +117,18 @@ describe("settlements", () => {
     expect(await rows("select id from event_expenses union all select id from event_settlements")).toEqual([]);
   });
 
+  it("does not call a balance out of date for a change that leaves it alone", async () => {
+    const expense = await addExpense();
+    await settle(await version());
+    const before = await version();
+    await db.query("update event_expenses set created_by = null, description_enc = 'd2' where id = $1", [expense]);
+    await db.query("update event_settlements set created_by = null");
+    expect(await version()).toBe(before);
+    await db.query("update event_expenses set currency = 'EUR' where id = $1", [expense]);
+    await db.query("update event_settlements set amount_minor_enc = 'm2'");
+    expect(await version()).toBe(before + 2);
+  });
+
   it("refuses an event that is gone, and lets one with expenses be deleted", async () => {
     await addExpense();
     await db.query("delete from events where id = $1", [TRIP]);

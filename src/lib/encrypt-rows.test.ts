@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encryptTable, type Mode } from "./encrypt-rows";
 import { open, seal } from "./sealed";
 
@@ -52,7 +52,14 @@ beforeEach(() => {
   ];
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("encryptTable", () => {
+  it("names a missing key instead of calling every value unreadable", async () => {
+    vi.stubEnv("DATA_ENCRYPTION_KEY", "");
+    await expect(run("check")).rejects.toThrow("DATA_ENCRYPTION_KEY");
+  });
+
   it("encrypts, then checks, then empties the plain values, and the app reads the same all along", async () => {
     const before = open(rows);
     expect(await run("seal")).toMatchObject({ rows: 3, plainOnly: 2, sealed: 2, written: 2, problems: [] });

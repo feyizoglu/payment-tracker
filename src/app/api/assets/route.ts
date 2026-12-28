@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ASSETS_CHANGED_ERROR, MAX_ASSET_AMOUNT, type CheckItem } from "@/lib/asset-check";
 import { isUuid, jsonError, readJson } from "@/lib/events-api";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
 import { open, seal, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(open(data));
+  return openedJson("GET /api/assets", data);
 }
 
 const MAX_ITEMS = 500;

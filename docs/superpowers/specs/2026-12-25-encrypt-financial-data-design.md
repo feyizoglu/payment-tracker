@@ -35,13 +35,16 @@ holds the key can still decrypt, and the privacy page says so.
 ## Rollout
 
 1. Backup. 2. `supabase-schema.sql` (only adds; the running code keeps working). 3. Key in Vercel. 4. Deploy.
-5. `scripts/encrypt-data.ts seal`: fills `x_enc`, keeps the plain value. 6. `check`. 7. `clear`: empties the plain
+5. Add a payment in the deployed app: the script takes its key for the app's key only when it can read that value.
+6. `scripts/encrypt-data.ts seal`: fills `x_enc`, keeps the plain value. 7. `check`. 8. `clear`: empties the plain
 columns, only after the owner's yes. Dropping the empty columns and the old functions is a later change.
 
 After step 4 the previous version of the code cannot read new rows, so problems are fixed forward.
 
 ## Limits
 
+- Encryption hides values from someone who reads the database. Someone who can also write to it could copy one
+  row's encrypted value into another row unnoticed.
 - A lost key loses the data. The owner keeps a copy in a password manager.
 - Supabase backups from before `clear` hold plain text until they expire.
 - Reminder pushes carry payment names and amounts through Expo and the browsers' push services.

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
 import { open, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(open(data));
+  return openedJson("GET /api/payments", data);
 }
 
 export async function POST(req: NextRequest) {

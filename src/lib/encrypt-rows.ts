@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { open, seal, SEALED, whereUnchanged, type SealedTable } from "./sealed";
+import { open, seal, SEALED, UnreadableError, whereUnchanged, type SealedTable } from "./sealed";
 
 type Row = Record<string, unknown>;
 
@@ -56,7 +56,8 @@ export async function encryptTable(db: SupabaseClient, table: SealedTable, mode:
     let value: unknown;
     try {
       value = open({ [`${field}_enc`]: encrypted } as Row)[field];
-    } catch {
+    } catch (e) {
+      if (!(e instanceof UnreadableError)) throw e;
       report.problems.push(`${where}: cannot be decrypted`);
       return;
     }
