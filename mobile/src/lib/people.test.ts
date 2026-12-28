@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { hashColor } from "@ptracker/shared/economy";
 import type { Team, TeamMember } from "@ptracker/shared/types";
-import { buildPeople, personColor } from "./people";
+import { buildPeople, calendarKey, payersOf, personColor } from "./people";
 
 function member(user_id: string, name: string | null, color?: string | null): TeamMember {
   return {
@@ -44,5 +44,36 @@ describe("buildPeople", () => {
 describe("personColor", () => {
   it("hashes an unknown user id", () => {
     expect(personColor({}, "ghost")).toBe(hashColor("ghost"));
+  });
+});
+
+describe("payersOf", () => {
+  const person = { name: "A", color: "#3B82F6" };
+
+  it("puts the user first even when a teammate's id sorts before theirs", () => {
+    expect(payersOf([{ user_id: "a1" }, { user_id: "z9" }], { a1: person, z9: person }, "z9")).toEqual(["z9", "a1"]);
+  });
+
+  it("returns a person with several payments once", () => {
+    expect(payersOf([{ user_id: "u2" }, { user_id: "me" }, { user_id: "u2" }], { me: person, u2: person }, "me")).toEqual(["me", "u2"]);
+  });
+
+  it("claims a day for nobody when one of its payers is not known", () => {
+    expect(payersOf([{ user_id: "me" }, { user_id: "ghost" }], { me: person }, "me")).toEqual([]);
+  });
+
+  it("keeps two teammates in one order whichever payment comes first", () => {
+    const people = { a1: person, b2: person };
+    expect(payersOf([{ user_id: "b2" }, { user_id: "a1" }], people, "me")).toEqual(["a1", "b2"]);
+    expect(payersOf([{ user_id: "a1" }, { user_id: "b2" }], people, "me")).toEqual(["a1", "b2"]);
+  });
+});
+
+describe("calendarKey", () => {
+  const person = { name: "A", color: "#3B82F6" };
+
+  it("still names the known people of a month that also has an unknown one", () => {
+    const month = [{ user_id: "ghost" }, { user_id: "u2" }, { user_id: "me" }];
+    expect(calendarKey(month, { me: person, u2: person }, "me")).toEqual(["me", "u2"]);
   });
 });

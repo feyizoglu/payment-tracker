@@ -355,7 +355,7 @@ function Dashboard() {
               </div>
             </div>
             <div className={`flex-col gap-5 lg:flex lg:w-80 lg:shrink-0 ${view === "calendar" ? "flex" : "hidden"}`}>
-              <MonthCalendar year={year} month={month} meId={meId} occurrences={occurrences} day={day} onSelectDay={selectDay} onOpen={openPayment} />
+              <MonthCalendar year={year} month={month} people={people} meId={meId} occurrences={occurrences} day={day} onSelectDay={selectDay} onOpen={openPayment} />
               <PayUntil payments={shownPayments} recurrings={shownRecurrings} />
             </div>
           </div>

@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import MonthCalendar from "@/components/payments/MonthCalendar";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, mount, nodes, shows, unmount } from "@/test-utils/host";
+import { click, mount, nodes, shows, textOf, unmount } from "@/test-utils/host";
 import type { Occurrence } from "@/types";
 
 const loan: Occurrence = {
@@ -18,13 +18,14 @@ const bill: Occurrence = {
   kind: "recurring", sourceId: "r-1", name: "Power", currency: "TRY", user_id: "u-1", team_id: null,
   dueDate: new Date(2026, 2, 24), amount: null, isPaid: false, period: "2026-03-01",
 };
+const people = { "u-1": { name: "Ada", color: "#10B981" }, "u-2": { name: "Cansu", color: "#3B82F6" } };
 const calls = { onSelectDay: vi.fn(), onOpen: vi.fn() };
 const render = (day: Date, occurrences = [loan, bill]) =>
   mount(
     createElement(
       LanguageProvider,
       { initialLang: "en" },
-      createElement(MonthCalendar, { year: 2026, month: 2, meId: "u-1", occurrences, day, ...calls })
+      createElement(MonthCalendar, { year: 2026, month: 2, people, meId: "u-1", occurrences, day, ...calls })
     )
   );
 
@@ -60,6 +61,42 @@ describe("MonthCalendar", () => {
   it("does not ask for the amount of someone else's payment", async () => {
     await render(new Date(2026, 2, 24), [{ ...bill, user_id: "u-2" }]);
     expect([shows("No amount"), shows("Enter amount")]).toEqual([true, false]);
+  });
+
+  it("tints a shared day with both people's colours, the user first, and names them", async () => {
+    await render(new Date(2026, 2, 15), [{ ...loan, user_id: "u-2" }, { ...loan, sourceId: "p-2" }]);
+    const tints = nodes("span").filter((n) => n.props["data-payer"]);
+    expect(tints.map((n) => (n.props.style as { backgroundColor: string }).backgroundColor)).toEqual(["#10B981", "#3B82F6"]);
+    expect([shows("You"), shows("Cansu")]).toEqual([true, true]);
+  });
+
+  it("names the month's payers with their colours in the key when the selected day is empty", async () => {
+    await render(new Date(2026, 2, 10), [{ ...loan, user_id: "u-2" }, { ...loan, sourceId: "p-2" }]);
+    const swatches = nodes("span").filter((n) => n.props.style && !n.props["data-payer"]);
+    expect(swatches.map((n) => [textOf(n.props.children), (n.props.style as { backgroundColor: string }).backgroundColor])).toEqual([
+      ["A", "#10B981"],
+      ["C", "#3B82F6"],
+    ]);
+    expect([shows("You"), shows("Cansu")]).toEqual([true, true]);
+  });
+
+  it("outlines today only", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 12, 12) });
+    try {
+      await render(new Date(2026, 2, 15));
+    } finally {
+      vi.useRealTimers();
+    }
+    const outlined = nodes("span").filter((n) => {
+      const [layer] = [n.props.children].flat() as { props?: { className?: string } }[];
+      return layer?.props?.className?.includes("border-2 border-blue-600");
+    });
+    expect(outlined.map((n) => textOf(n.props.children))).toEqual(["12"]);
+  });
+
+  it("names the owner of each payment on the selected day", async () => {
+    await render(new Date(2026, 2, 15), [loan]);
+    expect(nodes("span").filter((n) => n.props.children === "You")).toHaveLength(1);
   });
 
   it("counts a payment made in two currencies once", async () => {
