@@ -22,7 +22,7 @@ import {
   updateEvent,
 } from "./events-repo";
 
-type Result = { data?: unknown; error?: { message: string; code?: string } | null; count?: number | null };
+type Result = { data?: unknown; error?: { message: string; code?: string } | null; count?: number | null; after?: Promise<void> };
 type Call = { table: string; ops: [string, unknown[]][] };
 
 function fakeDb(results: Record<string, Result[]>) {
@@ -39,10 +39,10 @@ function fakeDb(results: Record<string, Result[]>) {
     from(table: string) {
       const call: Call = { table, ops: [] };
       calls.push(call);
-      const result = (results[table] ?? []).shift() ?? {};
+      const { after, ...result } = (results[table] ?? []).shift() ?? {};
       const builder: Record<string, unknown> = {
         then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
-          Promise.resolve({ data: null, error: null, ...result }).then(resolve, reject),
+          Promise.resolve(after).then(() => ({ data: null, error: null, ...result })).then(resolve, reject),
       };
       for (const m of ["select", "insert", "update", "delete", "eq", "ilike", "in", "order", "single", "maybeSingle"]) {
         builder[m] = (...args: unknown[]) => {
@@ -184,6 +184,24 @@ describe("replaceExpense", () => {
   it("rejects when the RPC errors", async () => {
     const { db } = fakeDb({ event_expense_replace_sealed: [{ error: { message: "replace failed" } }] });
     await expect(replaceExpense(db, "x1", input, shares)).rejects.toThrow("replace failed");
+  });
+});
+
+describe.each([
+  ["insertExpense", (db: never, input: never, shares: never) => insertExpense(db, "e1", "u1", input, shares)],
+  ["replaceExpense", (db: never, input: never, shares: never) => replaceExpense(db, "x1", input, shares)],
+])("%s shares", (_name, save) => {
+  it("sends each amount only encrypted", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: "x1", error: null });
+    const input = { description: "Dinner", amount_minor: 200, currency: "TRY", paid_by: "p1", spent_on: "2026-10-16" };
+    const shares = [{ participant_id: "p1", amount_minor: 150 }, { participant_id: "p2", amount_minor: 50 }];
+    await save({ rpc } as never, input as never, shares as never);
+    expect(rpc.mock.calls.map(([, args]) => args.p_shares)).toStrictEqual([
+      [
+        { participant_id: "p1", amount_minor_enc: expect.stringMatching(/^v1\./) },
+        { participant_id: "p2", amount_minor_enc: expect.stringMatching(/^v1\./) },
+      ],
+    ]);
   });
 });
 
@@ -391,12 +409,12 @@ describe("loadEventDetail", () => {
 
 describe("insertSettlement", () => {
   const input = { from_participant: "p2", to_participant: "p1", amount_minor: 500, currency: "TRY" };
-  // p2 owes p1 `debt`.
-  const expense = (debt: number) => ({
+  // `from` owes `to` the debt.
+  const expense = (debt: number, from = "p2", to = "p1") => ({
     currency: "TRY",
-    paid_by: "p1",
+    paid_by: to,
     ...seal("event_expenses", { amount_minor: debt }),
-    shares: [{ participant_id: "p2", ...seal("event_expense_shares", { amount_minor: debt }) }],
+    shares: [{ participant_id: from, ...seal("event_expense_shares", { amount_minor: debt }) }],
   });
   const changed = { error: { message: "event changed", code: "P0410" } };
   const pay = (debts: number[], replies: Result[], settled: unknown[][] = []) => {
@@ -424,6 +442,45 @@ describe("insertSettlement", () => {
     expect(above.sent()).toEqual([]);
     const paid = { ...input, ...seal("event_settlements", { amount_minor: 1 }) };
     await expect(pay([500], [], [[paid]]).result).rejects.toBeInstanceOf(SettlementExceedsDebt);
+  });
+
+  it.each([
+    ["the receiver is owed", [expense(300), expense(200, "p2", "p3")]],
+    ["the payer owes", [expense(300), expense(200, "p3", "p1")]],
+  ])("refuses an amount above what %s when the other side is higher", async (_name, expenses) => {
+    const settle = (amount_minor: number) => {
+      const { db } = fakeDb({
+        events: [{ data: { ledger_version: 1 } }],
+        event_expenses: [{ data: expenses }],
+        event_settlement_insert_sealed: [{ data: { id: "s1" } }],
+      });
+      return insertSettlement(db, "e1", "u1", { ...input, amount_minor });
+    };
+    await expect(settle(301)).rejects.toBeInstanceOf(SettlementExceedsDebt);
+    expect(await settle(300)).toEqual({ id: "s1" });
+  });
+
+  it.each([
+    ["events", "id"],
+    ["event_expenses", "event_id"],
+    ["event_settlements", "event_id"],
+  ])("reads only this event's rows from %s", async (table, column) => {
+    const { db, calls } = fakeDb({ events: [{ data: { ledger_version: 1 } }], event_expenses: [{ data: [expense(500)] }] });
+    await insertSettlement(db, "e1", "u1", input);
+    const filters = calls.filter((c) => c.table === table).map((c) => c.ops.filter(([op]) => op === "eq"));
+    expect(filters).toEqual([[["eq", [column, "e1"]]]]);
+  });
+
+  it("starts no other read before it has the version", async () => {
+    let release!: () => void;
+    const after = new Promise<void>((resolve) => (release = resolve));
+    const { db, calls } = fakeDb({ events: [{ data: { ledger_version: 1 }, after }], event_expenses: [{ data: [expense(500)] }] });
+    const result = insertSettlement(db, "e1", "u1", input);
+    await new Promise((done) => setTimeout(done));
+    expect(calls.map((c) => c.table)).toEqual(["events"]);
+    release();
+    await result;
+    expect(calls.map((c) => c.table)).toEqual(expect.arrayContaining(["event_expenses", "event_settlements"]));
   });
 
   it("computes the debt again when the event changed meanwhile", async () => {

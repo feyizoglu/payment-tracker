@@ -8,13 +8,16 @@ let beforeWrite: () => void;
 let readError: { message: string } | null;
 let writeError: { message: string } | null;
 let matched: [string, unknown][];
+let pages: { columns: string[]; order: string[] }[];
 
 // One table in memory, with the calls the script makes.
 const db = {
   from: () => ({
-    select: () => {
+    select: (columns: string) => {
+      const page = { columns: columns.split(", "), order: [] as string[] };
+      pages.push(page);
       const query = {
-        order: () => query,
+        order: (column: string) => (page.order.push(column), query),
         range: async (from: number, to: number) => ({ data: readError ? null : structuredClone(rows.slice(from, to + 1)), error: readError }),
       };
       return query;
@@ -45,6 +48,7 @@ beforeEach(() => {
   readError = null;
   writeError = null;
   matched = [];
+  pages = [];
   rows = [
     { id: "a", amount: 12.5, amount_enc: null, amounts: null, amounts_enc: null },
     { id: "b", amount: null, amount_enc: null, amounts, amounts_enc: null },
@@ -128,5 +132,23 @@ describe("encryptTable", () => {
   it("goes on after the first page", async () => {
     rows = Array.from({ length: 501 }, (_, n) => ({ id: String(n), amount: n, amount_enc: null, amounts: null, amounts_enc: null }));
     expect(await run("seal")).toMatchObject({ rows: 501, written: 501 });
+  });
+
+  it.each([
+    ["recurring_entries", ["id", "amount", "amount_enc", "amounts", "amounts_enc"]],
+    ["event_expense_shares", ["expense_id", "participant_id", "amount_minor", "amount_minor_enc"]],
+  ] as const)("reads the keys of %s, and each field with its encrypted column", async (table, columns) => {
+    rows = [];
+    await encryptTable(db as never, table, "check");
+    expect(pages.map((page) => page.columns)).toEqual([columns]);
+  });
+
+  it.each([
+    ["recurring_entries", ["id"]],
+    ["event_expense_shares", ["expense_id", "participant_id"]],
+  ] as const)("orders every page of %s by its whole key", async (table, keys) => {
+    rows = Array.from({ length: 501 }, () => ({}));
+    await encryptTable(db as never, table, "check");
+    expect(pages.map((page) => page.order)).toEqual([keys, keys]);
   });
 });
