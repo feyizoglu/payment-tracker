@@ -7,7 +7,7 @@ vi.mock("lucide-react", async (load) => (await import("@/test-utils/host")).noIc
 
 import MonthCalendar from "@/components/payments/MonthCalendar";
 import { LanguageProvider } from "@/lib/i18n";
-import { click, mount, nodes, shows, unmount } from "@/test-utils/host";
+import { click, mount, nodes, shows, textOf, unmount } from "@/test-utils/host";
 import type { Occurrence } from "@/types";
 
 const loan: Occurrence = {
@@ -67,6 +67,16 @@ describe("MonthCalendar", () => {
     await render(new Date(2026, 2, 15), [{ ...loan, user_id: "u-2" }, { ...loan, sourceId: "p-2" }]);
     const tints = nodes("span").filter((n) => n.props["data-payer"]);
     expect(tints.map((n) => (n.props.style as { backgroundColor: string }).backgroundColor)).toEqual(["#10B981", "#3B82F6"]);
+    expect([shows("You"), shows("Cansu")]).toEqual([true, true]);
+  });
+
+  it("names the month's payers with their colours in the key when the selected day is empty", async () => {
+    await render(new Date(2026, 2, 10), [{ ...loan, user_id: "u-2" }, { ...loan, sourceId: "p-2" }]);
+    const swatches = nodes("span").filter((n) => n.props.style && !n.props["data-payer"]);
+    expect(swatches.map((n) => [textOf(n.props.children), (n.props.style as { backgroundColor: string }).backgroundColor])).toEqual([
+      ["A", "#10B981"],
+      ["C", "#3B82F6"],
+    ]);
     expect([shows("You"), shows("Cansu")]).toEqual([true, true]);
   });
 

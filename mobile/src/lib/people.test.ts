@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { hashColor } from "@ptracker/shared/economy";
 import type { Team, TeamMember } from "@ptracker/shared/types";
-import { buildPeople, personColor } from "./people";
+import { buildPeople, payersOf, personColor } from "./people";
 
 function member(user_id: string, name: string | null, color?: string | null): TeamMember {
   return {
@@ -44,5 +44,15 @@ describe("buildPeople", () => {
 describe("personColor", () => {
   it("hashes an unknown user id", () => {
     expect(personColor({}, "ghost")).toBe(hashColor("ghost"));
+  });
+});
+
+describe("payersOf", () => {
+  it("puts the user first even when a teammate's id sorts before theirs", () => {
+    expect(payersOf([{ user_id: "a1" }, { user_id: "z9" }], "z9")).toEqual(["z9", "a1"]);
+  });
+
+  it("returns a person with several payments once", () => {
+    expect(payersOf([{ user_id: "u2" }, { user_id: "me" }, { user_id: "u2" }], "me")).toEqual(["me", "u2"]);
   });
 });
