@@ -28,7 +28,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@ptracker/shared/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ptracker/shared/i18n")>()),
-  useLang: () => ({ t: { noPaymentsThisDay: "none", paymentsOnDay: "{day}, {n} payments", paymentsOnDayOne: "{day}, 1 payment" }, lang: "en" }),
+  useLang: () => ({ t: { noPaymentsThisDay: "none", you: "You", paymentsOnDay: "{day}, {n} payments", paymentsOnDayOne: "{day}, 1 payment" }, lang: "en" }),
 }));
 vi.mock("@/components/month-pager", () => ({
   MonthPager: (props: Pager & { year: number; month: number }) => {
@@ -171,19 +171,19 @@ afterEach(async () => {
 describe("PaymentsCalendar today highlight", () => {
   it("highlights today's cell when today is in the shown month", async () => {
     const all = await renderCalendar(2026, 6, []);
-    expect(circleClass(cellFor(all, 2026, 6, 2))).toContain("bg-brand");
+    expect(circleClass(cellFor(all, 2026, 6, 2))).toContain("border-brand");
   });
 
   it("does not highlight any other day of the shown month", async () => {
     const all = await renderCalendar(2026, 6, []);
-    const highlighted = all.filter((c) => circleClass(c).includes("bg-brand"));
+    const highlighted = all.filter((c) => circleClass(c).includes("border-brand"));
     expect(highlighted.map((c) => c.date.getDate())).toEqual([2]);
   });
 
   it("does not highlight today when it only appears as a trailing day of the previous month", async () => {
     const all = await renderCalendar(2026, 5, []);
     const today = cellFor(all, 2026, 6, 2);
-    expect(circleClass(today)).not.toContain("bg-brand");
+    expect(circleClass(today)).not.toContain("border-brand");
   });
 });
 
@@ -248,6 +248,28 @@ describe("PaymentsCalendar dots", () => {
     const dot = await dotOf(new Date(2026, 6, 1), true);
     expect(dot).toContain("border-green-700");
     expect(dot).not.toContain("bg-");
+  });
+});
+
+describe("PaymentsCalendar people", () => {
+  const people: People = { me: { name: "Ada", color: "#10B981" }, u2: { name: "Cansu", color: "#3B82F6" } };
+  const day = new Date(2026, 6, 10);
+  const tints = (all: Cell[], date: number) =>
+    cellFor(all, 2026, 6, date).views.filter((v) => v.testID === "payer").map((v) => (v.style as { backgroundColor: string }).backgroundColor);
+  const labels = () => rendered.records.filter((r) => r.type === "Text").map((r) => r.props.children);
+
+  it("tints a day with its owner's colour and splits a shared one, the user first", async () => {
+    const theirs = occ("a", day, "u2", false);
+    const all = await renderCalendar(2026, 6, [theirs, occ("b", day, "me", true), { ...theirs, dueDate: new Date(2026, 6, 11) }], people, [], { meId: "me" });
+    expect(tints(all, 10)).toEqual(["#10B981", "#3B82F6"]);
+    expect(tints(all, 11)).toEqual(["#3B82F6"]);
+    expect(tints(all, 12)).toEqual([]);
+    expect(labels()).toEqual(expect.arrayContaining(["You", "Cansu"]));
+  });
+
+  it("has no key when every payment is the user's own", async () => {
+    await renderCalendar(2026, 6, [occ("b", day, "me", false)], people, [], { meId: "me" });
+    expect(labels()).not.toContain("You");
   });
 });
 

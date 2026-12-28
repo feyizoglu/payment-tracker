@@ -10,7 +10,7 @@ import { MonthPager } from "@/components/month-pager";
 import { OccurrenceRow } from "@/components/occurrence-row";
 import { buildCalendarWeeks, formatDayMonth, shownCalendarDay, weekdayLabels } from "@/lib/calendar";
 import { dayKey, groupOccurrencesByDay, occurrenceKey, savingKey } from "@/lib/occurrences";
-import type { People } from "@/lib/people";
+import { calendarKey, payersOf, personColor, type People } from "@/lib/people";
 
 const DAY_HEIGHT = 50;
 
@@ -29,6 +29,8 @@ const MonthGrid = memo(function MonthGrid({
   year,
   month,
   occurrencesOf,
+  people,
+  meId,
   chosenKey,
   todayKey,
   onSelectDay,
@@ -36,6 +38,8 @@ const MonthGrid = memo(function MonthGrid({
   year: number;
   month: number;
   occurrencesOf: (year: number, month: number) => Occurrence[];
+  people: People;
+  meId?: string;
   chosenKey: string;
   todayKey: string;
   onSelectDay: (d: Date) => void;
@@ -66,10 +70,15 @@ const MonthGrid = memo(function MonthGrid({
             className={`flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${
               selected ? "border-blue-600 bg-blue-50" : "border-transparent"
             }`}>
-            <View className={`h-[26px] w-[26px] items-center justify-center rounded-full ${isToday ? "bg-brand" : ""}`}>
+            <View className={`h-[26px] w-[26px] items-center justify-center overflow-hidden rounded-full ${isToday ? "border-2 border-brand" : ""}`}>
+              <View className="absolute inset-0 flex-row">
+                {payersOf(items, meId).map((id) => (
+                  <View key={id} testID="payer" className="flex-1 opacity-35" style={{ backgroundColor: personColor(people, id) }} />
+                ))}
+              </View>
               <Text
                 className={`text-sm ${isToday || selected ? "font-bold" : "font-medium"} ${
-                  isToday ? "text-brand-fg" : inMonth ? "text-gray-900" : "text-gray-500"
+                  inMonth ? "text-gray-900" : "text-gray-500"
                 }`}>
                 {day.getDate()}
               </Text>
@@ -118,11 +127,23 @@ export function PaymentsCalendar({
   const shownKey = dayKey(shownDay);
   const byDay = useMemo(() => occurrencesByDay(occurrencesOf(year, month)), [occurrencesOf, year, month]);
   const shownItems = byDay.get(shownKey) ?? [];
+  const key = calendarKey(occurrencesOf(year, month), people, meId);
 
   const renderMonth = (y: number, m: number) => {
     // A neighbour already shows the day it will open on.
     const chosenKey = y === year && m === month ? shownKey : dayKey(shownCalendarDay(null, y, m, today));
-    return <MonthGrid year={y} month={m} occurrencesOf={occurrencesOf} chosenKey={chosenKey} todayKey={dayKey(today)} onSelectDay={onSelectDay} />;
+    return (
+      <MonthGrid
+        year={y}
+        month={m}
+        occurrencesOf={occurrencesOf}
+        people={people}
+        meId={meId}
+        chosenKey={chosenKey}
+        todayKey={dayKey(today)}
+        onSelectDay={onSelectDay}
+      />
+    );
   };
 
   return (
@@ -142,6 +163,18 @@ export function PaymentsCalendar({
           renderMonth={renderMonth}
           onShiftMonth={onShiftMonth}
         />
+        {key.length > 0 ? (
+          <View className="flex-row flex-wrap gap-x-4 gap-y-1 px-2 pt-2">
+            {key.map((id) => (
+              <View key={id} className="flex-row items-center gap-2">
+                <View className="h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: personColor(people, id) }}>
+                  <Text className="text-[10px] font-bold leading-4 text-white">{people[id].name[0]?.toUpperCase()}</Text>
+                </View>
+                <Text className="text-[13px] text-gray-600">{id === meId ? t.you : people[id].name}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       <View className="overflow-hidden rounded-[14px] border border-gray-200 bg-surface">

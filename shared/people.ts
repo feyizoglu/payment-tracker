@@ -1,5 +1,5 @@
 import { hashColor } from "./economy";
-import type { Team, User } from "./types";
+import type { Occurrence, Team, User } from "./types";
 
 export interface Person {
   name: string;
@@ -27,4 +27,17 @@ export function buildPeople(teams: Team[], me: Pick<User, "id" | "email" | "name
 
 export function personColor(people: People, userId: string): string {
   return people[userId]?.color ?? hashColor(userId);
+}
+
+// Whose payments these are, each once: the user first, then a fixed order, so a person
+// keeps the same side of a shared day all month.
+export function payersOf(occurrences: Pick<Occurrence, "user_id">[], meId?: string): string[] {
+  const ids = [...new Set(occurrences.map((o) => o.user_id))].sort();
+  return meId && ids.includes(meId) ? [meId, ...ids.filter((id) => id !== meId)] : ids;
+}
+
+// The people the calendar's key names. Someone who only sees their own payments needs no key.
+export function calendarKey(occurrences: Pick<Occurrence, "user_id">[], people: People, meId?: string): string[] {
+  const ids = payersOf(occurrences, meId).filter((id) => people[id]);
+  return ids.some((id) => id !== meId) ? ids : [];
 }
