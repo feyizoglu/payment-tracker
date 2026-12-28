@@ -267,6 +267,18 @@ describe("PaymentsCalendar people", () => {
     expect(labels()).toEqual(expect.arrayContaining(["You", "Cansu"]));
   });
 
+  it("pairs each person's initial with their colour in the key", async () => {
+    await renderCalendar(2026, 6, [occ("a", day, "u2", false), occ("b", day, "me", false)], people, [], { meId: "me" });
+    const swatches = rendered.records.flatMap((r, i) => {
+      const colour = (r.props.style as { backgroundColor?: string } | undefined)?.backgroundColor;
+      return colour && r.props.testID !== "payer" ? [[rendered.records[i + 1].props.children, colour]] : [];
+    });
+    expect(swatches).toEqual([
+      ["A", "#10B981"],
+      ["C", "#3B82F6"],
+    ]);
+  });
+
   it("leaves a day untinted when its owner's name is not known", async () => {
     const all = await renderCalendar(2026, 6, [occ("a", day, "ghost", false)], people, [], { meId: "me" });
     expect(tints(all, 10)).toEqual([]);
