@@ -168,7 +168,11 @@ export function PaymentsCalendar({
           <View className="flex-row flex-wrap gap-x-4 gap-y-1 px-2 pt-2">
             {key.map((id) => (
               <View key={id} className="shrink flex-row items-center gap-2">
-                <View className="h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: personColor(people, id) }}>
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  className="h-4 w-4 items-center justify-center rounded-full"
+                  style={{ backgroundColor: personColor(people, id) }}>
                   <Text className="text-[10px] font-bold leading-4 text-white">{people[id].name[0]?.toUpperCase()}</Text>
                 </View>
                 <Text className="shrink text-[13px] text-gray-600" numberOfLines={1}>{id === meId ? t.you : people[id].name}</Text>

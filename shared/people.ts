@@ -30,15 +30,16 @@ export function personColor(people: People, userId: string): string {
 }
 
 // Whose payments these are, each once: the user first, then a fixed order, so a person
-// keeps the same side of a shared day all month. Someone the teams did not name is left
-// out, since a colour nobody can look up says nothing.
+// keeps the same side of a shared day all month. Nobody when one of them is not
+// known, as the colours of the others would claim the whole day.
 export function payersOf(occurrences: Pick<Occurrence, "user_id">[], people: People, meId?: string): string[] {
-  const ids = [...new Set(occurrences.map((o) => o.user_id))].filter((id) => people[id]).sort();
+  const ids = [...new Set(occurrences.map((o) => o.user_id))].sort();
+  if (ids.some((id) => !people[id])) return [];
   return meId && ids.includes(meId) ? [meId, ...ids.filter((id) => id !== meId)] : ids;
 }
 
 // The people the calendar's key names. Someone who only sees their own payments needs no key.
 export function calendarKey(occurrences: Pick<Occurrence, "user_id">[], people: People, meId?: string): string[] {
-  const ids = payersOf(occurrences, people, meId);
+  const ids = payersOf(occurrences.filter((o) => people[o.user_id]), people, meId);
   return ids.some((id) => id !== meId) ? ids : [];
 }

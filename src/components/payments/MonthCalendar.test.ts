@@ -80,6 +80,20 @@ describe("MonthCalendar", () => {
     expect([shows("You"), shows("Cansu")]).toEqual([true, true]);
   });
 
+  it("outlines today only", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 12, 12) });
+    try {
+      await render(new Date(2026, 2, 15));
+    } finally {
+      vi.useRealTimers();
+    }
+    const outlined = nodes("span").filter((n) => {
+      const [layer] = [n.props.children].flat() as { props?: { className?: string } }[];
+      return layer?.props?.className?.includes("border-2 border-blue-600");
+    });
+    expect(outlined.map((n) => textOf(n.props.children))).toEqual(["12"]);
+  });
+
   it("names the owner of each payment on the selected day", async () => {
     await render(new Date(2026, 2, 15), [loan]);
     expect(nodes("span").filter((n) => n.props.children === "You")).toHaveLength(1);

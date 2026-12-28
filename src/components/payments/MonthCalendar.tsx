@@ -75,11 +75,14 @@ export default function MonthCalendar({
                   }`}
                 >
                   <span
-                    className={`relative flex h-[26px] w-[26px] items-center justify-center overflow-hidden rounded-full text-sm ${
-                      isToday ? "border-2 border-blue-600" : ""
-                    } ${inside ? "text-gray-900" : "text-gray-500"} ${selected || isToday ? "font-bold" : "font-medium"}`}
+                    className={`relative flex h-[26px] w-[26px] items-center justify-center text-sm ${
+                      inside ? "text-gray-900" : "text-gray-500"
+                    } ${selected || isToday ? "font-bold" : "font-medium"}`}
                   >
-                    <span aria-hidden="true" className="absolute inset-0 flex">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-0 flex overflow-hidden rounded-full ${isToday ? "border-2 border-blue-600" : ""}`}
+                    >
                       {payersOf(items, people, meId).map((id) => (
                         <span key={id} data-payer={id} className="flex-1 opacity-35" style={{ backgroundColor: personColor(people, id) }} />
                       ))}

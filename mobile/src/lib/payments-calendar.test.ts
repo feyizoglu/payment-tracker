@@ -279,8 +279,9 @@ describe("PaymentsCalendar people", () => {
     ]);
   });
 
-  it("leaves a day untinted when its owner's name is not known", async () => {
-    const all = await renderCalendar(2026, 6, [occ("a", day, "ghost", false)], people, [], { meId: "me" });
+  it("leaves a day untinted when one of its payers is not known", async () => {
+    const shared = [occ("a", day, "ghost", false), occ("b", day, "me", false)];
+    const all = await renderCalendar(2026, 6, shared, people, [], { meId: "me" });
     expect(tints(all, 10)).toEqual([]);
   });
 
