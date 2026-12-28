@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, sealInput } from "@/lib/sealed";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
 import { refuseAddingForOther } from "@/lib/payment-access";
@@ -98,5 +98,5 @@ export async function POST(req: NextRequest) {
     console.error("POST /api/payments Supabase error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json(open(data), { status: 201 });
+  return openedJson("POST /api/payments", data, 201);
 }

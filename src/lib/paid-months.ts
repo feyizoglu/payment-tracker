@@ -15,7 +15,7 @@ export async function keepPaidAmounts(
 ): Promise<string | null> {
   const paid = db
     .from("recurring_entries")
-    .select("period, amount, amount_enc, amounts, amounts_enc")
+    .select("id, period, amount, amount_enc, amounts, amounts_enc")
     .eq("recurring_id", id)
     .eq("is_paid", true)
     .gte("period", from);
@@ -53,7 +53,7 @@ export async function keepPaidAmounts(
 export async function keepTypedCurrency(db: ReturnType<typeof supabaseAdmin>, id: string, currency: string): Promise<string | null> {
   const { data, error } = await db
     .from("recurring_entries")
-    .select("period, amount, amount_enc, amounts, amounts_enc")
+    .select("id, period, amount, amount_enc, amounts, amounts_enc")
     .eq("recurring_id", id);
   if (error) return error.message || "Could not read the typed amounts";
   const typed = (data ?? []).flatMap((read) => {

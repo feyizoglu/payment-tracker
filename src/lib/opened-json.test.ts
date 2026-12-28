@@ -10,6 +10,10 @@ describe("openedJson", () => {
     expect([res.status, await res.json()]).toEqual([200, [{ id: "a", name: "Rent" }]]);
   });
 
+  it("answers with the status it is given", () => {
+    expect(openedJson("POST /x", {}, 201).status).toBe(201);
+  });
+
   it("refuses a list with an unreadable value, and logs which row it is", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const res = openedJson("GET /x", [{ id: "a", name: "Rent" }, { id: "b", name_enc: "v1.bad.bad" }]);

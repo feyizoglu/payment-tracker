@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableReport } from "./encrypt-rows";
-import { SEALED, type SealedTable } from "./sealed";
+import { keyFingerprint, SEALED, type SealedTable } from "./sealed";
 
 const db = vi.hoisted(() => ({}));
 const encryptTable = vi.hoisted(() => vi.fn());
@@ -13,6 +13,7 @@ const tables = Object.keys(SEALED) as SealedTable[];
 const argv = process.argv;
 const exit = vi.fn();
 const printed = vi.fn();
+const fetched = vi.fn();
 
 let reported: Partial<Record<SealedTable, Partial<TableReport>>>;
 
@@ -32,6 +33,8 @@ beforeEach(() => {
   encryptTable.mockImplementation(async (_db: unknown, table: SealedTable) => ({
     table, rows: 1, plainOnly: 0, both: 0, sealed: 1, written: 0, problems: [], ...reported[table],
   }));
+  fetched.mockImplementation(async () => Response.json({ fingerprint: keyFingerprint() }));
+  vi.stubGlobal("fetch", fetched);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:54321");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test");
   vi.spyOn(process, "exit").mockImplementation(exit as never);
@@ -42,11 +45,12 @@ beforeEach(() => {
 afterEach(() => {
   process.argv = argv;
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("the encrypt-data script", () => {
-  it("seals every table once after it could read what the app wrote, also with plain values left", async () => {
+  it("seals every table once after a check, also with plain values left", async () => {
     reported = { payments: { plainOnly: 3 } };
     await run("seal");
     expect(calls()).toEqual([...all("check"), ...all("seal")]);
@@ -61,18 +65,34 @@ describe("the encrypt-data script", () => {
     expect(exit.mock.calls).toEqual([[1]]);
   });
 
-  it.each(["seal", "clear"])("does not %s before the app has written a value that proves the key", async (mode) => {
-    reported = Object.fromEntries(tables.map((table) => [table, { sealed: 0, both: 2 }]));
-    await run(mode);
-    expect(calls()).toEqual(all("check"));
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("the key is not proven"));
-    expect(exit.mock.calls).toEqual([[1]]);
+  describe.each(["seal", "clear"])("%s, when the app's key is not proven", (mode) => {
+    it.each([
+      ["another key", () => Response.json({ fingerprint: "other" }), "has another DATA_ENCRYPTION_KEY"],
+      ["no answer to the check", () => new Response("", { status: 404 }), "answered 404 to the key check"],
+    ])("touches no table: %s", async (_name, answer, message) => {
+      fetched.mockImplementation(async () => answer());
+      await run(mode);
+      expect(encryptTable).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(message));
+      expect(exit.mock.calls).toEqual([[1]]);
+    });
+  });
+
+  it("asks the deployed app for its key, or the one at APP_URL", async () => {
+    await run("seal");
+    vi.stubEnv("APP_URL", "http://localhost:3000");
+    vi.resetModules();
+    await run("seal");
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+      "https://payment-tracker-green.vercel.app/api/key-check",
+      "http://localhost:3000/api/key-check",
+    ]);
   });
 
   it("fails a check that finds a value that is not encrypted", async () => {
     reported = { assets: { plainOnly: 2 } };
     await run("check");
-    expect(console.error).toHaveBeenCalledWith("assets: 2 values are not encrypted");
+    expect(console.error).toHaveBeenCalledWith("assets: 2 values are not encrypted, run seal");
     expect(exit.mock.calls).toEqual([[1]]);
   });
 
@@ -83,7 +103,7 @@ describe("the encrypt-data script", () => {
       return { table, rows: 1, plainOnly: table === "assets" && checks > 1 ? 1 : 0, both: 0, sealed: 1, written: 0, problems: [] };
     });
     await run("clear");
-    expect(console.error).toHaveBeenCalledWith("assets: 1 values are not encrypted");
+    expect(console.error).toHaveBeenCalledWith("assets: 1 values are not encrypted, run seal");
     expect(exit.mock.calls).toEqual([[1]]);
   });
 

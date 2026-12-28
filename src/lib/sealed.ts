@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { sameJson } from "./same-json";
 
 // Secret fields are stored encrypted in a column of their own, `<field>_enc`, and the plain column stays
@@ -8,7 +8,7 @@ type Kind = { type: "text" } | { type: "json" } | { type: "number"; scale: numbe
 const text: Kind = { type: "text" };
 const json: Kind = { type: "json" };
 const money: Kind = { type: "number", scale: 2, max: 1e10 };
-const minor: Kind = { type: "number", scale: 0, max: Number.MAX_SAFE_INTEGER, min: 0 };
+const minor = (min: number): Kind => ({ type: "number", scale: 0, max: Number.MAX_SAFE_INTEGER + 1, min });
 
 export const SEALED = {
   payments: { name: text, amount: money, bank: text },
@@ -18,9 +18,9 @@ export const SEALED = {
   assets: { bank_name: text, amount: { type: "number", scale: 4, max: 1e16, min: 0 } },
   events: { name: text },
   event_participants: { display_name: text },
-  event_expenses: { description: text, amount_minor: minor },
-  event_expense_shares: { amount_minor: minor },
-  event_settlements: { amount_minor: minor },
+  event_expenses: { description: text, amount_minor: minor(1) },
+  event_expense_shares: { amount_minor: minor(0) },
+  event_settlements: { amount_minor: minor(1) },
 } as const satisfies Record<string, Record<string, Kind>>;
 
 export type SealedTable = keyof typeof SEALED;
@@ -38,6 +38,11 @@ function key(): Buffer {
   const bytes = Buffer.from(process.env.DATA_ENCRYPTION_KEY ?? "", "base64");
   if (bytes.length !== 32) throw new Error("DATA_ENCRYPTION_KEY must be 32 bytes in base64");
   return bytes;
+}
+
+/** Tells whether two places hold the same key, without giving anything of the key away. */
+export function keyFingerprint(): string {
+  return createHmac("sha256", key()).update("key fingerprint").digest("hex");
 }
 
 function encrypt(field: string, value: unknown): string {
@@ -70,7 +75,9 @@ function toColumn(field: string, kind: Kind, value: unknown): unknown {
   const number = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
   // Halves go away from zero, also below it.
   const shifted = Number(`${Math.abs(number)}e${kind.scale}`);
-  const rounded = Number.isNaN(shifted) ? Number(number.toFixed(kind.scale)) : Number(`${Math.round(shifted)}e-${kind.scale}`) * (number < 0 ? -1 : 1);
+  // Shifting a very large number loses digits, so one that needs no rounding is left alone.
+  const exact = Number(number.toFixed(kind.scale)) === number;
+  const rounded = exact ? number : Number.isNaN(shifted) ? Number(number.toFixed(kind.scale)) : Number(`${Math.round(shifted)}e-${kind.scale}`) * (number < 0 ? -1 : 1);
   if (!Number.isFinite(rounded) || Math.abs(rounded) >= kind.max || rounded < (kind.min ?? -Infinity)) {
     throw new SealError(`Invalid ${field}`);
   }
@@ -103,17 +110,23 @@ export function sealInput(table: SealedTable, row: Row): Row | null {
 
 /** What was read, at any depth, with its secret fields decrypted. */
 export function open<T>(data: T): T {
-  if (Array.isArray(data)) return data.map(open) as T;
+  return openIn(data, undefined);
+}
+
+// `parent` names a nested row that was read without its id.
+function openIn<T>(data: T, parent: unknown): T {
+  if (Array.isArray(data)) return data.map((item) => openIn(item, parent)) as T;
   if (data === null || typeof data !== "object") return data;
   const row = data as Row;
+  const id = row.id ?? parent;
   const out: Row = {};
   for (const [name, value] of Object.entries(row)) {
     if (!name.endsWith(SUFFIX)) {
-      if (row[name + SUFFIX] == null) out[name] = open(value);
+      if (row[name + SUFFIX] == null) out[name] = openIn(value, id);
       continue;
     }
     const field = name.slice(0, -SUFFIX.length);
-    if (value != null) out[field] = decrypt(field, value, row.id);
+    if (value != null) out[field] = decrypt(field, value, id);
     else if (!(field in row)) out[field] = null;
   }
   return out as T;
@@ -126,7 +139,7 @@ export function openEach<T extends { id: string }>(table: SealedTable, rows: T[]
       return [open(row)];
     } catch (e) {
       if (!(e instanceof UnreadableError)) throw e;
-      errors.push(`${table} ${row.id}: cannot be decrypted`);
+      errors.push(`${table} ${row.id}: ${e.message}`);
       return [];
     }
   });

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBank } from "@/lib/banks";
 import { refuseUnlessOwn } from "@/lib/payment-access";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, sealInput } from "@/lib/sealed";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function PATCH(
   const { data, error } = await db.from("payments").update(row).eq("id", id).eq("user_id", userId).select("*").maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return NextResponse.json(open(data));
+  return openedJson("PATCH /api/payments/[id]", data);
 }
 
 export async function DELETE(

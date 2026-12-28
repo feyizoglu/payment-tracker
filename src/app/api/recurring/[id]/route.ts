@@ -3,6 +3,7 @@ import { readBank } from "@/lib/banks";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
+import { openedJson } from "@/lib/opened-json";
 import { open, seal, whereUnchanged } from "@/lib/sealed";
 import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
@@ -97,7 +98,7 @@ export async function PATCH(
       .eq("is_paid", false);
     if (entryErr) return NextResponse.json({ error: entryErr.message }, { status: 500 });
   }
-  return NextResponse.json(open(data));
+  return openedJson("PATCH /api/recurring/[id]", data);
 }
 
 export async function DELETE(

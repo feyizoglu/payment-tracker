@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refuseUnlessOwn } from "@/lib/payment-access";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { EntryAmount } from "@/types";
@@ -91,7 +92,7 @@ export async function PUT(
       const guarded = whereUnchanged(kept ? whereEmpty(update, "amount") : update, "amounts", row);
       const { data: written, error: writeErr } = await guarded.select("*").maybeSingle();
       if (writeErr) return NextResponse.json({ error: writeErr.message }, { status: 500 });
-      if (written) return NextResponse.json(open(written));
+      if (written) return openedJson("PUT /api/recurring/[id]/entry", written);
       // Another amount was typed since the read: it stays.
     }
   }
@@ -105,5 +106,5 @@ export async function PUT(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(open(data));
+  return openedJson("PUT /api/recurring/[id]/entry", data);
 }

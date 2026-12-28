@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, seal } from "@/lib/sealed";
+import { seal } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
 import { readMonthlyAmount } from "@/lib/monthly-amount";
@@ -106,5 +106,5 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(open(data), { status: 201 });
+  return openedJson("POST /api/recurring", data, 201);
 }

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { open, openEach, seal, sealInput, UnreadableError, whereEmpty, whereUnchanged } from "./sealed";
+import { keyFingerprint, open, openEach, seal, sealInput, UnreadableError, whereEmpty, whereUnchanged } from "./sealed";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -62,6 +62,7 @@ describe("numbers", () => {
     ["payments", -12.344, -12.34],
     ["assets", 5.12345, 5.1235],
     ["assets", 9999999999999, 9999999999999],
+    ["assets", 999179278166.2035, 999179278166.2035],
   ] as const)("rounds %s %s to %s as the column did", (table, amount, stored) => {
     expect(open(seal(table, { amount }))).toEqual({ amount: stored });
   });
@@ -87,8 +88,22 @@ describe("openEach", () => {
       { id: "d", name: "Power" },
     ];
     expect(openEach("recurring_payments", rows, errors)).toEqual([{ id: "a", name: "Rent" }, { id: "d", name: "Power" }]);
-    expect(errors).toEqual(["recurring_payments b: cannot be decrypted", "recurring_payments c: cannot be decrypted"]);
+    expect(errors).toEqual(["recurring_payments b: name of row b cannot be decrypted", "recurring_payments c: amount of row c cannot be decrypted"]);
   });
+});
+
+it("keeps the limits of the columns for minor amounts", () => {
+  const fits = (table: "event_expenses" | "event_expense_shares" | "event_settlements", amount_minor: number) =>
+    sealInput(table, { amount_minor }) !== null;
+  expect([fits("event_expenses", 0), fits("event_settlements", 0), fits("event_expense_shares", 0)]).toEqual([false, false, true]);
+  expect([fits("event_expenses", Number.MAX_SAFE_INTEGER), fits("event_expenses", 1)]).toEqual([true, true]);
+});
+
+it("gives each key a fingerprint of its own", () => {
+  const first = keyFingerprint();
+  expect(keyFingerprint()).toBe(first);
+  vi.stubEnv("DATA_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+  expect(keyFingerprint()).not.toBe(first);
 });
 
 describe("an unreadable value", () => {

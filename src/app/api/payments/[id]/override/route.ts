@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refuseUnlessOwn } from "@/lib/payment-access";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, sealInput } from "@/lib/sealed";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts } from "@/lib/payments";
 
@@ -68,5 +69,5 @@ export async function PUT(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(open(data));
+  return openedJson("PUT /api/payments/[id]/override", data);
 }

@@ -189,7 +189,7 @@ describe("GET /api/cron/send-reminders", () => {
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);
     const res = await GET(req("Bearer s3cret") as never);
     expect(res.status).toBe(500);
-    expect((await res.json()).errors).toEqual(["payments p-1: cannot be decrypted", "recurring payments query failed: down"]);
+    expect((await res.json()).errors).toEqual(["payments p-1: name of row p-1 cannot be decrypted", "recurring payments query failed: down"]);
     expect(db._selectedIn.devices.vals).toEqual(["u-2"]);
     expect(vi.mocked(sendExpoPush).mock.calls[0][0]).toMatchObject([{ to: "t", body: expect.stringContaining("Kredi") }]);
   });

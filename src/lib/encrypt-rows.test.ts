@@ -100,7 +100,7 @@ describe("encryptTable", () => {
   });
 
   it("writes nothing for a value that would not come back the same", async () => {
-    rows = [{ id: "a", bank_name: null, bank_name_enc: null, amount: 3734213437543161.5, amount_enc: null }];
+    rows = [{ id: "a", bank_name: null, bank_name_enc: null, amount: 5.12345, amount_enc: null }];
     expect(await encryptTable(db as never, "assets", "seal")).toMatchObject({ written: 0, problems: ["assets.amount a: does not survive encryption"] });
     expect(rows[0].amount_enc).toBeNull();
   });

@@ -507,7 +507,8 @@ alter table recurring_payments add column if not exists bank text;
 alter table recurring_payments add column if not exists amount_changes jsonb;
 
 -- Secret fields, encrypted by the server (src/lib/sealed.ts) with a key this database never sees. The plain
--- column of the same name stays empty; it only holds a value in rows that are not encrypted yet.
+-- column of the same name stays empty; it only holds a value in rows that are not encrypted
+-- yet, and the label that account_delete leaves in display_name.
 alter table payments add column if not exists name_enc text, add column if not exists amount_enc text, add column if not exists bank_enc text;
 alter table payment_overrides add column if not exists amount_enc text, add column if not exists amounts_enc text;
 alter table recurring_payments add column if not exists name_enc text, add column if not exists bank_enc text, add column if not exists amount_changes_enc text;

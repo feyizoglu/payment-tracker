@@ -420,7 +420,7 @@ describe("insertSettlement", () => {
   const pay = (debts: number[], replies: Result[], settled: unknown[][] = []) => {
     const { db, calls } = fakeDb({
       events: debts.map((_, n) => ({ data: { ledger_version: n + 1 } })),
-      event_expenses: debts.map((debt) => ({ data: [expense(debt)] })),
+      event_expenses: debts.map((debt) => ({ data: debt ? [expense(debt)] : [] })),
       event_settlements: debts.map((_, n) => ({ data: settled[n] ?? [] })),
       event_settlement_insert_sealed: replies,
     });

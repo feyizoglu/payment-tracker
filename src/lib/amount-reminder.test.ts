@@ -129,7 +129,7 @@ describe("sendAmountReminders", () => {
 
   it("reports a payment it cannot read and still reminds the others", async () => {
     const broken = { ...card({ id: "r9", user_id: "u9" }), name_enc: "v1.bad.bad" } as RecurringPayment;
-    expect(await remind([broken, card()])).toMatchObject({ users: 1, errors: ["recurring_payments r9: cannot be decrypted"] });
+    expect(await remind([broken, card()])).toMatchObject({ users: 1, errors: ["recurring_payments r9: name of row r9 cannot be decrypted"] });
     expect(phones()).toMatchObject([{ to: "u1" }]);
   });
 

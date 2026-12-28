@@ -1,13 +1,23 @@
 // Encrypts the rows written before encryption. First take a backup, run supabase-schema.sql, put the key in
-// Vercel and deploy: the version before encryption would go on changing only the plain values. Then add a payment
-// in the deployed app, which is how this script knows that its key is the app's key. Pick a quiet moment.
+// Vercel and deploy: the version before encryption would go on changing only the plain values. Pick a quiet moment;
+// if a run stops half-way, or beside somebody's edit, run the same command again.
 //   npx tsx@4.23.15 --env-file=.env.local scripts/encrypt-data.ts seal    encrypts, keeps the plain values
 //   npx tsx@4.23.15 --env-file=.env.local scripts/encrypt-data.ts check   reads and compares, writes nothing
 //   npx tsx@4.23.15 --env-file=.env.local scripts/encrypt-data.ts clear   empties the plain values; no way back
-// Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and DATA_ENCRYPTION_KEY, the same key as in Vercel.
+// Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and DATA_ENCRYPTION_KEY. seal and clear stop unless the
+// deployed app, at APP_URL or the address below, has the same key.
 import { createClient } from "@supabase/supabase-js";
 import { encryptTable, type Mode, type TableReport } from "../src/lib/encrypt-rows";
-import { SEALED, type SealedTable } from "../src/lib/sealed";
+import { keyFingerprint, SEALED, type SealedTable } from "../src/lib/sealed";
+
+const APP_URL = process.env.APP_URL ?? "https://payment-tracker-green.vercel.app";
+
+async function requireAppKey() {
+  const res = await fetch(`${APP_URL}/api/key-check`, { redirect: "error" });
+  if (!res.ok) throw new Error(`${APP_URL} answered ${res.status} to the key check: is this version deployed, with its key?`);
+  const { fingerprint } = await res.json();
+  if (fingerprint !== keyFingerprint()) throw new Error(`${APP_URL} has another DATA_ENCRYPTION_KEY than this script. Nothing was written.`);
+}
 
 async function main() {
   const mode = process.argv[2] as Mode;
@@ -25,19 +35,15 @@ async function main() {
   };
   const failOn = (reports: TableReport[], allowPlain: boolean) => {
     const problems = reports.flatMap(({ table, plainOnly, problems }) =>
-      plainOnly && !allowPlain ? [...problems, `${table}: ${plainOnly} values are not encrypted`] : problems
+      plainOnly && !allowPlain ? [...problems, `${table}: ${plainOnly} values are not encrypted, run seal`] : problems
     );
     if (problems.length) throw new Error(problems.join("\n"));
   };
 
   // Nothing is written while a single value is unreadable or different, and nothing emptied while one is plain.
   if (mode !== "check") {
-    const before = await run("check");
-    failOn(before, mode === "seal");
-    // Only the app leaves a value without its plain copy, so reading one proves that both have the same key.
-    if (!before.some((report) => report.sealed)) {
-      throw new Error("No value written by the deployed app yet, so the key is not proven. Add a payment in the app first.");
-    }
+    await requireAppKey();
+    failOn(await run("check"), mode === "seal");
   }
   const reports = await run(mode);
   console.table(reports.map(({ problems, ...counts }) => ({ ...counts, problems: problems.length })));

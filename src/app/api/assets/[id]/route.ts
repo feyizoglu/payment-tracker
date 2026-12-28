@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, sealInput } from "@/lib/sealed";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +67,7 @@ export async function PATCH(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(open(data));
+  return openedJson("PATCH /api/assets/[id]", data);
 }
 
 export async function DELETE(

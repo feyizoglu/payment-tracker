@@ -3,7 +3,7 @@ import { ASSETS_CHANGED_ERROR, MAX_ASSET_AMOUNT, type CheckItem } from "@/lib/as
 import { isUuid, jsonError, readJson } from "@/lib/events-api";
 import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
-import { open, seal, sealInput } from "@/lib/sealed";
+import { seal, sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addTarget, teamIdsOf, TEAMS_UNREADABLE } from "@/lib/team-access";
 
@@ -102,5 +102,5 @@ export async function POST(req: NextRequest) {
   const { data, error } = await db.from("assets").insert(row).select("*").single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(open(data), { status: 201 });
+  return openedJson("POST /api/assets", data, 201);
 }
