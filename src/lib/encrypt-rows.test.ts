@@ -76,6 +76,12 @@ describe("encryptTable", () => {
     expect(await run("seal")).toMatchObject({ written: 0 });
   });
 
+  it.each(["check", "clear"] as const)("%s counts the values that are not encrypted yet, and writes none of them", async (mode) => {
+    const before = structuredClone(rows);
+    expect(await run(mode)).toMatchObject({ plainOnly: 2, written: 0 });
+    expect(rows).toEqual(before);
+  });
+
   it("takes a list whose keys the database put in another order", async () => {
     rows = [{ id: "b", amount: null, amount_enc: null, amounts: [{ amount: 900, currency: "TRY" }], ...{ amounts_enc: seal("recurring_entries", { amounts }).amounts_enc } }];
     expect(await run("check")).toMatchObject({ both: 1, problems: [] });

@@ -71,6 +71,11 @@ describe("POST /api/recurring", () => {
     expect(await res.json()).toEqual({ id: "r-1", name: "Dues", amount_changes });
   });
 
+  it("stores the typed name", async () => {
+    await add({ name: "Rent" });
+    expect(insert.mock.lastCall![0]).toMatchObject({ name: "Rent" });
+  });
+
   it("stores the monthly amount from the first month on", async () => {
     expect((await add({ amount: 1000 })).status).toBe(201);
     expect(insert.mock.lastCall![0]).toMatchObject({ day_of_month: 5, start_month: "2026-12-01", amount_changes: [{ from: "2026-12-01", amount: 1000, currency: "TRY" }] });

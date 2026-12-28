@@ -6,6 +6,7 @@ vi.mock("@/lib/team-access", () => ({ addTarget: vi.fn(), teamIdsOf: vi.fn(), TE
 
 import { getSessionUser } from "@/lib/session";
 import { seal } from "@/lib/sealed";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addTarget, teamIdsOf } from "@/lib/team-access";
 import { GET, POST } from "./route";
@@ -65,6 +66,18 @@ describe("POST /api/payments", () => {
   it("answers with the added payment decrypted", async () => {
     const res = await add({}, { id: "p-1", ...seal("payments", { name: "Car", amount: 750.5 }) });
     expect([res.status, await res.json()]).toEqual([201, { id: "p-1", name: "Car", amount: 750.5 }]);
+  });
+
+  it("stores what was typed, with no installment paid yet", async () => {
+    await add({ currency: "USD" });
+    expect(openWrite(insert.mock.lastCall![0])).toMatchObject({
+      name: "Car",
+      amount: 750.5,
+      currency: "USD",
+      start_date: "2026-12-05",
+      total_installments: 6,
+      paid_installments: 0,
+    });
   });
 
   it("400s for an amount that is not a number, and adds nothing", async () => {
