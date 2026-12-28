@@ -53,3 +53,13 @@ through Expo's public push service.
 
 Run the `devices` table DDL at the end of `supabase-schema.sql` in the Supabase SQL editor
 before the mobile app registers push tokens.
+
+## Encrypted data
+
+Names, amounts and banks are encrypted before they reach the database (`src/lib/sealed.ts`).
+
+- `DATA_ENCRYPTION_KEY`: 32 bytes in base64, from `openssl rand -base64 32`. Every environment that uses the same
+  database needs the same key. **Without it the data is lost**, so keep a copy outside Vercel.
+- A new secret field goes in `SEALED` and gets an `_enc` column in `supabase-schema.sql`. Write it through `seal`,
+  read it through `open`.
+- `scripts/encrypt-data.ts` encrypts rows from before encryption; its header has the steps.

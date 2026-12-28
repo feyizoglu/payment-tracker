@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
+import { seal } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readBank } from "@/lib/banks";
 import { readMonthlyAmount } from "@/lib/monthly-amount";
@@ -47,7 +49,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  return openedJson("GET /api/recurring", data);
 }
 
 export async function POST(req: NextRequest) {
@@ -87,20 +89,22 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await db
     .from("recurring_payments")
-    .insert({
-      user_id: target.userId,
-      team_id: body.team_id || null,
-      name: body.name,
-      currency: body.currency || "TRY",
-      ...(bank && { bank }),
-      ...(amount && { amount_changes: [{ from: start_month, amount, currency: body.currency || "TRY" }] }),
-      day_of_month,
-      start_month,
-      end_month,
-    })
+    .insert(
+      seal("recurring_payments", {
+        user_id: target.userId,
+        team_id: body.team_id || null,
+        name: body.name,
+        currency: body.currency || "TRY",
+        ...(bank && { bank }),
+        ...(amount && { amount_changes: [{ from: start_month, amount, currency: body.currency || "TRY" }] }),
+        day_of_month,
+        start_month,
+        end_month,
+      })
+    )
     .select("*")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data, { status: 201 });
+  return openedJson("POST /api/recurring", data, 201);
 }

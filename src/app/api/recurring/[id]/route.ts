@@ -3,7 +3,8 @@ import { readBank } from "@/lib/banks";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
 import { ALLOWED_CURRENCIES, setAmountFrom } from "@/lib/payments";
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
-import { sameJson } from "@/lib/same-json";
+import { openedJson } from "@/lib/opened-json";
+import { open, seal, whereUnchanged } from "@/lib/sealed";
 import { refuseUnlessOwn } from "@/lib/payment-access";
 import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -45,23 +46,25 @@ export async function PATCH(
   if (amount === false) return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 });
   let amountFrom = readMonth(body.amount_from);
   let before: RecurringPayment | undefined;
+  let read: object | undefined;
   if (amount !== undefined && (!amountFrom || !ALLOWED_CURRENCIES.includes(body.amount_currency))) {
     return NextResponse.json({ error: "amount_from and amount_currency are required" }, { status: 400 });
   }
   if (amount !== undefined || body.currency !== undefined) {
     const { data: row, error: readErr } = await db
       .from("recurring_payments")
-      .select(amount === undefined ? "currency" : "start_month, amount_changes, currency")
+      .select(amount === undefined ? "currency" : "start_month, amount_changes, amount_changes_enc, currency")
       .eq("id", id)
       .single();
     if (readErr || !row) return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 500 });
-    const stored = row as unknown as RecurringPayment;
+    const stored = open(row) as unknown as RecurringPayment;
     if (amount !== undefined && amountFrom) {
       if (amountFrom < stored.start_month) amountFrom = stored.start_month;
       const kept = await keepPaidAmounts(db, id, stored, amountFrom);
       if (kept) return NextResponse.json({ error: kept }, { status: 500 });
       patch.amount_changes = setAmountFrom(stored.amount_changes, { from: amountFrom, amount, currency: body.amount_currency });
       before = stored;
+      read = row;
     }
     const oldCurrency = stored.currency ?? "TRY";
     if (body.currency !== undefined && (body.currency ?? "TRY") !== oldCurrency) {
@@ -74,8 +77,8 @@ export async function PATCH(
   }
 
   const startedAt = new Date().toISOString();
-  const update = db.from("recurring_payments").update(patch).eq("id", id);
-  const { data, error } = await (before ? sameJson(update, "amount_changes", before.amount_changes) : update).select("*").maybeSingle();
+  const update = db.from("recurring_payments").update(seal("recurring_payments", patch)).eq("id", id);
+  const { data, error } = await (read ? whereUnchanged(update, "amount_changes", read) : update).select("*").maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "The payment was changed meanwhile. Reload and try again." }, { status: 409 });
@@ -89,13 +92,13 @@ export async function PATCH(
   if (amount) {
     const { error: entryErr } = await db
       .from("recurring_entries")
-      .update({ amount: null, amounts: null })
+      .update(seal("recurring_entries", { amount: null, amounts: null }))
       .eq("recurring_id", id)
       .eq("period", amountFrom)
       .eq("is_paid", false);
     if (entryErr) return NextResponse.json({ error: entryErr.message }, { status: 500 });
   }
-  return NextResponse.json(data);
+  return openedJson("PATCH /api/recurring/[id]", data);
 }
 
 export async function DELETE(

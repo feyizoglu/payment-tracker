@@ -4,6 +4,8 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { seal } from "@/lib/sealed";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
@@ -27,7 +29,7 @@ function makeDb(opts: { updates?: Result[]; reads?: Record<string, Result[]> } =
         Promise.resolve(call ? (updates.shift() ?? { data: null, error: null }) : ((reads[table] ?? []).shift() ?? { data: null, error: null }));
       const builder = {
         update(patch: unknown) {
-          call = { patch, filters: [] };
+          call = { patch: openWrite(patch), filters: [] };
           calls.push(call);
           return builder;
         },
@@ -93,6 +95,20 @@ describe("PATCH /api/payments/[id]", () => {
     expect(db._updates).toEqual([
       { patch: { paid_installments: 3 }, filters: [["id", "p-1"], ["user_id", "u-1"]] },
     ]);
+  });
+
+  it("answers with the plain name and amount of an encrypted payment", async () => {
+    const stored = { ...row, ...seal("payments", { name: "Car", amount: 750.5 }) };
+    vi.mocked(supabaseAdmin).mockReturnValue(makeDb({ updates: [{ data: stored, error: null }] }) as never);
+    const res = await PATCH(patch({ paid_installments: 3 }) as never, params);
+    expect(await res.json()).toEqual({ ...row, name: "Car", amount: 750.5 });
+  });
+
+  it("400s for an amount that is not a number, and updates nothing", async () => {
+    const db = makeDb({ updates: [{ data: row, error: null }] });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    expect((await PATCH(patch({ amount: "abc" }) as never, params)).status).toBe(400);
+    expect(db._updates).toEqual([]);
   });
 
   it("drops fields outside the editable set, such as the owner and team", async () => {

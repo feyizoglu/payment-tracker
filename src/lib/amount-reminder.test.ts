@@ -5,6 +5,7 @@ vi.mock("@/lib/web-push", () => ({ sendWebPush: vi.fn() }));
 
 import { sendAmountReminders } from "@/lib/amount-reminder";
 import { sendExpoPush } from "@/lib/push";
+import { seal } from "@/lib/sealed";
 import { sendWebPush } from "@/lib/web-push";
 import type { RecurringEntry, RecurringPayment } from "@/types";
 
@@ -53,6 +54,16 @@ beforeEach(() => {
 });
 
 describe("sendAmountReminders", () => {
+  it("names an encrypted payment, and sees that an encrypted amount is filled in", async () => {
+    const blank = { ...card(), ...seal("recurring_payments", { name: "Axess" }), entries: [] } as unknown as RecurringPayment;
+    await remind([blank]);
+    expect(phones()[0].body).toContain("Axess");
+    vi.mocked(sendExpoPush).mockClear();
+    const filled = { ...entry({}), ...seal("recurring_entries", { amount: 900, amounts: null }) } as RecurringEntry;
+    await remind([{ ...blank, entries: [filled] }]);
+    expect(phones()).toEqual([]);
+  });
+
   it("asks the owner for the date and amount of a payment due in five days, and opens it", async () => {
     const summary = await remind([card()]);
     const message = {
@@ -114,6 +125,12 @@ describe("sendAmountReminders", () => {
       { month: "2027-01", edit: { sourceId: "r1", period: "2027-01-01", dueDate: "2027-01-10" } },
       { month: "2027-02", edit: { sourceId: "r1", period: "2027-02-01", dueDate: "2027-02-02" } },
     ]);
+  });
+
+  it("reports a payment it cannot read and still reminds the others", async () => {
+    const broken = { ...card({ id: "r9", user_id: "u9" }), name_enc: "v1.bad.bad" } as RecurringPayment;
+    expect(await remind([broken, card()])).toMatchObject({ users: 1, errors: ["recurring_payments r9: name of row r9 cannot be decrypted"] });
+    expect(phones()).toMatchObject([{ to: "u1" }]);
   });
 
   it("reads every page, and reports one that fails without dropping the people already read", async () => {

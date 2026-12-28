@@ -506,6 +506,221 @@ alter table recurring_payments add column if not exists bank text;
 -- empty list, is what a paid month showed before the monthly amount changed.
 alter table recurring_payments add column if not exists amount_changes jsonb;
 
+-- Secret fields, encrypted by the server (src/lib/sealed.ts) with a key this database never sees. The plain
+-- column of the same name stays empty; it only holds a value in rows that are not encrypted
+-- yet, and the label that account_delete leaves in display_name.
+alter table payments add column if not exists name_enc text, add column if not exists amount_enc text, add column if not exists bank_enc text;
+alter table payment_overrides add column if not exists amount_enc text, add column if not exists amounts_enc text;
+alter table recurring_payments add column if not exists name_enc text, add column if not exists bank_enc text, add column if not exists amount_changes_enc text;
+alter table recurring_entries add column if not exists amount_enc text, add column if not exists amounts_enc text;
+alter table assets add column if not exists bank_name_enc text, add column if not exists amount_enc text;
+alter table events add column if not exists name_enc text;
+alter table event_participants add column if not exists display_name_enc text;
+alter table event_expenses add column if not exists description_enc text, add column if not exists amount_minor_enc text;
+alter table event_expense_shares add column if not exists amount_minor_enc text;
+alter table event_settlements add column if not exists amount_minor_enc text;
+
+alter table payments alter column name drop not null, alter column amount drop not null;
+alter table recurring_payments alter column name drop not null;
+alter table assets alter column bank_name drop not null, alter column amount drop not null;
+alter table events alter column name drop not null;
+alter table event_expenses alter column description drop not null, alter column amount_minor drop not null;
+alter table event_expense_shares alter column amount_minor drop not null;
+alter table event_settlements alter column amount_minor drop not null;
+
+-- A required field still needs a value, in one column or the other.
+alter table payments drop constraint if exists payments_filled;
+alter table payments add constraint payments_filled
+  check (num_nonnulls(name, name_enc) > 0 and num_nonnulls(amount, amount_enc) > 0);
+alter table recurring_payments drop constraint if exists recurring_payments_filled;
+alter table recurring_payments add constraint recurring_payments_filled check (num_nonnulls(name, name_enc) > 0);
+alter table assets drop constraint if exists assets_filled;
+alter table assets add constraint assets_filled
+  check (num_nonnulls(bank_name, bank_name_enc) > 0 and num_nonnulls(amount, amount_enc) > 0);
+alter table events drop constraint if exists events_filled;
+alter table events add constraint events_filled check (num_nonnulls(name, name_enc) > 0);
+alter table event_participants drop constraint if exists event_participants_check;
+alter table event_participants drop constraint if exists event_participants_filled;
+alter table event_participants add constraint event_participants_filled
+  check ((user_id is null) = (num_nonnulls(display_name, display_name_enc) > 0));
+alter table event_expenses drop constraint if exists event_expenses_filled;
+alter table event_expenses add constraint event_expenses_filled
+  check (num_nonnulls(description, description_enc) > 0 and num_nonnulls(amount_minor, amount_minor_enc) > 0);
+alter table event_expense_shares drop constraint if exists event_expense_shares_filled;
+alter table event_expense_shares add constraint event_expense_shares_filled check (num_nonnulls(amount_minor, amount_minor_enc) > 0);
+alter table event_settlements drop constraint if exists event_settlements_filled;
+alter table event_settlements add constraint event_settlements_filled check (num_nonnulls(amount_minor, amount_minor_enc) > 0);
+
+-- Goes up with every change of a balance, so that one computed by the server can be told apart from one that
+-- is out of date. Other changes must not touch the event: account_delete clears created_by in events the person
+-- has left without locking them, and would deadlock with an edit.
+alter table events add column if not exists ledger_version bigint not null default 0;
+
+create or replace function event_ledger_changed()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  update events set ledger_version = ledger_version + 1
+  where id = case when tg_op = 'DELETE' then old.event_id else new.event_id end;
+  return null;
+end;
+$$;
+
+drop trigger if exists event_expenses_ledger on event_expenses;
+create trigger event_expenses_ledger
+  after insert or delete or update of amount_minor, amount_minor_enc, currency, paid_by on event_expenses
+  for each row execute function event_ledger_changed();
+drop trigger if exists event_settlements_ledger on event_settlements;
+create trigger event_settlements_ledger
+  after insert or delete or update of amount_minor, amount_minor_enc, currency, from_participant, to_participant on event_settlements
+  for each row execute function event_ledger_changed();
+
+-- The encrypted forms of event_expense_insert, event_expense_replace, event_settlement_insert and assets_check.
+create or replace function event_expense_insert_sealed(
+  p_event_id uuid,
+  p_created_by uuid,
+  p_description_enc text,
+  p_amount_minor_enc text,
+  p_currency text,
+  p_paid_by uuid,
+  p_spent_on date,
+  p_shares jsonb
+) returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  perform 1 from events where id = p_event_id for update;
+  insert into event_expenses (event_id, created_by, description_enc, amount_minor_enc, currency, paid_by, spent_on)
+  values (p_event_id, p_created_by, p_description_enc, p_amount_minor_enc, p_currency, p_paid_by, p_spent_on)
+  returning id into v_id;
+  insert into event_expense_shares (participant_id, amount_minor_enc, expense_id)
+  select s.participant_id, s.amount_minor_enc, v_id
+  from jsonb_to_recordset(p_shares) as s(participant_id uuid, amount_minor_enc text);
+  return v_id;
+end;
+$$;
+
+create or replace function event_expense_replace_sealed(
+  p_expense_id uuid,
+  p_description_enc text,
+  p_amount_minor_enc text,
+  p_currency text,
+  p_paid_by uuid,
+  p_spent_on date,
+  p_shares jsonb
+) returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- The event before the expense, in the order account_delete locks them.
+  perform 1 from events where id = (select event_id from event_expenses where id = p_expense_id) for update;
+  update event_expenses
+  set description = null,
+      description_enc = p_description_enc,
+      amount_minor = null,
+      amount_minor_enc = p_amount_minor_enc,
+      currency = p_currency,
+      paid_by = p_paid_by,
+      spent_on = p_spent_on
+  where id = p_expense_id;
+  if not found then
+    raise exception 'Expense % not found', p_expense_id using errcode = 'P0002';
+  end if;
+  delete from event_expense_shares where expense_id = p_expense_id;
+  insert into event_expense_shares (participant_id, amount_minor_enc, expense_id)
+  select s.participant_id, s.amount_minor_enc, p_expense_id
+  from jsonb_to_recordset(p_shares) as s(participant_id uuid, amount_minor_enc text);
+end;
+$$;
+
+-- The server checked the amount against the balance at p_ledger_version. P0410 when that is out of date;
+-- the event row lock keeps it from changing until this payment is in.
+create or replace function event_settlement_insert_sealed(
+  p_event_id uuid,
+  p_created_by uuid,
+  p_from uuid,
+  p_to uuid,
+  p_amount_minor_enc text,
+  p_currency text,
+  p_ledger_version bigint
+) returns event_settlements
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_version bigint;
+  v_row event_settlements;
+begin
+  select ledger_version into v_version from events where id = p_event_id for update;
+  if v_version is distinct from p_ledger_version then
+    raise exception 'event changed' using errcode = 'P0410';
+  end if;
+  insert into event_settlements (event_id, created_by, from_participant, to_participant, amount_minor_enc, currency)
+  values (p_event_id, p_created_by, p_from, p_to, p_amount_minor_enc, p_currency)
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+
+create or replace function assets_check_sealed(p_user uuid, p_items jsonb)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_saved int;
+begin
+  update assets a
+  set amount = case when i.amount_enc is null then a.amount end,
+      amount_enc = coalesce(i.amount_enc, a.amount_enc),
+      checked_at = now()
+  from jsonb_to_recordset(p_items) as i(id uuid, amount_enc text)
+  where a.id = i.id and a.user_id = p_user;
+  get diagnostics v_saved = row_count;
+  if v_saved <> jsonb_array_length(p_items) then
+    raise exception 'asset not found' using errcode = 'P0404';
+  end if;
+end;
+$$;
+
+-- Deletes lock the event before its row, as every other write does. The ledger trigger locks the event as
+-- well, so a plain delete would take the two the other way round and could deadlock.
+create or replace function event_expense_delete(p_id uuid)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform 1 from events where id = (select event_id from event_expenses where id = p_id) for update;
+  delete from event_expenses where id = p_id;
+end;
+$$;
+
+create or replace function event_settlement_delete(p_id uuid)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform 1 from events where id = (select event_id from event_settlements where id = p_id) for update;
+  delete from event_settlements where id = p_id;
+end;
+$$;
+
+revoke all on function event_expense_delete(uuid) from public, anon, authenticated;
+revoke all on function event_settlement_delete(uuid) from public, anon, authenticated;
+revoke all on function event_ledger_changed() from public, anon, authenticated;
+revoke all on function event_expense_insert_sealed(uuid, uuid, text, text, text, uuid, date, jsonb) from public, anon, authenticated;
+revoke all on function event_expense_replace_sealed(uuid, text, text, text, uuid, date, jsonb) from public, anon, authenticated;
+revoke all on function event_settlement_insert_sealed(uuid, uuid, uuid, uuid, text, text, bigint) from public, anon, authenticated;
+revoke all on function assets_check_sealed(uuid, jsonb) from public, anon, authenticated;
+
 -- An older database may still have policies, under names this file no longer knows, that let the
 -- anon key in. Keep this block last: it removes every policy.
 do $$

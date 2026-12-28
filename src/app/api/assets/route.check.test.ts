@@ -4,6 +4,7 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { open } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PATCH } from "./route";
 
@@ -29,7 +30,10 @@ describe("PATCH /api/assets", () => {
   it("saves for the signed-in person only, and passes nothing but ids and amounts", async () => {
     const res = await patch({ user_id: "u-2", items: [{ id: A, amount: 0, user_id: "u-2" }, { id: B }] });
     expect(res.status).toBe(204);
-    expect(rpc).toHaveBeenCalledWith("assets_check", { p_user: "u-1", p_items: [{ id: A, amount: 0 }, { id: B }] });
+    const [[name, args]] = rpc.mock.calls;
+    expect([name, args.p_user]).toEqual(["assets_check_sealed", "u-1"]);
+    expect(args.p_items).toEqual([{ id: A, amount_enc: expect.stringMatching(/^v1\./) }, { id: B, amount_enc: undefined }]);
+    expect(open(args.p_items[0])).toEqual({ id: A, amount: 0 });
   });
 
   it.each([

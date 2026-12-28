@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { keepPaidAmounts } from "@/lib/paid-months";
 import { readMonth, readMonthlyAmount } from "@/lib/monthly-amount";
-import { sameJson } from "@/lib/same-json";
+import { open, seal, whereUnchanged } from "@/lib/sealed";
 import { ALLOWED_CURRENCIES, cleanCurrencyAmounts, setAmountFrom, upsertDayChange } from "@/lib/payments";
 import type { RecurringPayment } from "@/types";
 
@@ -57,22 +57,23 @@ export async function PUT(
   // Append/replace the forward changes on the series. The amount column is only named when it is used.
   const { data: row, error: readErr } = await db
     .from("recurring_payments")
-    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes")
+    .select(amount === undefined ? "day_changes" : "day_changes, amount_changes, amount_changes_enc")
     .eq("id", id)
     .single();
   if (readErr || !row) {
     return NextResponse.json({ error: readErr?.message ?? "Not found" }, { status: 404 });
   }
   // Read before the first write, so a failed read changes nothing.
-  const { data: entry, error: entryReadErr } = await db
+  const { data: entryRow, error: entryReadErr } = await db
     .from("recurring_entries")
-    .select("id, due_date, amount, amounts")
+    .select("id, due_date, amount, amount_enc, amounts, amounts_enc")
     .eq("recurring_id", id)
     .eq("period", period)
     .maybeSingle();
   if (entryReadErr) return NextResponse.json({ error: entryReadErr.message }, { status: 500 });
 
-  const stored = row as unknown as RecurringPayment;
+  const entry = open(entryRow);
+  const stored = open(row) as unknown as RecurringPayment;
   const [year, month] = period.split("-").map(Number);
   const changes = {
     ...(day === undefined ? {} : { day_changes: upsertDayChange(stored.day_changes ?? null, period, day) }),
@@ -87,10 +88,10 @@ export async function PUT(
     if (kept) return NextResponse.json({ error: kept }, { status: 500 });
   }
   const startedAt = new Date().toISOString();
-  const update = db.from("recurring_payments").update(changes).eq("id", id);
+  const update = db.from("recurring_payments").update(seal("recurring_payments", changes)).eq("id", id);
   const { data: updated, error: updErr } = await (amount === undefined
     ? update
-    : sameJson(update, "amount_changes", stored.amount_changes)
+    : whereUnchanged(update, "amount_changes", row)
   ).select("id");
   if (updErr) return NextResponse.json({ error: updErr.message }, { status: 500 });
   if (!updated?.length) {
@@ -119,7 +120,7 @@ export async function PUT(
     }
     const { error: entryErr } = await db
       .from("recurring_entries")
-      .upsert(entryPayload, { onConflict: "recurring_id,period" });
+      .upsert(seal("recurring_entries", entryPayload), { onConflict: "recurring_id,period" });
     if (entryErr) return NextResponse.json({ error: entryErr.message }, { status: 500 });
   }
 

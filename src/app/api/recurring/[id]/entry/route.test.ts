@@ -4,6 +4,8 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
+import { seal } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PUT } from "./route";
 
@@ -11,6 +13,7 @@ const update = vi.fn();
 const upsert = vi.fn();
 const eq = vi.fn();
 const is = vi.fn();
+const select = vi.fn();
 
 type Reply = { data: unknown; error: { message: string } | null };
 
@@ -30,7 +33,8 @@ function save(
     .mockResolvedValueOnce({ data: reminder, error: null })
     .mockResolvedValueOnce({ data: stored, error: readError })
     .mockResolvedValue(cleared);
-  const chain = { select: () => chain, eq, is, single, maybeSingle, upsert, update };
+  const chain = { select, eq, is, single, maybeSingle, upsert: (row: object, o: unknown) => upsert(openWrite(row), o), update: (row: object) => update(openWrite(row)) };
+  select.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   is.mockReturnValue(chain);
   update.mockReturnValue(chain);
@@ -57,6 +61,34 @@ describe("PUT /api/recurring/[id]/entry", () => {
       expect(eq).toHaveBeenLastCalledWith("amounts", JSON.stringify(amounts));
     }
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("ends an encrypted kept amount, guarded by the text that was read", async () => {
+    const stored = seal("recurring_entries", { amount: null, amounts: kept });
+    await save(unpaid, { is_paid: true, ...stored });
+    expect(update.mock.lastCall![0]).toMatchObject({ is_paid: false, amounts: null });
+    expect(eq).toHaveBeenLastCalledWith("amounts_enc", stored.amounts_enc);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("answers with the decrypted month, and refuses an amount that is not a number", async () => {
+    const amounts = [{ currency: "TRY", amount: 900 }];
+    const res = await save(unpaid, { is_paid: false, ...seal("recurring_entries", { amounts }) });
+    expect(await res.json()).toEqual({ id: "e-1", is_paid: false, amounts });
+    upsert.mockClear();
+    expect((await save({ period: "2026-12-01", amount: "abc" }, null)).status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses an amount that is not a number for a month with a kept amount too, and writes nothing", async () => {
+    expect((await save({ ...unpaid, amount: "abc" }, { is_paid: true, amounts: kept })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("reads the encrypted form of the month's amounts too", async () => {
+    await save(unpaid, { is_paid: true, amounts: kept });
+    expect(select.mock.calls[1][0].split(/,\s*/)).toEqual(expect.arrayContaining(["amount_enc", "amounts_enc"]));
   });
 
   it("drops a kept amount left on an unpaid month when it is paid again", async () => {
@@ -88,9 +120,19 @@ describe("PUT /api/recurring/[id]/entry", () => {
         expect((await save(undo, { is_paid: false, amount: null, amounts })).status).toBe(200);
         expect(update.mock.lastCall![0]).toMatchObject({ is_paid: true, amounts: kept });
       }
-      expect(is.mock.calls).toEqual([["amount", null], ["amounts", null], ["amount", null]]);
+      expect(is.mock.calls).toEqual([
+        ["amount", null], ["amount_enc", null], ["amounts_enc", null], ["amounts", null],
+        ["amount", null], ["amount_enc", null], ["amounts_enc", null],
+      ]);
       await save({ ...undo, kept_amounts: [] }, { is_paid: false, amount: null, amounts: null });
       expect(update.mock.lastCall![0]).toMatchObject({ amounts: [] });
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it("answers with the month it was put back on decrypted", async () => {
+      const written = { id: "e-1", is_paid: true, ...seal("recurring_entries", { amount: null, amounts: kept }) };
+      const res = await save(undo, { is_paid: false, amount: null, amounts: null }, { data: written, error: null });
+      expect(await res.json()).toEqual({ id: "e-1", is_paid: true, amount: null, amounts: kept });
       expect(upsert).not.toHaveBeenCalled();
     });
 

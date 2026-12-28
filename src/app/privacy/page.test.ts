@@ -14,7 +14,9 @@ describe("PrivacyPage", () => {
   });
 
   it.each([
-    ["emailing you payment reminders", "ödeme hatırlatma e-postası"],
+    ["Reminder notifications contain", "Hatırlatma bildirimleri"],
+    ["not end-to-end encryption", "uçtan uca şifreleme değildir"],
+    ["numbers of instalments, whether something is paid", "taksit sayıları, ödenip ödenmediği"],
     ["home-screen widget", "ana ekran widget"],
     ["“Delete my account”", "“Hesabımı sil”"],
     ["passes to someone who is still in it", "orada kalan bir kişiye geçer"],

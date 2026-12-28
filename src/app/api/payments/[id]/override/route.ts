@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refuseUnlessOwn } from "@/lib/payment-access";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 import { cleanCurrencyAmounts } from "@/lib/payments";
 
@@ -51,15 +53,21 @@ export async function PUT(
     return NextResponse.json({ reset: true });
   }
 
+  const row = sealInput("payment_overrides", {
+    payment_id: id,
+    installment_index: body.installment_index,
+    due_date,
+    amount,
+    amounts,
+  });
+  if (!row) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
+
   const { data, error } = await db
     .from("payment_overrides")
-    .upsert(
-      { payment_id: id, installment_index: body.installment_index, due_date, amount, amounts },
-      { onConflict: "payment_id,installment_index" }
-    )
+    .upsert(row, { onConflict: "payment_id,installment_index" })
     .select("*")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  return openedJson("PUT /api/payments/[id]/override", data);
 }

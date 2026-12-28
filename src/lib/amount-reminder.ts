@@ -2,6 +2,7 @@ import { addDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { sendNudge, type NudgeResult, type NudgeTarget } from "@/lib/nudge";
 import { recurringOccurrencesInRange } from "@/lib/payments";
+import { openEach } from "@/lib/sealed";
 import type { supabaseAdmin } from "@/lib/supabase";
 import type { Occurrence, RecurringPayment } from "@/types";
 
@@ -50,7 +51,7 @@ export async function sendAmountReminders(db: Db, now: Date): Promise<AmountRemi
       errors.push(`recurring payments query failed: ${error.message}`);
       break;
     }
-    for (const recurring of data as RecurringPayment[])
+    for (const recurring of openEach("recurring_payments", data as RecurringPayment[], errors))
       for (const o of recurringOccurrencesInRange(recurring, start, end))
         if (!o.isPaid && o.amount == null) dueByUser.set(o.user_id, [...(dueByUser.get(o.user_id) ?? []), o]);
     if (data.length < PAGE) break;

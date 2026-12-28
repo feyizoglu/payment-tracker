@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBank } from "@/lib/banks";
 import { refuseUnlessOwn } from "@/lib/payment-access";
+import { openedJson } from "@/lib/opened-json";
 import { getSessionUser } from "@/lib/session";
+import { sealInput } from "@/lib/sealed";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -29,15 +31,17 @@ export async function PATCH(
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "No editable fields" }, { status: 400 });
   }
+  const row = sealInput("payments", patch);
+  if (!row) return NextResponse.json({ error: "Invalid values" }, { status: 400 });
 
   const db = supabaseAdmin();
   const userId = user.id;
 
   // Only the payment's own person may change it: the filter authorizes in the same round trip.
-  const { data, error } = await db.from("payments").update(patch).eq("id", id).eq("user_id", userId).select("*").maybeSingle();
+  const { data, error } = await db.from("payments").update(row).eq("id", id).eq("user_id", userId).select("*").maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return NextResponse.json(data);
+  return openedJson("PATCH /api/payments/[id]", data);
 }
 
 export async function DELETE(

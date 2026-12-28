@@ -1,4 +1,5 @@
 import { effectiveAmountForMonth } from "@/lib/payments";
+import { open, seal, whereEmpty, whereUnchanged } from "@/lib/sealed";
 import type { supabaseAdmin } from "@/lib/supabase";
 import type { RecurringEntry, RecurringPayment } from "@/types";
 
@@ -14,13 +15,13 @@ export async function keepPaidAmounts(
 ): Promise<string | null> {
   const paid = db
     .from("recurring_entries")
-    .select("period, amount, amounts")
+    .select("id, period, amount, amount_enc, amounts, amounts_enc")
     .eq("recurring_id", id)
     .eq("is_paid", true)
     .gte("period", from);
   const { data, error } = await (paidUntil ? paid.lte("paid_at", paidUntil) : paid);
   if (error) return error.message || "Could not read the paid months";
-  const rows = ((data ?? []) as RecurringEntry[]).flatMap(({ period, amount, amounts }) => {
+  const rows = (open(data ?? []) as Pick<RecurringEntry, "period" | "amount" | "amounts">[]).flatMap(({ period, amount, amounts }) => {
     const [year, month] = period.split("-").map(Number);
     if (amount != null || amounts != null) return [];
     const shown = effectiveAmountForMonth(before, year, month - 1);
@@ -29,14 +30,18 @@ export async function keepPaidAmounts(
   // Only where that still holds: the month may have been edited or marked unpaid since the read.
   const written = await Promise.all(
     rows.map(({ period, amounts }) =>
-      db
-        .from("recurring_entries")
-        .update({ amounts })
-        .eq("recurring_id", id)
-        .eq("period", period)
-        .eq("is_paid", true)
-        .is("amount", null)
-        .is("amounts", null)
+      whereEmpty(
+        whereEmpty(
+          db
+            .from("recurring_entries")
+            .update(seal("recurring_entries", { amounts }))
+            .eq("recurring_id", id)
+            .eq("period", period)
+            .eq("is_paid", true),
+          "amount"
+        ),
+        "amounts"
+      )
     )
   );
   const failed = written.find((result) => result.error);
@@ -48,20 +53,27 @@ export async function keepPaidAmounts(
 export async function keepTypedCurrency(db: ReturnType<typeof supabaseAdmin>, id: string, currency: string): Promise<string | null> {
   const { data, error } = await db
     .from("recurring_entries")
-    .select("period, amount")
-    .eq("recurring_id", id)
-    .not("amount", "is", null)
-    .is("amounts", null);
+    .select("id, period, amount, amount_enc, amounts, amounts_enc")
+    .eq("recurring_id", id);
   if (error) return error.message || "Could not read the typed amounts";
+  const typed = (data ?? []).flatMap((read) => {
+    const { period, amount, amounts } = open(read) as Pick<RecurringEntry, "period" | "amount" | "amounts">;
+    return amount != null && amounts == null ? [{ read, period, amount }] : [];
+  });
   const written = await Promise.all(
-    ((data ?? []) as Pick<RecurringEntry, "period" | "amount">[]).map(({ period, amount }) =>
-      db
-        .from("recurring_entries")
-        .update({ amounts: [{ currency, amount }], amount: null })
-        .eq("recurring_id", id)
-        .eq("period", period)
-        .eq("amount", amount)
-        .is("amounts", null)
+    typed.map(({ read, period, amount }) =>
+      whereEmpty(
+        whereUnchanged(
+          db
+            .from("recurring_entries")
+            .update(seal("recurring_entries", { amounts: [{ currency, amount }], amount: null }))
+            .eq("recurring_id", id)
+            .eq("period", period),
+          "amount",
+          read
+        ),
+        "amounts"
+      )
     )
   );
   const failed = written.find((result) => result.error);

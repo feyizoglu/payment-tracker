@@ -4,6 +4,8 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { seal } from "@/lib/sealed";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
@@ -15,6 +17,8 @@ const patch = (body: unknown) =>
 function query(result: unknown) {
   const q: Record<string, ReturnType<typeof vi.fn>> = {};
   for (const m of ["select", "eq", "update"]) q[m] = vi.fn(() => q);
+  const update = q.update;
+  q.update = Object.assign((row: object) => update(openWrite(row)), { mock: update.mock }) as never;
   q.single = vi.fn(async () => result);
   return q;
 }
@@ -42,6 +46,31 @@ describe("PATCH /api/assets/[id]", () => {
     expect(res.status).toBe(200);
     expect(update.update.mock.calls).toEqual([[{ bank_name: "Vault", amount: 1500, checked_at: NOW }]]);
     expect(update.eq.mock.calls).toEqual([["id", "a-1"]]);
+  });
+
+  it("answers with the plain name and amount of an encrypted asset", async () => {
+    const stored = { id: "a-1", user_id: "u-1", ...seal("assets", { bank_name: "Vault", amount: 1500.25 }) };
+    const from = vi
+      .fn()
+      .mockReturnValueOnce(query({ data: { user_id: "u-1", team_id: null }, error: null }))
+      .mockReturnValueOnce(query({ data: stored, error: null }));
+    vi.mocked(supabaseAdmin).mockReturnValue({ from } as never);
+
+    const res = await patch({ bank_name: "Vault", amount: 1500.25 });
+
+    expect(await res.json()).toEqual({ id: "a-1", user_id: "u-1", bank_name: "Vault", amount: 1500.25 });
+  });
+
+  it("400s for a negative amount and saves nothing", async () => {
+    const update = query({ data: {}, error: null });
+    const from = vi
+      .fn()
+      .mockReturnValueOnce(query({ data: { user_id: "u-1", team_id: null }, error: null }))
+      .mockReturnValueOnce(update);
+    vi.mocked(supabaseAdmin).mockReturnValue({ from } as never);
+
+    expect((await patch({ bank_name: "Vault", amount: -1 })).status).toBe(400);
+    expect(update.update.mock.calls).toEqual([]);
   });
 
   it("leaves the date alone when a team owner edits a member's asset", async () => {

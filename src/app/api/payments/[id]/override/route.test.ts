@@ -4,6 +4,7 @@ vi.mock("@/lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { getSessionUser } from "@/lib/session";
+import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PUT } from "./route";
 
@@ -20,7 +21,7 @@ function save(body: unknown, payment: { user_id: string; team_id: string | null 
       single: read,
       maybeSingle: read,
       upsert: (row: object, options: unknown) => {
-        upsert(table, row, options);
+        upsert(table, openWrite(row), options);
         return { select: () => ({ single: async () => ({ data: { id: "o-1", ...row }, error: null }) }) };
       },
       delete: () => {
@@ -47,6 +48,11 @@ describe("PUT /api/payments/[id]/override", () => {
     const row = { payment_id: "p-1", installment_index: 2, due_date: "2026-12-10", amount: 750, amounts: null };
     expect([res.status, await res.json()]).toEqual([200, { id: "o-1", ...row }]);
     expect(upsert.mock.calls).toEqual([["payment_overrides", row, { onConflict: "payment_id,installment_index" }]]);
+  });
+
+  it("400s for an amount that is not a number, and stores nothing", async () => {
+    expect((await save({ installment_index: 2, amount: "abc" }, { user_id: "u-1", team_id: null })).status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it("403s the owner of its team, who does not own the payment, and neither stores nor resets an override", async () => {
