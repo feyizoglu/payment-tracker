@@ -50,6 +50,11 @@ describe("PUT /api/payments/[id]/override", () => {
     expect(upsert.mock.calls).toEqual([["payment_overrides", row, { onConflict: "payment_id,installment_index" }]]);
   });
 
+  it("400s for an amount that is not a number, and stores nothing", async () => {
+    expect((await save({ installment_index: 2, amount: "abc" }, { user_id: "u-1", team_id: null })).status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it("403s the owner of its team, who does not own the payment, and neither stores nor resets an override", async () => {
     const theirs = { user_id: "u-2", team_id: "t-1" };
     expect((await save({ installment_index: 2, amount: 750 }, theirs)).status).toBe(403);

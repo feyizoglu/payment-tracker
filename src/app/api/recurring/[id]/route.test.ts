@@ -6,17 +6,21 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn() }));
 
 import { keepPaidAmounts, keepTypedCurrency } from "@/lib/paid-months";
 import { getSessionUser } from "@/lib/session";
+import { seal } from "@/lib/sealed";
 import { openWrite } from "@/lib/sealed-write";
 import { supabaseAdmin } from "@/lib/supabase";
 import { DELETE, PATCH } from "./route";
 
 const update = vi.fn();
 const eq = vi.fn();
+const select = vi.fn();
+const rawUpdate = vi.fn();
 
 function save(body: unknown, reads: { data: unknown; error: { message: string } | null }[] = [], entryError: { message: string } | null = null) {
   const row = { id: "r-1", user_id: "u-1", team_id: null, currency: "TRY", start_month: "2026-09-01", amount_changes: [{ from: "2026-09-01", amount: 1000, currency: "TRY" }] };
   const read = async () => reads.shift() ?? { data: row, error: null };
-  const chain = { select: () => chain, eq, is: () => chain, single: read, maybeSingle: read, update: (values: object) => update(openWrite(values)), error: entryError };
+  const chain = { select, eq, is: () => chain, single: read, maybeSingle: read, update: (values: object) => (rawUpdate(values), update(openWrite(values))), error: entryError };
+  select.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   update.mockReturnValue(chain);
   vi.mocked(supabaseAdmin).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof supabaseAdmin>);
@@ -61,6 +65,41 @@ describe("PATCH /api/recurring/[id]", () => {
     expect(update).toHaveBeenCalledWith({ amount_changes: [{ from: "2026-09-01", amount: 1200, currency: "TRY" }] });
     await save({ amount: null, amount_currency: "TRY", amount_from: "2026-09-01" });
     expect(update).toHaveBeenLastCalledWith({ amount_changes: [] });
+  });
+
+  describe("on an encrypted list of amounts", () => {
+    const stored = [{ from: "2026-09-01", amount: 1000, currency: "TRY" }];
+    const change = { amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" };
+    const encrypted = () => {
+      const row = { start_month: "2026-09-01", currency: "TRY", ...seal("recurring_payments", { amount_changes: stored }) } as Record<string, unknown>;
+      return { row, reads: [{ user_id: "u-1", team_id: null }, row].map((data) => ({ data, error: null })) };
+    };
+
+    it("adds the new amount to the earlier ones", async () => {
+      await save(change, encrypted().reads);
+      expect(update.mock.calls[0]).toEqual([{ amount_changes: [...stored, { from: "2027-01-01", amount: 1200, currency: "TRY" }] }]);
+    });
+
+    it("writes only where the encrypted list is still the one that was read", async () => {
+      const { row, reads } = encrypted();
+      await save(change, reads);
+      expect(eq).toHaveBeenCalledWith("amount_changes_enc", row.amount_changes_enc);
+    });
+
+    it("asks the database for the encrypted column", async () => {
+      await save(change, encrypted().reads);
+      expect(select.mock.calls[1][0].split(/,\s*/)).toContain("amount_changes_enc");
+    });
+  });
+
+  it("answers with the plain name of an encrypted reminder", async () => {
+    const reads = [{ user_id: "u-1", team_id: null }, { id: "r-1", ...seal("recurring_payments", { name: "Rent" }) }].map((data) => ({ data, error: null }));
+    expect(await (await save({ name: "Rent" }, reads)).json()).toEqual({ id: "r-1", name: "Rent" });
+  });
+
+  it("empties the encrypted amounts of the first month too", async () => {
+    await save({ amount: 1200, amount_currency: "TRY", amount_from: "2027-01-01" });
+    expect(rawUpdate).toHaveBeenLastCalledWith({ amount: null, amount_enc: null, amounts: null, amounts_enc: null });
   });
 
   it("drops the amount the first month had of its own, unless it was paid, and keeps it when the monthly one is cleared", async () => {

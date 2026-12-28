@@ -255,7 +255,7 @@ export async function expenseEventId(db: Db, expenseId: string): Promise<string 
 }
 
 export async function deleteExpense(db: Db, expenseId: string): Promise<void> {
-  const { error } = await db.from("event_expenses").delete().eq("id", expenseId);
+  const { error } = await db.rpc("event_expense_delete", { p_id: expenseId });
   if (error) fail("deleteExpense", error);
 }
 
@@ -311,6 +311,6 @@ export async function settlementEventId(db: Db, settlementId: string): Promise<s
 }
 
 export async function deleteSettlement(db: Db, settlementId: string): Promise<void> {
-  const { error } = await db.from("event_settlements").delete().eq("id", settlementId);
+  const { error } = await db.rpc("event_settlement_delete", { p_id: settlementId });
   if (error) fail("deleteSettlement", error);
 }

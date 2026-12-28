@@ -5,6 +5,9 @@ import { open, seal } from "./sealed";
 type Row = Record<string, unknown>;
 let rows: Row[];
 let beforeWrite: () => void;
+let readError: { message: string } | null;
+let writeError: { message: string } | null;
+let matched: [string, unknown][];
 
 // One table in memory, with the calls the script makes.
 const db = {
@@ -12,7 +15,7 @@ const db = {
     select: () => {
       const query = {
         order: () => query,
-        range: async (from: number, to: number) => ({ data: structuredClone(rows.slice(from, to + 1)), error: null }),
+        range: async (from: number, to: number) => ({ data: readError ? null : structuredClone(rows.slice(from, to + 1)), error: readError }),
       };
       return query;
     },
@@ -20,9 +23,10 @@ const db = {
       const tests: ((row: Row) => boolean)[] = [];
       const text = (v: unknown) => (typeof v === "object" ? JSON.stringify(v) : String(v));
       const query = {
-        eq: (column: string, value: unknown) => (tests.push((row) => row[column] != null && text(row[column]) === String(value)), query),
+        eq: (column: string, value: unknown) => (matched.push([column, value]), tests.push((row) => row[column] != null && text(row[column]) === String(value)), query),
         is: (column: string) => (tests.push((row) => row[column] == null), query),
         select: async () => {
+          if (writeError) return { data: null, error: writeError };
           beforeWrite();
           const hit = rows.filter((row) => tests.every((test) => test(row)));
           for (const row of hit) Object.assign(row, values);
@@ -38,6 +42,9 @@ const amounts = [{ currency: "TRY", amount: 900 }];
 
 beforeEach(() => {
   beforeWrite = () => undefined;
+  readError = null;
+  writeError = null;
+  matched = [];
   rows = [
     { id: "a", amount: 12.5, amount_enc: null, amounts: null, amounts_enc: null },
     { id: "b", amount: null, amount_enc: null, amounts, amounts_enc: null },
@@ -79,6 +86,36 @@ describe("encryptTable", () => {
     expect(problems.sort()).toEqual(["recurring_entries.amount a: the two values differ", "recurring_entries.amount b: cannot be decrypted"]);
     expect(written).toBe(0);
     expect(rows.map((row) => row.amount)).toEqual([5, 5]);
+  });
+
+  it("writes nothing for a value that would not come back the same", async () => {
+    rows = [{ id: "a", bank_name: null, bank_name_enc: null, amount: 3734213437543161.5, amount_enc: null }];
+    expect(await encryptTable(db as never, "assets", "seal")).toMatchObject({ written: 0, problems: ["assets.amount a: does not survive encryption"] });
+    expect(rows[0].amount_enc).toBeNull();
+  });
+
+  it("finds a share by its expense and its participant, and keeps each one's amount", async () => {
+    rows = [
+      { expense_id: "x1", participant_id: "p1", amount_minor: 100, amount_minor_enc: null },
+      { expense_id: "x1", participant_id: "p2", amount_minor: 250, amount_minor_enc: null },
+    ];
+    expect(await encryptTable(db as never, "event_expense_shares", "seal")).toMatchObject({ rows: 2, written: 2, problems: [] });
+    expect(rows.map((row) => open({ amount_minor_enc: row.amount_minor_enc }))).toEqual([{ amount_minor: 100 }, { amount_minor: 250 }]);
+    expect(matched).toEqual([
+      ["expense_id", "x1"], ["participant_id", "p1"], ["amount_minor", "100"],
+      ["expense_id", "x1"], ["participant_id", "p2"], ["amount_minor", "250"],
+    ]);
+  });
+
+  it("names the table when a page cannot be read", async () => {
+    readError = { message: "timeout" };
+    await expect(run("check")).rejects.toThrow(new Error("recurring_entries: timeout"));
+  });
+
+  it("names the table and the field when a value cannot be written", async () => {
+    rows = [rows[0]];
+    writeError = { message: "denied" };
+    await expect(run("seal")).rejects.toThrow(new Error("recurring_entries.amount: denied"));
   });
 
   it("goes on after the first page", async () => {

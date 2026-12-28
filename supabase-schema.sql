@@ -590,6 +590,7 @@ as $$
 declare
   v_id uuid;
 begin
+  perform 1 from events where id = p_event_id for update;
   insert into event_expenses (event_id, created_by, description_enc, amount_minor_enc, currency, paid_by, spent_on)
   values (p_event_id, p_created_by, p_description_enc, p_amount_minor_enc, p_currency, p_paid_by, p_spent_on)
   returning id into v_id;
@@ -684,6 +685,32 @@ begin
 end;
 $$;
 
+-- Deletes lock the event before its row, as every other write does. The ledger trigger locks the event as
+-- well, so a plain delete would take the two the other way round and could deadlock.
+create or replace function event_expense_delete(p_id uuid)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform 1 from events where id = (select event_id from event_expenses where id = p_id) for update;
+  delete from event_expenses where id = p_id;
+end;
+$$;
+
+create or replace function event_settlement_delete(p_id uuid)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform 1 from events where id = (select event_id from event_settlements where id = p_id) for update;
+  delete from event_settlements where id = p_id;
+end;
+$$;
+
+revoke all on function event_expense_delete(uuid) from public, anon, authenticated;
+revoke all on function event_settlement_delete(uuid) from public, anon, authenticated;
 revoke all on function event_ledger_changed() from public, anon, authenticated;
 revoke all on function event_expense_insert_sealed(uuid, uuid, text, text, text, uuid, date, jsonb) from public, anon, authenticated;
 revoke all on function event_expense_replace_sealed(uuid, text, text, text, uuid, date, jsonb) from public, anon, authenticated;

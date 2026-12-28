@@ -258,6 +258,25 @@ describe("PUT /api/recurring/[id]/day-forward", () => {
     expect(db._filters).toEqual([["id", "r-1"], ["amount_changes_enc", data.amount_changes_enc]]);
   });
 
+  it("asks the database for the encrypted form of the series' and the month's amounts", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", amount: 1200, amount_currency: "TRY" }) as never, params);
+    const columns = (table: string) => db._selects.filter((s) => s.table === table).at(-1)?.columns.split(/,\s*/);
+    expect(columns("recurring_payments")).toContain("amount_changes_enc");
+    expect(columns("recurring_entries")).toEqual(expect.arrayContaining(["amount_enc", "amounts_enc"]));
+  });
+
+  it("drops an encrypted amount this month had of its own", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
+    const own = { id: "e-1", due_date: null, ...seal("recurring_entries", { amount: 900, amounts: null }) };
+    const db = makeDb({ reads: { recurring_payments: [owner, dayChangesRow], recurring_entries: [{ data: own, error: null }] } });
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    await PUT(put({ period: "2025-05", amount: 1200, amount_currency: "TRY" }) as never, params);
+    expect(db._upserts.map((u) => u.payload)).toEqual([{ recurring_id: "r-1", period: "2025-05-01", amounts: null, amount: null }]);
+  });
+
   it("drops an amounts list this month had of its own", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({ id: "u-1", email: "a@b.com" });
     const own = { id: "e-1", due_date: null, amount: null, amounts: [{ currency: "TRY", amount: 900 }] };

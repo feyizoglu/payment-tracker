@@ -64,6 +64,14 @@ describe("keepPaidAmounts", () => {
     expect(await keepPaidAmounts(db, "r1", dues, "2026-10-01", "2026-12-25T10:00:00Z")).toBeNull();
     expect(lte).toHaveBeenCalledWith("paid_at", "2026-12-25T10:00:00Z");
   });
+
+  it("reads the encrypted form of the amounts too", async () => {
+    const select = vi.fn<(columns: string) => unknown>();
+    const chain = { select, eq: () => chain, gte: async () => ({ data: [], error: null }) };
+    select.mockReturnValue(chain);
+    await keepPaidAmounts({ from: () => chain } as never, "r1", dues, "2026-10-01");
+    expect(select.mock.calls[0][0].split(/,\s*/)).toEqual(expect.arrayContaining(["amount_enc", "amounts_enc"]));
+  });
 });
 
 describe("keepTypedCurrency", () => {
@@ -96,6 +104,14 @@ describe("keepTypedCurrency", () => {
     });
     expect(write.mock.calls).toEqual([[{ amounts: [{ currency: "TRY", amount: 500 }], amount: null }]]);
     expect(filters.slice(0, 3)).toEqual([["recurring_id", "r1"], ["period", "2026-10-01"], ["amount_enc", typed.amount_enc]]);
+  });
+
+  it("reads the encrypted form of the amounts too", async () => {
+    const select = vi.fn<(columns: string) => unknown>();
+    const chain = { select, eq: async () => ({ data: [], error: null }) };
+    select.mockReturnValue(chain);
+    await keepTypedCurrency({ from: () => chain } as never, "r1", "TRY");
+    expect(select.mock.calls[0][0].split(/,\s*/)).toEqual(expect.arrayContaining(["amount_enc", "amounts_enc"]));
   });
 
   it("says what failed", async () => {

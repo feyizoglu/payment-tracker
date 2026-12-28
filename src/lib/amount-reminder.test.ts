@@ -127,6 +127,12 @@ describe("sendAmountReminders", () => {
     ]);
   });
 
+  it("reports a payment it cannot read and still reminds the others", async () => {
+    const broken = { ...card({ id: "r9", user_id: "u9" }), name_enc: "v1.bad.bad" } as RecurringPayment;
+    expect(await remind([broken, card()])).toMatchObject({ users: 1, errors: ["recurring_payments r9: cannot be decrypted"] });
+    expect(phones()).toMatchObject([{ to: "u1" }]);
+  });
+
   it("reads every page, and reports one that fails without dropping the people already read", async () => {
     const rows = [...Array.from({ length: 1000 }, (_, i) => card({ id: `q${i}`, day_of_month: 1 })), card()];
     expect((await remind(rows)).users).toBe(1);

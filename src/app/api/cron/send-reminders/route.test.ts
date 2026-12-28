@@ -47,7 +47,8 @@ function makeDb(
         then: (resolve: (v: typeof result) => unknown) => resolve(result),
         in: (col: string, vals: string[]) => {
           selectedIn[table] = { col, vals };
-          return Promise.resolve(result);
+          const data = result.data?.filter((row) => vals.includes((row as Record<string, string>)[col])) ?? null;
+          return Promise.resolve({ ...result, data });
         },
       };
       return {
@@ -166,7 +167,40 @@ describe("GET /api/cron/send-reminders", () => {
     vi.mocked(supabaseAdmin).mockReturnValue(db as never);
     const json = await (await GET(req("Bearer s3cret") as never)).json();
     expect(vi.mocked(sendExpoPush).mock.calls[0][0]).toMatchObject([{ body: expect.stringMatching(/: Kredi — ₺100,00, Aidat$/) }]);
-    expect(Object.keys(json).sort()).toEqual(["date", "push", "webPush"]);
+    expect(Object.keys(json).sort()).toEqual(["date", "errors", "push", "webPush"]);
+  });
+
+  it("still reminds the others, and answers 500, when a payment cannot be read and the monthly ones fail to load", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(getInstallments).mockReturnValue([{ index: 0, dueDate: addDays(new Date(), 1), amount: 100, isPaid: false } as never]);
+    vi.mocked(sendExpoPush).mockResolvedValue({ sent: 1, invalidTokens: [], errors: [] });
+    const payment = { paid_installments: 0, total_installments: 3 };
+    const db = makeDb(
+      {
+        payments: [
+          { ...payment, id: "p-1", user_id: "u-1", name_enc: "v1.bad.bad" },
+          { ...payment, id: "p-2", user_id: "u-2", ...seal("payments", { name: "Kredi" }) },
+        ],
+        devices: [{ user_id: "u-2", expo_push_token: "t" }],
+      },
+      { recurring_payments: { message: "down" } }
+    );
+    vi.mocked(supabaseAdmin).mockReturnValue(db as never);
+    const res = await GET(req("Bearer s3cret") as never);
+    expect(res.status).toBe(500);
+    expect((await res.json()).errors).toEqual(["payments p-1: cannot be decrypted", "recurring payments query failed: down"]);
+    expect(db._selectedIn.devices.vals).toEqual(["u-2"]);
+    expect(vi.mocked(sendExpoPush).mock.calls[0][0]).toMatchObject([{ to: "t", body: expect.stringContaining("Kredi") }]);
+  });
+
+  it("answers 500 when the payments cannot be loaded", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(supabaseAdmin).mockReturnValue(makeDb({}, { payments: { message: "down" } }) as never);
+    const res = await GET(req("Bearer s3cret") as never);
+    expect([res.status, await res.json()]).toEqual([500, { error: "down" }]);
+    expect(sendExpoPush).not.toHaveBeenCalled();
   });
 
   it("surfaces a devices-query failure in push.errors instead of swallowing it", async () => {

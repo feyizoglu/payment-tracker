@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { open, seal, sealInput, whereEmpty, whereUnchanged } from "./sealed";
+import { open, openEach, seal, sealInput, whereEmpty, whereUnchanged } from "./sealed";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -72,6 +72,20 @@ describe("numbers", () => {
   it("does not hide a missing key as bad input", () => {
     vi.stubEnv("DATA_ENCRYPTION_KEY", "");
     expect(() => sealInput("payments", { amount: 1 })).toThrow("DATA_ENCRYPTION_KEY");
+  });
+});
+
+describe("openEach", () => {
+  it("leaves out and names the row it cannot read, at any depth, and keeps the others", () => {
+    const errors: string[] = [];
+    const rows = [
+      { id: "a", ...seal("recurring_payments", { name: "Rent" }) },
+      { id: "b", name_enc: "v1.bad.bad" },
+      { id: "c", name: "Dues", entries: [{ amount_enc: "v1.bad.bad" }] },
+      { id: "d", name: "Power" },
+    ];
+    expect(openEach("recurring_payments", rows, errors)).toEqual([{ id: "a", name: "Rent" }, { id: "d", name: "Power" }]);
+    expect(errors).toEqual(["recurring_payments b: cannot be decrypted", "recurring_payments c: cannot be decrypted"]);
   });
 });
 

@@ -109,11 +109,12 @@ describe("settlements", () => {
     seen.push(await version());
     const [{ id: payment }] = await settle(seen[1]);
     seen.push(await version());
-    await db.query("delete from event_settlements where id = $1", [payment]);
+    await db.query("select event_settlement_delete($1)", [payment]);
     seen.push(await version());
-    await db.query("delete from event_expenses where id = $1", [expense]);
+    await db.query("select event_expense_delete($1)", [expense]);
     seen.push(await version());
     expect(new Set(seen).size).toBe(5);
+    expect(await rows("select id from event_expenses union all select id from event_settlements")).toEqual([]);
   });
 
   it("refuses an event that is gone, and lets one with expenses be deleted", async () => {
@@ -155,7 +156,7 @@ it("turns a deleted account into a guest beside encrypted rows", async () => {
 it("closes every new function to the public keys", async () => {
   expect(
     await rows(
-      "select proname from pg_proc where (proname like '%_sealed' or proname = 'event_ledger_changed') and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))"
+      "select proname from pg_proc where (proname like '%_sealed' or proname in ('event_ledger_changed', 'event_expense_delete', 'event_settlement_delete')) and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))"
     )
   ).toEqual([]);
 });

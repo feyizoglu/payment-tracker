@@ -3,10 +3,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: vi.fn(() => ({})) }));
 
 import { open, seal } from "./sealed";
+import { openWrite } from "./sealed-write";
 import {
   addParticipant,
   createEvent,
+  deleteExpense,
   deleteParticipant,
+  deleteSettlement,
   findUserByEmail,
   insertExpense,
   insertSettlement,
@@ -16,6 +19,7 @@ import {
   replaceExpense,
   SettlementExceedsDebt,
   shareATeam,
+  updateEvent,
 } from "./events-repo";
 
 type Result = { data?: unknown; error?: { message: string; code?: string } | null; count?: number | null };
@@ -57,6 +61,19 @@ beforeEach(() => {
 });
 
 describe("createEvent", () => {
+  it("stores the name encrypted", async () => {
+    const { db, calls } = fakeDb({ events: [{ data: { id: "e1" } }] });
+    await createEvent(db, "u1", "Trip", "2026-12-24");
+    const [op, [row]] = calls[0].ops[0];
+    expect([calls[0].table, op]).toEqual(["events", "insert"]);
+    expect(openWrite(row)).toEqual({ name: "Trip", event_date: "2026-12-24", created_by: "u1" });
+  });
+
+  it("returns the stored event with its plain name", async () => {
+    const { db } = fakeDb({ events: [{ data: { id: "e1", ...seal("events", { name: "Trip" }), status: "open" } }] });
+    expect(await createEvent(db, "u1", "Trip", null)).toEqual({ id: "e1", name: "Trip", status: "open" });
+  });
+
   it("deletes the event and rejects when the creator's participant insert fails", async () => {
     const { db, calls } = fakeDb({
       events: [{ data: { id: "e1" } }, {}],
@@ -75,6 +92,17 @@ describe("createEvent", () => {
     });
     await expect(createEvent(db, "u1", "Trip", null)).rejects.toThrow("participant insert failed");
     expect(console.error).toHaveBeenCalledWith("events-repo createEvent rollback:", rollbackError);
+  });
+});
+
+describe("updateEvent", () => {
+  it("writes a new name only in its encrypted column", async () => {
+    const { db, calls } = fakeDb({});
+    await updateEvent(db, "e1", { name: "Trip" });
+    expect(calls).toEqual([
+      { table: "events", ops: [["update", [{ name: null, name_enc: expect.stringMatching(/^v1\./) }]], ["eq", ["id", "e1"]]] },
+    ]);
+    expect(open(calls[0].ops[0][1][0])).toEqual({ name: "Trip" });
   });
 });
 
@@ -174,6 +202,22 @@ describe("findUserByEmail", () => {
   });
 });
 
+describe.each([
+  ["deleteExpense", deleteExpense, "event_expense_delete"],
+  ["deleteSettlement", deleteSettlement, "event_settlement_delete"],
+])("%s", (_name, remove, rpc) => {
+  it("deletes through the function that locks the event first", async () => {
+    const { db, calls } = fakeDb({});
+    await remove(db, "x1");
+    expect(calls).toEqual([{ table: rpc, ops: [["rpc", [{ p_id: "x1" }]]] }]);
+  });
+
+  it("rejects when the database refuses", async () => {
+    const { db } = fakeDb({ [rpc]: [{ error: { message: "boom" } }] });
+    await expect(remove(db, "x1")).rejects.toThrow("boom");
+  });
+});
+
 describe("deleteParticipant", () => {
   it("says deleted when the row is gone", async () => {
     const { db, calls } = fakeDb({ event_participant_delete: [{ data: true }] });
@@ -216,6 +260,20 @@ describe("shareATeam", () => {
 });
 
 describe("addParticipant", () => {
+  it("stores a guest's name encrypted", async () => {
+    const { db, calls } = fakeDb({ event_participants: [{ data: { id: "p1" } }] });
+    await addParticipant(db, "e1", { display_name: "Can" });
+    const [op, [row]] = calls[0].ops[0];
+    expect(op).toBe("insert");
+    expect(openWrite(row)).toEqual({ event_id: "e1", display_name: "Can" });
+  });
+
+  it("returns the added guest with the plain name", async () => {
+    const stored = { id: "p1", event_id: "e1", user_id: null, ...seal("event_participants", { display_name: "Can" }), user: null };
+    const { db } = fakeDb({ event_participants: [{ data: stored }] });
+    expect(await addParticipant(db, "e1", { display_name: "Can" })).toEqual({ id: "p1", event_id: "e1", user_id: null, display_name: "Can", user: null });
+  });
+
   it("resolves to null on a unique violation", async () => {
     const { db } = fakeDb({ event_participants: [{ error: { message: "duplicate", code: "23505" } }] });
     expect(await addParticipant(db, "e1", { user_id: "u2" })).toBeNull();
@@ -420,6 +478,26 @@ describe("loadMyEvents", () => {
       { event: ev("e1"), myParticipantId: "p1", expenses: [exp("x1", "e1"), exp("x3", "e1")], settlements: [] },
       { event: ev("e2"), myParticipantId: "p9", expenses: [exp("x2", "e2")], settlements: [set("s1", "e2")] },
       { event: ev("e3"), myParticipantId: "p5", expenses: [], settlements: [] },
+    ]);
+  });
+
+  it("decrypts the events, expenses, shares and settlements", async () => {
+    const share = (amount_minor: number) => ({ participant_id: "p2", amount_minor });
+    const { db } = fakeDb({
+      event_participants: [{ data: [{ id: "p1", event_id: "e1" }] }],
+      events: [{ data: [seal("events", ev("e1"))] }],
+      event_expenses: [
+        { data: [{ ...seal("event_expenses", { ...exp("x1", "e1"), description: "Taxi" }), shares: [seal("event_expense_shares", share(60))] }] },
+      ],
+      event_settlements: [{ data: [seal("event_settlements", set("s1", "e1"))] }],
+    });
+    expect(await loadMyEvents(db, "u1")).toEqual([
+      {
+        event: ev("e1"),
+        myParticipantId: "p1",
+        expenses: [{ ...exp("x1", "e1"), description: "Taxi", shares: [share(60)] }],
+        settlements: [set("s1", "e1")],
+      },
     ]);
   });
 

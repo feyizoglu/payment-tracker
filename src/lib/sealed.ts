@@ -110,6 +110,18 @@ export function open<T>(data: T): T {
   return out as T;
 }
 
+/** `open` row by row, for a job over everybody's rows: one that cannot be read is left out and reported. */
+export function openEach<T extends { id: string }>(table: SealedTable, rows: T[], errors: string[]): T[] {
+  return rows.flatMap((row) => {
+    try {
+      return [open(row)];
+    } catch {
+      errors.push(`${table} ${row.id}: cannot be decrypted`);
+      return [];
+    }
+  });
+}
+
 interface Filterable {
   eq(column: string, value: string): unknown;
   is(column: string, value: null): unknown;
