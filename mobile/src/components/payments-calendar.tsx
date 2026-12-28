@@ -70,9 +70,9 @@ const MonthGrid = memo(function MonthGrid({
             className={`flex-1 items-center justify-center gap-1 rounded-[10px] border-2 ${
               selected ? "border-blue-600 bg-blue-50" : "border-transparent"
             }`}>
-            <View className={`h-[26px] w-[26px] items-center justify-center overflow-hidden rounded-full ${isToday ? "border-2 border-brand" : ""}`}>
-              <View className="absolute inset-0 flex-row">
-                {payersOf(items, meId).map((id) => (
+            <View className="h-[26px] w-[26px] items-center justify-center">
+              <View className={`absolute inset-0 flex-row overflow-hidden rounded-full ${isToday ? "border-2 border-brand" : ""}`}>
+                {payersOf(items, people, meId).map((id) => (
                   <View key={id} testID="payer" className="flex-1 opacity-35" style={{ backgroundColor: personColor(people, id) }} />
                 ))}
               </View>
@@ -125,9 +125,10 @@ export function PaymentsCalendar({
   const today = new Date();
   const shownDay = shownCalendarDay(selectedDay, year, month, today);
   const shownKey = dayKey(shownDay);
-  const byDay = useMemo(() => occurrencesByDay(occurrencesOf(year, month)), [occurrencesOf, year, month]);
+  const monthItems = useMemo(() => occurrencesOf(year, month), [occurrencesOf, year, month]);
+  const byDay = useMemo(() => occurrencesByDay(monthItems), [monthItems]);
   const shownItems = byDay.get(shownKey) ?? [];
-  const key = calendarKey(occurrencesOf(year, month), people, meId);
+  const key = calendarKey(monthItems, people, meId);
 
   const renderMonth = (y: number, m: number) => {
     // A neighbour already shows the day it will open on.
@@ -166,11 +167,11 @@ export function PaymentsCalendar({
         {key.length > 0 ? (
           <View className="flex-row flex-wrap gap-x-4 gap-y-1 px-2 pt-2">
             {key.map((id) => (
-              <View key={id} className="flex-row items-center gap-2">
+              <View key={id} className="shrink flex-row items-center gap-2">
                 <View className="h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: personColor(people, id) }}>
                   <Text className="text-[10px] font-bold leading-4 text-white">{people[id].name[0]?.toUpperCase()}</Text>
                 </View>
-                <Text className="text-[13px] text-gray-600">{id === meId ? t.you : people[id].name}</Text>
+                <Text className="shrink text-[13px] text-gray-600" numberOfLines={1}>{id === meId ? t.you : people[id].name}</Text>
               </View>
             ))}
           </View>

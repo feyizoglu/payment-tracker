@@ -80,7 +80,7 @@ export default function MonthCalendar({
                     } ${inside ? "text-gray-900" : "text-gray-500"} ${selected || isToday ? "font-bold" : "font-medium"}`}
                   >
                     <span aria-hidden="true" className="absolute inset-0 flex">
-                      {payersOf(items, meId).map((id) => (
+                      {payersOf(items, people, meId).map((id) => (
                         <span key={id} data-payer={id} className="flex-1 opacity-35" style={{ backgroundColor: personColor(people, id) }} />
                       ))}
                     </span>

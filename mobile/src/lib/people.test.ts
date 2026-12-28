@@ -48,11 +48,17 @@ describe("personColor", () => {
 });
 
 describe("payersOf", () => {
+  const person = { name: "A", color: "#3B82F6" };
+
   it("puts the user first even when a teammate's id sorts before theirs", () => {
-    expect(payersOf([{ user_id: "a1" }, { user_id: "z9" }], "z9")).toEqual(["z9", "a1"]);
+    expect(payersOf([{ user_id: "a1" }, { user_id: "z9" }], { a1: person, z9: person }, "z9")).toEqual(["z9", "a1"]);
   });
 
   it("returns a person with several payments once", () => {
-    expect(payersOf([{ user_id: "u2" }, { user_id: "me" }, { user_id: "u2" }], "me")).toEqual(["me", "u2"]);
+    expect(payersOf([{ user_id: "u2" }, { user_id: "me" }, { user_id: "u2" }], { me: person, u2: person }, "me")).toEqual(["me", "u2"]);
+  });
+
+  it("leaves out someone whose name is not known", () => {
+    expect(payersOf([{ user_id: "me" }, { user_id: "ghost" }], { me: person }, "me")).toEqual(["me"]);
   });
 });

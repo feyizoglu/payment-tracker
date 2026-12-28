@@ -128,7 +128,7 @@ function cellFor(all: Cell[], year: number, month: number, day: number): Cell {
 }
 
 function circleClass(cell: Cell): string {
-  return String(cell.views[0].className);
+  return String(cell.views[1].className);
 }
 
 function dots(cell: Cell): string[] {
@@ -265,6 +265,11 @@ describe("PaymentsCalendar people", () => {
     expect(tints(all, 11)).toEqual(["#3B82F6"]);
     expect(tints(all, 12)).toEqual([]);
     expect(labels()).toEqual(expect.arrayContaining(["You", "Cansu"]));
+  });
+
+  it("leaves a day untinted when its owner's name is not known", async () => {
+    const all = await renderCalendar(2026, 6, [occ("a", day, "ghost", false)], people, [], { meId: "me" });
+    expect(tints(all, 10)).toEqual([]);
   });
 
   it("has no key when every payment is the user's own", async () => {
